@@ -34,6 +34,7 @@ class LegacyInvoicePreflightOccurrence {
     required this.malformedReasons,
     required this.rawJson,
     this.invoice,
+    this.productIssueDetails = const [],
   });
 
   final int sourceIndex;
@@ -50,6 +51,9 @@ class LegacyInvoicePreflightOccurrence {
   /// Present only when the record has the complete legacy invoice structure.
   /// This is an in-memory model; the original raw snapshot remains authoritative.
   final Invoice? invoice;
+
+  /// Product-line findings retain their zero-based source line index and field.
+  final List<LegacyInvoiceProductIssueDetail> productIssueDetails;
 }
 
 class LegacyInvoicePreflightReport {
@@ -178,6 +182,51 @@ class LegacyInvoicePreflightService {
         auditIssues.add(LegacyInvoiceIssue.blankProductName);
       }
 
+      final productIssueDetails = <LegacyInvoiceProductIssueDetail>[];
+      for (var productIndex = 0;
+          productIndex < invoice.products.length;
+          productIndex++) {
+        final product = invoice.products[productIndex];
+        void addProductIssue(
+          LegacyInvoiceIssue issue,
+          LegacyInvoiceProductField field,
+        ) {
+          auditIssues.add(issue);
+          productIssueDetails.add(
+            LegacyInvoiceProductIssueDetail(
+              issue: issue,
+              productIndex: productIndex,
+              field: field,
+            ),
+          );
+        }
+
+        if (product.weight < 0) {
+          addProductIssue(
+            LegacyInvoiceIssue.negativeProductWeight,
+            LegacyInvoiceProductField.weight,
+          );
+        }
+        if (product.packageWeight < 0) {
+          addProductIssue(
+            LegacyInvoiceIssue.negativeProductPackageWeight,
+            LegacyInvoiceProductField.packageWeight,
+          );
+        }
+        if (product.numberPackage < 0) {
+          addProductIssue(
+            LegacyInvoiceIssue.negativeProductPackageCount,
+            LegacyInvoiceProductField.numberPackage,
+          );
+        }
+        if (product.price < 0) {
+          addProductIssue(
+            LegacyInvoiceIssue.negativeProductPrice,
+            LegacyInvoiceProductField.price,
+          );
+        }
+      }
+
       final classification = auditIssues.isEmpty
           ? LegacyInvoicePreflightClassification.ready
           : LegacyInvoicePreflightClassification.needsReview;
@@ -193,6 +242,7 @@ class LegacyInvoicePreflightService {
           malformedReasons: const [],
           rawJson: record.rawJson,
           invoice: record.invoice,
+          productIssueDetails: List.unmodifiable(productIssueDetails),
         ),
       );
     }
