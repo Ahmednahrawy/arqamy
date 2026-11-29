@@ -8,6 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 Map<String, Object?> _invoice({
   String id = 'invoice-1',
+  String? serial,
+  String customerName = 'عميل',
+  String productName = 'قمح',
   double total = 50,
   double paid = 20,
   double rest = 30,
@@ -15,10 +18,10 @@ Map<String, Object?> _invoice({
 }) =>
     {
       'id': id,
-      'customerName': 'عميل',
+      'customerName': customerName,
       'products': [
         {
-          'name': 'قمح',
+          'name': productName,
           'weight': 10,
           'packageWeight': 0,
           'numberPackage': 0,
@@ -31,7 +34,7 @@ Map<String, Object?> _invoice({
       'formattedDate': 'Nov 25, 2026',
       'formattedTime': '10:30',
       'invoiceAction': action,
-      'invoiceSerial': 'S-$id',
+      'invoiceSerial': serial ?? 'S-$id',
       'customerId': 'customer-1',
     };
 
@@ -137,6 +140,73 @@ void main() {
     expect(
       first.sourceOccurrenceIdentity.recordSha256,
       second.sourceOccurrenceIdentity.recordSha256,
+    );
+  });
+
+  test('holds empty and whitespace-only required text fields for review',
+      () async {
+    final snapshot = await snapshotFor([
+      _invoice(id: ''),
+      _invoice(id: 'serial-blank', serial: '   '),
+      _invoice(customerName: ''),
+      _invoice(productName: ' \\t '),
+    ]);
+
+    final report = await service.inspect(snapshot);
+
+    expect(
+      report.count(LegacyInvoicePreflightClassification.needsReview),
+      4,
+    );
+    expect(report.count(LegacyInvoicePreflightClassification.ready), 0);
+    expect(
+      report.occurrences[0].issues,
+      contains(LegacyInvoiceIssue.blankInvoiceId),
+    );
+    expect(
+      report.occurrences[1].issues,
+      contains(LegacyInvoiceIssue.blankInvoiceSerial),
+    );
+    expect(
+      report.occurrences[2].issues,
+      contains(LegacyInvoiceIssue.blankCustomerName),
+    );
+    expect(
+      report.occurrences[3].issues,
+      contains(LegacyInvoiceIssue.blankProductName),
+    );
+
+    // Detection must not normalize or replace the original values.
+    expect(report.occurrences[0].invoice!.id, '');
+    expect(report.occurrences[1].invoice!.invoiceSerial, '   ');
+    expect(report.occurrences[2].invoice!.customerName, '');
+    expect(report.occurrences[3].invoice!.products.single.name, ' \\t ');
+  });
+
+  test('reports all blank required text findings on one occurrence', () async {
+    final snapshot = await snapshotFor([
+      _invoice(
+        id: ' ',
+        serial: '',
+        customerName: '  ',
+        productName: '',
+      ),
+    ]);
+
+    final occurrence = (await service.inspect(snapshot)).occurrences.single;
+
+    expect(
+      occurrence.classification,
+      LegacyInvoicePreflightClassification.needsReview,
+    );
+    expect(
+      occurrence.issues,
+      containsAll([
+        LegacyInvoiceIssue.blankInvoiceId,
+        LegacyInvoiceIssue.blankInvoiceSerial,
+        LegacyInvoiceIssue.blankCustomerName,
+        LegacyInvoiceIssue.blankProductName,
+      ]),
     );
   });
 
