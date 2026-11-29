@@ -26,11 +26,19 @@ enum LegacyInvoiceIssue {
   negativeProductPackageWeight,
   negativeProductPackageCount,
   negativeProductPrice,
+  negativeProductNetWeight,
+  zeroProductNetWeight,
 }
 
-enum LegacyInvoiceProductField { weight, packageWeight, numberPackage, price }
+enum LegacyInvoiceProductField {
+  weight,
+  packageWeight,
+  numberPackage,
+  price,
+  calculatedNetWeight,
+}
 
-/// A negative value found on one product line during preflight.
+/// A product-line finding with its zero-based source line index and field.
 class LegacyInvoiceProductIssueDetail {
   const LegacyInvoiceProductIssueDetail({
     required this.issue,
