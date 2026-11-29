@@ -299,6 +299,9 @@ void main() {
     () async {
       final snapshot = await snapshotFor([
         _invoice(
+          total: 4,
+          paid: 0,
+          rest: 4,
           products: [
             {
               'name': 'Line one',
@@ -309,7 +312,7 @@ void main() {
             },
             {
               'name': 'Line two',
-              'weight': 1,
+              'weight': 7,
               'packageWeight': 2,
               'numberPackage': 3,
               'price': 4,
@@ -320,7 +323,6 @@ void main() {
 
       final occurrence = (await service.inspect(snapshot)).occurrences.single;
 
-<<<<<<< HEAD
       expect(
         occurrence.classification,
         LegacyInvoicePreflightClassification.ready,
@@ -344,55 +346,6 @@ void main() {
       );
     },
   );
-=======
-  test('leaves zero and positive product values ready for review purposes',
-      () async {
-    final snapshot = await snapshotFor([
-      _invoice(
-        total: 4,
-        paid: 0,
-        rest: 4,
-        products: [
-          {
-            'name': 'Line one',
-            'weight': 0,
-            'packageWeight': 0,
-            'numberPackage': 0,
-            'price': 0,
-          },
-          {
-            'name': 'Line two',
-            'weight': 7,
-            'packageWeight': 2,
-            'numberPackage': 3,
-            'price': 4,
-          },
-        ],
-      ),
-    ]);
-
-    final occurrence = (await service.inspect(snapshot)).occurrences.single;
-
-    expect(occurrence.classification, LegacyInvoicePreflightClassification.ready);
-    expect(occurrence.productIssueDetails, isEmpty);
-    expect(
-      occurrence.issues,
-      isNot(contains(LegacyInvoiceIssue.negativeProductWeight)),
-    );
-    expect(
-      occurrence.issues,
-      isNot(contains(LegacyInvoiceIssue.negativeProductPackageWeight)),
-    );
-    expect(
-      occurrence.issues,
-      isNot(contains(LegacyInvoiceIssue.negativeProductPackageCount)),
-    );
-    expect(
-      occurrence.issues,
-      isNot(contains(LegacyInvoiceIssue.negativeProductPrice)),
-    );
-  });
->>>>>>> 08aa1a90d77970f8be7f239380115198a323b3c1
 
   test('stops when the top-level JSON is invalid or not a list', () async {
     final invalidJson = await snapshotFor('[{"id":');
