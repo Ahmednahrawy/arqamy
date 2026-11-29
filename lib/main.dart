@@ -1,5 +1,3 @@
-import 'package:arqamy/app/auth_gate.dart';
-import 'package:arqamy/app/bootstrap/app_bootstrap.dart';
 import 'package:arqamy/config/google_sign_in_config.dart';
 import 'package:arqamy/config/routes/app_router.dart';
 import 'package:arqamy/core/providers/language.dart';
@@ -76,11 +74,10 @@ Future<void> main() async {
         ChangeNotifierProvider.value(value: invoiceSettings),
         ChangeNotifierProvider.value(value: authProvider),
       ],
-      child: AuthGate(
-        child: AppBootstrap(
-          invoiceProvider: invoiceProvider,
-          child: MyApp(appRouter: AppRouter()),
-        ),
+      child: MyApp(
+        appRouter: AppRouter(),
+        requireAuth: true,
+        bootstrapInvoices: true,
       ),
     ),
   );

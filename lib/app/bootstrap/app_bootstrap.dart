@@ -48,12 +48,29 @@ class _AppBootstrapState extends State<AppBootstrap> {
     final language = context.watch<Language?>();
     final themeProvider = context.watch<ThemeProvider?>();
 
+    final hasMaterialApp =
+        Localizations.of<MaterialLocalizations>(
+          context,
+          MaterialLocalizations,
+        ) !=
+        null;
+
     return FutureBuilder<void>(
       future: _loading,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.done &&
             !snapshot.hasError) {
           return widget.child;
+        }
+
+        final statusScreen = snapshot.hasError
+            ? _BootstrapError(onRetry: _retry)
+            : const Scaffold(
+                body: Center(child: CircularProgressIndicator()),
+              );
+
+        if (hasMaterialApp) {
+          return statusScreen;
         }
 
         return MaterialApp(
@@ -79,11 +96,7 @@ class _AppBootstrapState extends State<AppBootstrap> {
               child: content,
             );
           },
-          home: snapshot.hasError
-              ? _BootstrapError(onRetry: _retry)
-              : const Scaffold(
-                  body: Center(child: CircularProgressIndicator()),
-                ),
+          home: statusScreen,
         );
       },
     );

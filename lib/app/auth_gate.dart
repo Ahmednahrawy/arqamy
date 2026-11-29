@@ -30,6 +30,20 @@ class AuthGate extends StatelessWidget {
     final auth = context.watch<AuthProvider>();
     if (auth.canUseApp) return child;
 
+    final hasMaterialApp =
+        Localizations.of<MaterialLocalizations>(
+          context,
+          MaterialLocalizations,
+        ) !=
+        null;
+    if (hasMaterialApp) {
+      return Navigator(
+        onGenerateRoute: (_) => MaterialPageRoute<void>(
+          builder: (_) => const _RootAuthFlow(),
+        ),
+      );
+    }
+
     final language = context.watch<Language>();
     final theme = context.watch<ThemeProvider>();
 
