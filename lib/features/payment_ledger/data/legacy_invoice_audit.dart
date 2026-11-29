@@ -27,12 +27,7 @@ enum LegacyInvoiceIssue {
   negativeProductPrice,
 }
 
-enum LegacyInvoiceProductField {
-  weight,
-  packageWeight,
-  numberPackage,
-  price,
-}
+enum LegacyInvoiceProductField { weight, packageWeight, numberPackage, price }
 
 /// A negative value found on one product line during preflight.
 class LegacyInvoiceProductIssueDetail {

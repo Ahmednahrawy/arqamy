@@ -16,29 +16,29 @@ Map<String, Object?> _invoice({
   double rest = 30,
   String action = 'بيع',
   List<Map<String, Object?>>? products,
-}) =>
-    {
-      'id': id,
-      'customerName': customerName,
-      'products': products ??
-          [
-            {
-              'name': productName,
-              'weight': 10,
-              'packageWeight': 0,
-              'numberPackage': 0,
-              'price': 5,
-            },
-          ],
-      'totalCost': total,
-      'paid': paid,
-      'rest': rest,
-      'formattedDate': 'Nov 25, 2026',
-      'formattedTime': '10:30',
-      'invoiceAction': action,
-      'invoiceSerial': serial ?? 'S-$id',
-      'customerId': 'customer-1',
-    };
+}) => {
+  'id': id,
+  'customerName': customerName,
+  'products':
+      products ??
+      [
+        {
+          'name': productName,
+          'weight': 10,
+          'packageWeight': 0,
+          'numberPackage': 0,
+          'price': 5,
+        },
+      ],
+  'totalCost': total,
+  'paid': paid,
+  'rest': rest,
+  'formattedDate': 'Nov 25, 2026',
+  'formattedTime': '10:30',
+  'invoiceAction': action,
+  'invoiceSerial': serial ?? 'S-$id',
+  'customerId': 'customer-1',
+};
 
 void main() {
   late Directory directory;
@@ -64,135 +64,135 @@ void main() {
 
   const service = LegacyInvoicePreflightService();
 
-  test('classifies a structurally and financially valid invoice as ready',
-      () async {
-    final record = jsonEncode(_invoice()).replaceFirst('"id":', '"id" : ');
-    final snapshot = await snapshotFor('[  $record  ]');
+  test(
+    'classifies a structurally and financially valid invoice as ready',
+    () async {
+      final record = jsonEncode(_invoice()).replaceFirst('"id":', '"id" : ');
+      final snapshot = await snapshotFor('[  $record  ]');
 
-    final report = await service.inspect(snapshot);
+      final report = await service.inspect(snapshot);
 
-    expect(report.isComplete, isTrue);
-    expect(report.totalOccurrences, 1);
-    expect(report.count(LegacyInvoicePreflightClassification.ready), 1);
-    expect(report.occurrences.single.sourceIndex, 0);
-    expect(
-      report.occurrences.single.sourceOccurrenceIdentity.snapshotSha256,
-      snapshot.sha256,
-    );
-    expect(
-      report.occurrences.single.sourceOccurrenceIdentity.recordSha256,
-      isNotEmpty,
-    );
-    expect(report.occurrences.single.invoice?.id, 'invoice-1');
-    expect(report.occurrences.single.rawJson, record);
-    expect(report.occurrences.single.issues, isEmpty);
-  });
+      expect(report.isComplete, isTrue);
+      expect(report.totalOccurrences, 1);
+      expect(report.count(LegacyInvoicePreflightClassification.ready), 1);
+      expect(report.occurrences.single.sourceIndex, 0);
+      expect(
+        report.occurrences.single.sourceOccurrenceIdentity.snapshotSha256,
+        snapshot.sha256,
+      );
+      expect(
+        report.occurrences.single.sourceOccurrenceIdentity.recordSha256,
+        isNotEmpty,
+      );
+      expect(report.occurrences.single.invoice?.id, 'invoice-1');
+      expect(report.occurrences.single.rawJson, record);
+      expect(report.occurrences.single.issues, isEmpty);
+    },
+  );
 
-  test('isolates malformed records and continues inspecting other records',
-      () async {
-    final snapshot = await snapshotFor([
-      _invoice(),
-      {'id': 'broken', 'products': 'not-a-list'},
-      'not-an-invoice-object',
-    ]);
+  test(
+    'isolates malformed records and continues inspecting other records',
+    () async {
+      final snapshot = await snapshotFor([
+        _invoice(),
+        {'id': 'broken', 'products': 'not-a-list'},
+        'not-an-invoice-object',
+      ]);
 
-    final report = await service.inspect(snapshot);
+      final report = await service.inspect(snapshot);
 
-    expect(report.isComplete, isTrue);
-    expect(report.totalOccurrences, 3);
-    expect(report.count(LegacyInvoicePreflightClassification.ready), 1);
-    expect(
-      report.count(LegacyInvoicePreflightClassification.malformedRecord),
-      2,
-    );
-    expect(report.occurrences[1].sourceIndex, 1);
-    expect(report.occurrences[1].invoiceId, 'broken');
-    expect(report.occurrences[1].malformedReasons, isNotEmpty);
-    expect(report.occurrences[2].sourceIndex, 2);
-  });
+      expect(report.isComplete, isTrue);
+      expect(report.totalOccurrences, 3);
+      expect(report.count(LegacyInvoicePreflightClassification.ready), 1);
+      expect(
+        report.count(LegacyInvoicePreflightClassification.malformedRecord),
+        2,
+      );
+      expect(report.occurrences[1].sourceIndex, 1);
+      expect(report.occurrences[1].invoiceId, 'broken');
+      expect(report.occurrences[1].malformedReasons, isNotEmpty);
+      expect(report.occurrences[2].sourceIndex, 2);
+    },
+  );
 
-  test('allows distinct source occurrences with duplicate invoice ids',
-      () async {
-    final snapshot = await snapshotFor([
-      _invoice(id: 'duplicate'),
-      _invoice(id: 'duplicate'),
-      _invoice(id: 'unique'),
-    ]);
+  test(
+    'allows distinct source occurrences with duplicate invoice ids',
+    () async {
+      final snapshot = await snapshotFor([
+        _invoice(id: 'duplicate'),
+        _invoice(id: 'duplicate'),
+        _invoice(id: 'unique'),
+      ]);
 
-    final report = await service.inspect(snapshot);
+      final report = await service.inspect(snapshot);
 
-    expect(report.count(LegacyInvoicePreflightClassification.ready), 3);
-    expect(
-      report.count(LegacyInvoicePreflightClassification.duplicateIdentity),
-      0,
-    );
+      expect(report.count(LegacyInvoicePreflightClassification.ready), 3);
+      expect(
+        report.count(LegacyInvoicePreflightClassification.duplicateIdentity),
+        0,
+      );
 
-    final first = report.occurrences[0];
-    final second = report.occurrences[1];
+      final first = report.occurrences[0];
+      final second = report.occurrences[1];
 
-    expect(first.invoiceId, 'duplicate');
-    expect(second.invoiceId, 'duplicate');
-    expect(first.issues, isEmpty);
-    expect(second.issues, isEmpty);
+      expect(first.invoiceId, 'duplicate');
+      expect(second.invoiceId, 'duplicate');
+      expect(first.issues, isEmpty);
+      expect(second.issues, isEmpty);
 
-    expect(
-      first.sourceOccurrenceIdentity.key,
-      isNot(second.sourceOccurrenceIdentity.key),
-    );
-    expect(
-      first.sourceOccurrenceIdentity.recordSha256,
-      second.sourceOccurrenceIdentity.recordSha256,
-    );
-  });
+      expect(
+        first.sourceOccurrenceIdentity.key,
+        isNot(second.sourceOccurrenceIdentity.key),
+      );
+      expect(
+        first.sourceOccurrenceIdentity.recordSha256,
+        second.sourceOccurrenceIdentity.recordSha256,
+      );
+    },
+  );
 
-  test('holds empty and whitespace-only required text fields for review',
-      () async {
-    final snapshot = await snapshotFor([
-      _invoice(id: ''),
-      _invoice(id: 'serial-blank', serial: '   '),
-      _invoice(customerName: ''),
-      _invoice(productName: ' \t '),
-    ]);
+  test(
+    'holds empty and whitespace-only required text fields for review',
+    () async {
+      final snapshot = await snapshotFor([
+        _invoice(id: ''),
+        _invoice(id: 'serial-blank', serial: '   '),
+        _invoice(customerName: ''),
+        _invoice(productName: ' \t '),
+      ]);
 
-    final report = await service.inspect(snapshot);
+      final report = await service.inspect(snapshot);
 
-    expect(
-      report.count(LegacyInvoicePreflightClassification.needsReview),
-      4,
-    );
-    expect(report.count(LegacyInvoicePreflightClassification.ready), 0);
-    expect(
-      report.occurrences[0].issues,
-      contains(LegacyInvoiceIssue.blankInvoiceId),
-    );
-    expect(
-      report.occurrences[1].issues,
-      contains(LegacyInvoiceIssue.blankInvoiceSerial),
-    );
-    expect(
-      report.occurrences[2].issues,
-      contains(LegacyInvoiceIssue.blankCustomerName),
-    );
-    expect(
-      report.occurrences[3].issues,
-      contains(LegacyInvoiceIssue.blankProductName),
-    );
+      expect(report.count(LegacyInvoicePreflightClassification.needsReview), 4);
+      expect(report.count(LegacyInvoicePreflightClassification.ready), 0);
+      expect(
+        report.occurrences[0].issues,
+        contains(LegacyInvoiceIssue.blankInvoiceId),
+      );
+      expect(
+        report.occurrences[1].issues,
+        contains(LegacyInvoiceIssue.blankInvoiceSerial),
+      );
+      expect(
+        report.occurrences[2].issues,
+        contains(LegacyInvoiceIssue.blankCustomerName),
+      );
+      expect(
+        report.occurrences[3].issues,
+        contains(LegacyInvoiceIssue.blankProductName),
+      );
 
-    // Detection must not normalize or replace the original values.
-    expect(report.occurrences[0].invoice!.id, '');
-    expect(report.occurrences[1].invoice!.invoiceSerial, '   ');
-    expect(report.occurrences[2].invoice!.customerName, '');
-    expect(report.occurrences[3].invoice!.products.single.name, ' \t ');
-  });
+      // Detection must not normalize or replace the original values.
+      expect(report.occurrences[0].invoice!.id, '');
+      expect(report.occurrences[1].invoice!.invoiceSerial, '   ');
+      expect(report.occurrences[2].invoice!.customerName, '');
+      expect(report.occurrences[3].invoice!.products.single.name, ' \t ');
+    },
+  );
 
   test('reports all blank required text findings on one occurrence', () async {
     final snapshot = await snapshotFor([
-      _invoice(
-        id: ' ',
-        serial: '',
-        customerName: '  ',
-        productName: '',
-      ),
+      _invoice(id: ' ', serial: '', customerName: '  ', productName: ''),
     ]);
 
     final occurrence = (await service.inspect(snapshot)).occurrences.single;
@@ -212,127 +212,137 @@ void main() {
     );
   });
 
-  test('classifies structurally valid records with audit findings for review',
-      () async {
-    final snapshot = await snapshotFor([
-      _invoice(total: 50, paid: 60, rest: -10),
-    ]);
+  test(
+    'classifies structurally valid records with audit findings for review',
+    () async {
+      final snapshot = await snapshotFor([
+        _invoice(total: 50, paid: 60, rest: -10),
+      ]);
 
-    final report = await service.inspect(snapshot);
+      final report = await service.inspect(snapshot);
 
-    expect(
-      report.occurrences.single.classification,
-      LegacyInvoicePreflightClassification.needsReview,
-    );
-    expect(
-      report.occurrences.single.issues,
-      contains(LegacyInvoiceIssue.overpaid),
-    );
-  });
+      expect(
+        report.occurrences.single.classification,
+        LegacyInvoicePreflightClassification.needsReview,
+      );
+      expect(
+        report.occurrences.single.issues,
+        contains(LegacyInvoiceIssue.overpaid),
+      );
+    },
+  );
 
-  test('flags each negative product field and preserves its original value',
-      () async {
-    final snapshot = await snapshotFor([
-      _invoice(
-        products: [
-          {
-            'name': 'Line one',
-            'weight': -1,
-            'packageWeight': -2,
-            'numberPackage': -3,
-            'price': -4,
-          },
-          {
-            'name': 'Line two',
-            'weight': -5,
-            'packageWeight': 0,
-            'numberPackage': 2,
-            'price': 6,
-          },
+  test(
+    'flags each negative product field and preserves its original value',
+    () async {
+      final snapshot = await snapshotFor([
+        _invoice(
+          products: [
+            {
+              'name': 'Line one',
+              'weight': -1,
+              'packageWeight': -2,
+              'numberPackage': -3,
+              'price': -4,
+            },
+            {
+              'name': 'Line two',
+              'weight': -5,
+              'packageWeight': 0,
+              'numberPackage': 2,
+              'price': 6,
+            },
+          ],
+        ),
+      ]);
+
+      final occurrence = (await service.inspect(snapshot)).occurrences.single;
+
+      expect(
+        occurrence.classification,
+        LegacyInvoicePreflightClassification.needsReview,
+      );
+      expect(
+        occurrence.issues,
+        containsAll([
+          LegacyInvoiceIssue.negativeProductWeight,
+          LegacyInvoiceIssue.negativeProductPackageWeight,
+          LegacyInvoiceIssue.negativeProductPackageCount,
+          LegacyInvoiceIssue.negativeProductPrice,
+        ]),
+      );
+      expect(
+        occurrence.productIssueDetails
+            .map((detail) => (detail.productIndex, detail.field))
+            .toList(),
+        [
+          (0, LegacyInvoiceProductField.weight),
+          (0, LegacyInvoiceProductField.packageWeight),
+          (0, LegacyInvoiceProductField.numberPackage),
+          (0, LegacyInvoiceProductField.price),
+          (1, LegacyInvoiceProductField.weight),
         ],
-      ),
-    ]);
+      );
+      expect(occurrence.invoice!.products[0].weight, -1);
+      expect(occurrence.invoice!.products[0].packageWeight, -2);
+      expect(occurrence.invoice!.products[0].numberPackage, -3);
+      expect(occurrence.invoice!.products[0].price, -4);
+      expect(occurrence.invoice!.products[1].weight, -5);
+      expect(occurrence.invoice!.products[1].packageWeight, 0);
+      expect(occurrence.invoice!.products[1].numberPackage, 2);
+      expect(occurrence.invoice!.products[1].price, 6);
+    },
+  );
 
-    final occurrence = (await service.inspect(snapshot)).occurrences.single;
+  test(
+    'leaves zero and positive product values ready for review purposes',
+    () async {
+      final snapshot = await snapshotFor([
+        _invoice(
+          products: [
+            {
+              'name': 'Line one',
+              'weight': 0,
+              'packageWeight': 0,
+              'numberPackage': 0,
+              'price': 0,
+            },
+            {
+              'name': 'Line two',
+              'weight': 1,
+              'packageWeight': 2,
+              'numberPackage': 3,
+              'price': 4,
+            },
+          ],
+        ),
+      ]);
 
-    expect(
-      occurrence.classification,
-      LegacyInvoicePreflightClassification.needsReview,
-    );
-    expect(
-      occurrence.issues,
-      containsAll([
-        LegacyInvoiceIssue.negativeProductWeight,
-        LegacyInvoiceIssue.negativeProductPackageWeight,
-        LegacyInvoiceIssue.negativeProductPackageCount,
-        LegacyInvoiceIssue.negativeProductPrice,
-      ]),
-    );
-    expect(
-      occurrence.productIssueDetails
-          .map((detail) => (detail.productIndex, detail.field)).toList(),
-      [
-        (0, LegacyInvoiceProductField.weight),
-        (0, LegacyInvoiceProductField.packageWeight),
-        (0, LegacyInvoiceProductField.numberPackage),
-        (0, LegacyInvoiceProductField.price),
-        (1, LegacyInvoiceProductField.weight),
-      ],
-    );
-    expect(occurrence.invoice!.products[0].weight, -1);
-    expect(occurrence.invoice!.products[0].packageWeight, -2);
-    expect(occurrence.invoice!.products[0].numberPackage, -3);
-    expect(occurrence.invoice!.products[0].price, -4);
-    expect(occurrence.invoice!.products[1].weight, -5);
-    expect(occurrence.invoice!.products[1].packageWeight, 0);
-    expect(occurrence.invoice!.products[1].numberPackage, 2);
-    expect(occurrence.invoice!.products[1].price, 6);
-  });
+      final occurrence = (await service.inspect(snapshot)).occurrences.single;
 
-  test('leaves zero and positive product values ready for review purposes',
-      () async {
-    final snapshot = await snapshotFor([
-      _invoice(
-        products: [
-          {
-            'name': 'Line one',
-            'weight': 0,
-            'packageWeight': 0,
-            'numberPackage': 0,
-            'price': 0,
-          },
-          {
-            'name': 'Line two',
-            'weight': 1,
-            'packageWeight': 2,
-            'numberPackage': 3,
-            'price': 4,
-          },
-        ],
-      ),
-    ]);
-
-    final occurrence = (await service.inspect(snapshot)).occurrences.single;
-
-    expect(occurrence.classification, LegacyInvoicePreflightClassification.ready);
-    expect(occurrence.productIssueDetails, isEmpty);
-    expect(
-      occurrence.issues,
-      isNot(contains(LegacyInvoiceIssue.negativeProductWeight)),
-    );
-    expect(
-      occurrence.issues,
-      isNot(contains(LegacyInvoiceIssue.negativeProductPackageWeight)),
-    );
-    expect(
-      occurrence.issues,
-      isNot(contains(LegacyInvoiceIssue.negativeProductPackageCount)),
-    );
-    expect(
-      occurrence.issues,
-      isNot(contains(LegacyInvoiceIssue.negativeProductPrice)),
-    );
-  });
+      expect(
+        occurrence.classification,
+        LegacyInvoicePreflightClassification.ready,
+      );
+      expect(occurrence.productIssueDetails, isEmpty);
+      expect(
+        occurrence.issues,
+        isNot(contains(LegacyInvoiceIssue.negativeProductWeight)),
+      );
+      expect(
+        occurrence.issues,
+        isNot(contains(LegacyInvoiceIssue.negativeProductPackageWeight)),
+      );
+      expect(
+        occurrence.issues,
+        isNot(contains(LegacyInvoiceIssue.negativeProductPackageCount)),
+      );
+      expect(
+        occurrence.issues,
+        isNot(contains(LegacyInvoiceIssue.negativeProductPrice)),
+      );
+    },
+  );
 
   test('stops when the top-level JSON is invalid or not a list', () async {
     final invalidJson = await snapshotFor('[{"id":');
@@ -353,74 +363,86 @@ void main() {
     expect(shapeReport.occurrences, isEmpty);
   });
 
-  test('stops if the snapshot bytes no longer match its recorded digest',
-      () async {
-    final snapshot = await snapshotFor([_invoice()]);
-    await snapshot.rawFile.writeAsString('[]');
+  test(
+    'stops if the snapshot bytes no longer match its recorded digest',
+    () async {
+      final snapshot = await snapshotFor([_invoice()]);
+      await snapshot.rawFile.writeAsString('[]');
 
-    final report = await service.inspect(snapshot);
+      final report = await service.inspect(snapshot);
 
-    expect(
-      report.fatalIssue,
-      LegacyInvoicePreflightFatalIssue.snapshotIntegrityFailure,
-    );
-    expect(report.occurrences, isEmpty);
-  });
+      expect(
+        report.fatalIssue,
+        LegacyInvoicePreflightFatalIssue.snapshotIntegrityFailure,
+      );
+      expect(report.occurrences, isEmpty);
+    },
+  );
 
-  test('distinguishes an absent source preference from an empty JSON value',
-      () async {
-    final snapshot = await LegacyInvoiceSnapshotService(
-      readSource: () async => null,
-      directory: directory,
-    ).capture();
+  test(
+    'distinguishes an absent source preference from an empty JSON value',
+    () async {
+      final snapshot = await LegacyInvoiceSnapshotService(
+        readSource: () async => null,
+        directory: directory,
+      ).capture();
 
-    final report = await service.inspect(snapshot);
+      final report = await service.inspect(snapshot);
 
-    expect(report.sourceExists, isFalse);
-    expect(report.fatalIssue, LegacyInvoicePreflightFatalIssue.sourceMissing);
-  });
-  test('assigns stable but distinct identities to identical duplicate records',
-      () async {
-    final record = _invoice(id: 'duplicate');
-    final snapshot = await snapshotFor([record, record]);
+      expect(report.sourceExists, isFalse);
+      expect(report.fatalIssue, LegacyInvoicePreflightFatalIssue.sourceMissing);
+    },
+  );
+  test(
+    'assigns stable but distinct identities to identical duplicate records',
+    () async {
+      final record = _invoice(id: 'duplicate');
+      final snapshot = await snapshotFor([record, record]);
 
-    final firstReport = await service.inspect(snapshot);
-    final repeatedReport = await service.inspect(snapshot);
+      final firstReport = await service.inspect(snapshot);
+      final repeatedReport = await service.inspect(snapshot);
 
-    final firstIdentity =
-        firstReport.occurrences[0].sourceOccurrenceIdentity;
-    final secondIdentity =
-        firstReport.occurrences[1].sourceOccurrenceIdentity;
+      final firstIdentity = firstReport.occurrences[0].sourceOccurrenceIdentity;
+      final secondIdentity =
+          firstReport.occurrences[1].sourceOccurrenceIdentity;
 
-    expect(firstIdentity.key, isNot(secondIdentity.key));
-    expect(firstIdentity.sourceIndex, 0);
-    expect(secondIdentity.sourceIndex, 1);
-    expect(firstIdentity.recordSha256, secondIdentity.recordSha256);
-    expect(
-      firstReport.occurrences.map((item) => item.sourceOccurrenceIdentity.key),
-      repeatedReport.occurrences
-          .map((item) => item.sourceOccurrenceIdentity.key),
-    );
-  });
+      expect(firstIdentity.key, isNot(secondIdentity.key));
+      expect(firstIdentity.sourceIndex, 0);
+      expect(secondIdentity.sourceIndex, 1);
+      expect(firstIdentity.recordSha256, secondIdentity.recordSha256);
+      expect(
+        firstReport.occurrences.map(
+          (item) => item.sourceOccurrenceIdentity.key,
+        ),
+        repeatedReport.occurrences.map(
+          (item) => item.sourceOccurrenceIdentity.key,
+        ),
+      );
+    },
+  );
 
-  test('changes occurrence identity when the immutable snapshot changes',
-      () async {
-    final firstSnapshot = await snapshotFor([_invoice(id: 'same')]);
-    final secondSnapshot = await snapshotFor([
-      _invoice(id: 'same'),
-      _invoice(id: 'additional'),
-    ]);
+  test(
+    'changes occurrence identity when the immutable snapshot changes',
+    () async {
+      final firstSnapshot = await snapshotFor([_invoice(id: 'same')]);
+      final secondSnapshot = await snapshotFor([
+        _invoice(id: 'same'),
+        _invoice(id: 'additional'),
+      ]);
 
-    final first = (await service.inspect(firstSnapshot))
-        .occurrences.single.sourceOccurrenceIdentity;
-    final second = (await service.inspect(secondSnapshot))
-        .occurrences.first.sourceOccurrenceIdentity;
+      final first = (await service.inspect(
+        firstSnapshot,
+      )).occurrences.single.sourceOccurrenceIdentity;
+      final second = (await service.inspect(
+        secondSnapshot,
+      )).occurrences.first.sourceOccurrenceIdentity;
 
-    expect(first.sourceIndex, second.sourceIndex);
-    expect(first.recordSha256, second.recordSha256);
-    expect(first.snapshotSha256, isNot(second.snapshotSha256));
-    expect(first.key, isNot(second.key));
-  });
+      expect(first.sourceIndex, second.sourceIndex);
+      expect(first.recordSha256, second.recordSha256);
+      expect(first.snapshotSha256, isNot(second.snapshotSha256));
+      expect(first.key, isNot(second.key));
+    },
+  );
 
   test('assigns an occurrence identity to malformed records', () async {
     final snapshot = await snapshotFor([
@@ -435,10 +457,6 @@ void main() {
       LegacyInvoicePreflightClassification.malformedRecord,
     );
     expect(occurrence.sourceOccurrenceIdentity.sourceIndex, 0);
-    expect(
-      occurrence.sourceOccurrenceIdentity.snapshotSha256,
-      snapshot.sha256,
-    );
+    expect(occurrence.sourceOccurrenceIdentity.snapshotSha256, snapshot.sha256);
   });
-
 }

@@ -131,11 +131,7 @@ class LegacyInvoicePreflightService {
     final fragments = _arrayElementFragments(raw);
     final records = <_ParsedOccurrence>[];
     for (var index = 0; index < decoded.length; index++) {
-      final parsed = _parseOccurrence(
-        index,
-        decoded[index],
-        fragments[index],
-      );
+      final parsed = _parseOccurrence(index, decoded[index], fragments[index]);
       records.add(parsed);
     }
 
@@ -143,16 +139,17 @@ class LegacyInvoicePreflightService {
     for (final record in records) {
       final sourceOccurrenceIdentity =
           LegacyInvoiceSourceOccurrenceIdentity.create(
-        snapshotSha256: snapshot.sha256,
-        sourceIndex: record.sourceIndex,
-        rawJson: record.rawJson,
-      );
+            snapshotSha256: snapshot.sha256,
+            sourceIndex: record.sourceIndex,
+            rawJson: record.rawJson,
+          );
       if (record.invoice == null) {
         occurrences.add(
           LegacyInvoicePreflightOccurrence(
             sourceIndex: record.sourceIndex,
             sourceOccurrenceIdentity: sourceOccurrenceIdentity,
-            classification: LegacyInvoicePreflightClassification.malformedRecord,
+            classification:
+                LegacyInvoicePreflightClassification.malformedRecord,
             invoiceId: record.invoiceId,
             serial: record.serial,
             issues: const [],
@@ -164,10 +161,9 @@ class LegacyInvoicePreflightService {
       }
 
       final invoice = record.invoice!;
-      final auditIssues = LegacyInvoiceAudit.run([invoice])
-          .findings
-          .expand((finding) => finding.issues)
-          .toSet();
+      final auditIssues = LegacyInvoiceAudit.run([
+        invoice,
+      ]).findings.expand((finding) => finding.issues).toSet();
 
       if (invoice.id.trim().isEmpty) {
         auditIssues.add(LegacyInvoiceIssue.blankInvoiceId);
@@ -183,9 +179,11 @@ class LegacyInvoicePreflightService {
       }
 
       final productIssueDetails = <LegacyInvoiceProductIssueDetail>[];
-      for (var productIndex = 0;
-          productIndex < invoice.products.length;
-          productIndex++) {
+      for (
+        var productIndex = 0;
+        productIndex < invoice.products.length;
+        productIndex++
+      ) {
         final product = invoice.products[productIndex];
         void addProductIssue(
           LegacyInvoiceIssue issue,
@@ -266,27 +264,19 @@ class LegacyInvoicePreflightService {
     );
   }
 
-  _ParsedOccurrence _parseOccurrence(
-    int index,
-    Object? value,
-    String rawJson,
-  ) {
+  _ParsedOccurrence _parseOccurrence(int index, Object? value, String rawJson) {
     if (value is! Map) {
-      return _ParsedOccurrence.malformed(
-        index,
-        ['Record must be a JSON object.'],
-        rawJson: rawJson,
-      );
+      return _ParsedOccurrence.malformed(index, [
+        'Record must be a JSON object.',
+      ], rawJson: rawJson);
     }
 
     final map = <String, dynamic>{};
     for (final entry in value.entries) {
       if (entry.key is! String) {
-        return _ParsedOccurrence.malformed(
-          index,
-          ['Record contains a non-string field name.'],
-          rawJson: rawJson,
-        );
+        return _ParsedOccurrence.malformed(index, [
+          'Record contains a non-string field name.',
+        ], rawJson: rawJson);
       }
       map[entry.key as String] = entry.value;
     }
@@ -319,20 +309,40 @@ class LegacyInvoicePreflightService {
     if (products is! List) {
       errors.add('Field "products" must be a list.');
     } else {
-      for (var productIndex = 0; productIndex < products.length; productIndex++) {
+      for (
+        var productIndex = 0;
+        productIndex < products.length;
+        productIndex++
+      ) {
         final product = products[productIndex];
         if (product is! Map) {
           errors.add('Product at index $productIndex must be an object.');
           continue;
         }
-        _requireString(product, 'name', errors,
-            prefix: 'Product at index $productIndex: ');
-        _requireNumber(product, 'weight', errors,
-            prefix: 'Product at index $productIndex: ');
-        _requireNumber(product, 'packageWeight', errors,
-            prefix: 'Product at index $productIndex: ');
-        _requireNumber(product, 'price', errors,
-            prefix: 'Product at index $productIndex: ');
+        _requireString(
+          product,
+          'name',
+          errors,
+          prefix: 'Product at index $productIndex: ',
+        );
+        _requireNumber(
+          product,
+          'weight',
+          errors,
+          prefix: 'Product at index $productIndex: ',
+        );
+        _requireNumber(
+          product,
+          'packageWeight',
+          errors,
+          prefix: 'Product at index $productIndex: ',
+        );
+        _requireNumber(
+          product,
+          'price',
+          errors,
+          prefix: 'Product at index $productIndex: ',
+        );
         if (product['numberPackage'] is! int) {
           errors.add(
             'Product at index $productIndex: field "numberPackage" must be an integer.',
@@ -445,9 +455,7 @@ class LegacyInvoicePreflightService {
           } else if (character == ']') {
             if (arrayDepth == 0 && objectDepth == 0) break;
             arrayDepth--;
-          } else if (character == ',' &&
-              objectDepth == 0 &&
-              arrayDepth == 0) {
+          } else if (character == ',' && objectDepth == 0 && arrayDepth == 0) {
             break;
           }
         }
@@ -480,11 +488,7 @@ class _ParsedOccurrence {
     required this.rawJson,
   });
 
-  factory _ParsedOccurrence.valid(
-    int index,
-    Invoice invoice,
-    String rawJson,
-  ) =>
+  factory _ParsedOccurrence.valid(int index, Invoice invoice, String rawJson) =>
       _ParsedOccurrence._(
         sourceIndex: index,
         invoiceId: invoice.id,
@@ -500,15 +504,14 @@ class _ParsedOccurrence {
     String? invoiceId,
     String? serial,
     required String rawJson,
-  }) =>
-      _ParsedOccurrence._(
-        sourceIndex: index,
-        invoiceId: invoiceId,
-        serial: serial,
-        invoice: null,
-        malformedReasons: List.unmodifiable(reasons),
-        rawJson: rawJson,
-      );
+  }) => _ParsedOccurrence._(
+    sourceIndex: index,
+    invoiceId: invoiceId,
+    serial: serial,
+    invoice: null,
+    malformedReasons: List.unmodifiable(reasons),
+    rawJson: rawJson,
+  );
 
   final int sourceIndex;
   final String? invoiceId;
