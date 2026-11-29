@@ -44,9 +44,9 @@ class DefaultFirebaseOptions {
     apiKey: 'AIzaSyCk__KQqStlrbP_NhIiinZYy5gAW5XUQYw',
     appId: '1:759837626024:web:c9019affec2ff951127c9d',
     messagingSenderId: '759837626024',
-    projectId: 'my-hand-7dde2',
-    authDomain: 'my-hand-7dde2.firebaseapp.com',
-    storageBucket: 'my-hand-7dde2.firebasestorage.app',
+    projectId: 'arqamy-8396d',
+    authDomain: 'arqamy-8396d.firebaseapp.com',
+    storageBucket: 'arqamy-8396d.firebasestorage.app',
     measurementId: 'G-68JJN02N8W',
   );
 
@@ -61,27 +61,27 @@ class DefaultFirebaseOptions {
     apiKey: 'AIzaSyBS5nynDh5kHi7NrYdMUhTa21PGtdPH8Vg',
     appId: '1:759837626024:ios:2dc6a3caa245cbfe127c9d',
     messagingSenderId: '759837626024',
-    projectId: 'my-hand-7dde2',
-    storageBucket: 'my-hand-7dde2.firebasestorage.app',
-    iosBundleId: 'com.example.myHand',
+    projectId: 'arqamy-8396d',
+    storageBucket: 'arqamy-8396d.firebasestorage.app',
+    iosBundleId: 'com.nahro.arqamy',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
     apiKey: 'AIzaSyBS5nynDh5kHi7NrYdMUhTa21PGtdPH8Vg',
     appId: '1:759837626024:ios:2dc6a3caa245cbfe127c9d',
     messagingSenderId: '759837626024',
-    projectId: 'my-hand-7dde2',
-    storageBucket: 'my-hand-7dde2.firebasestorage.app',
-    iosBundleId: 'com.example.myHand',
+    projectId: 'arqamy-8396d',
+    storageBucket: 'arqamy-8396d.firebasestorage.app',
+    iosBundleId: 'com.nahro.arqamy',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
     apiKey: 'AIzaSyCk__KQqStlrbP_NhIiinZYy5gAW5XUQYw',
     appId: '1:759837626024:web:64e236c7e4decbe0127c9d',
     messagingSenderId: '759837626024',
-    projectId: 'my-hand-7dde2',
-    authDomain: 'my-hand-7dde2.firebaseapp.com',
-    storageBucket: 'my-hand-7dde2.firebasestorage.app',
+    projectId: 'arqamy-8396d',
+    authDomain: 'arqamy-8396d.firebaseapp.com',
+    storageBucket: 'arqamy-8396d.firebasestorage.app',
     measurementId: 'G-9NDHT1SDB4',
   );
 }
