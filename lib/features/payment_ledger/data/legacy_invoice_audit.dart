@@ -21,6 +21,30 @@ enum LegacyInvoiceIssue {
   overpaid,
   restDiffersFromTotalMinusPaid,
   totalDiffersFromLines,
+  negativeProductWeight,
+  negativeProductPackageWeight,
+  negativeProductPackageCount,
+  negativeProductPrice,
+}
+
+enum LegacyInvoiceProductField {
+  weight,
+  packageWeight,
+  numberPackage,
+  price,
+}
+
+/// A negative value found on one product line during preflight.
+class LegacyInvoiceProductIssueDetail {
+  const LegacyInvoiceProductIssueDetail({
+    required this.issue,
+    required this.productIndex,
+    required this.field,
+  });
+
+  final LegacyInvoiceIssue issue;
+  final int productIndex;
+  final LegacyInvoiceProductField field;
 }
 
 class LegacyInvoiceFinding {
