@@ -710,13 +710,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "share_via_whatsapp": MessageLookupByLibrary.simpleMessage(
       "مشاركة عبر واتساب",
     ),
-    "skip": MessageLookupByLibrary.simpleMessage("تخطي"),
     "show_package_number": MessageLookupByLibrary.simpleMessage(
       "إظهار حقل عدد العبوات",
     ),
     "show_package_weight": MessageLookupByLibrary.simpleMessage(
       "إظهار حقل وزن العبوة",
     ),
+    "skip": MessageLookupByLibrary.simpleMessage("تخطي"),
     "start_adding_products": MessageLookupByLibrary.simpleMessage(
       "ابدأ بإضافة منتجات للفاتورة",
     ),

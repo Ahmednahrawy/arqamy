@@ -736,13 +736,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "share_via_whatsapp": MessageLookupByLibrary.simpleMessage(
       "Share via WhatsApp",
     ),
-    "skip": MessageLookupByLibrary.simpleMessage("Skip"),
     "show_package_number": MessageLookupByLibrary.simpleMessage(
       "Show package count field",
     ),
     "show_package_weight": MessageLookupByLibrary.simpleMessage(
       "Show package weight field",
     ),
+    "skip": MessageLookupByLibrary.simpleMessage("Skip"),
     "start_adding_products": MessageLookupByLibrary.simpleMessage(
       "Start adding products to the invoice",
     ),
