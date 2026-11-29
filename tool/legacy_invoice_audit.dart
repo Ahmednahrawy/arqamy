@@ -26,6 +26,12 @@ const _labels = {
   LegacyInvoiceIssue.restDiffersFromTotalMinusPaid:
       'Remainder is not total minus paid',
   LegacyInvoiceIssue.totalDiffersFromLines: 'Total differs from product lines',
+  LegacyInvoiceIssue.negativeProductWeight: 'Negative product weight',
+  LegacyInvoiceIssue.negativeProductPackageWeight:
+      'Negative product package weight',
+  LegacyInvoiceIssue.negativeProductPackageCount:
+      'Negative product package count',
+  LegacyInvoiceIssue.negativeProductPrice: 'Negative product price',
 };
 
 void main(List<String> args) {
