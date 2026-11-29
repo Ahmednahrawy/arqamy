@@ -149,7 +149,7 @@ void main() {
       _invoice(id: ''),
       _invoice(id: 'serial-blank', serial: '   '),
       _invoice(customerName: ''),
-      _invoice(productName: ' \\t '),
+      _invoice(productName: ' \t '),
     ]);
 
     final report = await service.inspect(snapshot);
@@ -180,7 +180,7 @@ void main() {
     expect(report.occurrences[0].invoice!.id, '');
     expect(report.occurrences[1].invoice!.invoiceSerial, '   ');
     expect(report.occurrences[2].invoice!.customerName, '');
-    expect(report.occurrences[3].invoice!.products.single.name, ' \\t ');
+    expect(report.occurrences[3].invoice!.products.single.name, ' \t ');
   });
 
   test('reports all blank required text findings on one occurrence', () async {
