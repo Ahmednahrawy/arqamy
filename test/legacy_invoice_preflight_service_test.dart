@@ -106,7 +106,7 @@ void main() {
     expect(report.occurrences[2].sourceIndex, 2);
   });
 
-  test('holds every structurally valid occurrence with a duplicate invoice id',
+  test('allows distinct source occurrences with duplicate invoice ids',
       () async {
     final snapshot = await snapshotFor([
       _invoice(id: 'duplicate'),
@@ -116,18 +116,27 @@ void main() {
 
     final report = await service.inspect(snapshot);
 
+    expect(report.count(LegacyInvoicePreflightClassification.ready), 3);
     expect(
       report.count(LegacyInvoicePreflightClassification.duplicateIdentity),
-      2,
+      0,
     );
-    expect(report.count(LegacyInvoicePreflightClassification.ready), 1);
+
+    final first = report.occurrences[0];
+    final second = report.occurrences[1];
+
+    expect(first.invoiceId, 'duplicate');
+    expect(second.invoiceId, 'duplicate');
+    expect(first.issues, isEmpty);
+    expect(second.issues, isEmpty);
+
     expect(
-      report.occurrences.take(2).every(
-            (item) => item.issues.contains(
-              LegacyInvoiceIssue.duplicateInvoiceId,
-            ),
-          ),
-      isTrue,
+      first.sourceOccurrenceIdentity.key,
+      isNot(second.sourceOccurrenceIdentity.key),
+    );
+    expect(
+      first.sourceOccurrenceIdentity.recordSha256,
+      second.sourceOccurrenceIdentity.recordSha256,
     );
   });
 
