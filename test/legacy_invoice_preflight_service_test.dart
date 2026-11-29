@@ -293,6 +293,9 @@ void main() {
       () async {
     final snapshot = await snapshotFor([
       _invoice(
+        total: 4,
+        paid: 0,
+        rest: 4,
         products: [
           {
             'name': 'Line one',
@@ -303,7 +306,7 @@ void main() {
           },
           {
             'name': 'Line two',
-            'weight': 1,
+            'weight': 7,
             'packageWeight': 2,
             'numberPackage': 3,
             'price': 4,
