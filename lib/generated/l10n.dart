@@ -1735,6 +1735,11 @@ class S {
     );
   }
 
+  /// `Retry`
+  String get retry {
+    return Intl.message('Retry', name: 'retry', desc: '', args: []);
+  }
+
   /// `Changes saved, but the invoice history could not be refreshed`
   String get invoice_saved_reload_failed {
     return Intl.message(

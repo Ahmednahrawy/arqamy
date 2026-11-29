@@ -672,6 +672,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "restore_settings_included": MessageLookupByLibrary.simpleMessage(
       "سيتم أيضًا استعادة إعدادات الفاتورة.",
     ),
+    "retry": MessageLookupByLibrary.simpleMessage("إعادة المحاولة"),
     "sale": MessageLookupByLibrary.simpleMessage("بيع"),
     "sales": MessageLookupByLibrary.simpleMessage("مبيعات"),
     "save": MessageLookupByLibrary.simpleMessage("حفظ"),

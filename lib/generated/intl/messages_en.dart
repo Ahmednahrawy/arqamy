@@ -692,6 +692,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "restore_settings_included": MessageLookupByLibrary.simpleMessage(
       "Invoice settings will also be restored.",
     ),
+    "retry": MessageLookupByLibrary.simpleMessage("Retry"),
     "sale": MessageLookupByLibrary.simpleMessage("Sale"),
     "sales": MessageLookupByLibrary.simpleMessage("Sales"),
     "save": MessageLookupByLibrary.simpleMessage("Save"),

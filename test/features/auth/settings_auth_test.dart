@@ -37,9 +37,7 @@ void main() {
       MultiProvider(
         providers: [
           ChangeNotifierProvider<AuthProvider>.value(value: provider),
-          ChangeNotifierProvider<ThemeProvider>(
-            create: (_) => ThemeProvider(),
-          ),
+          ChangeNotifierProvider<ThemeProvider>(create: (_) => ThemeProvider()),
         ],
         child: MaterialApp(
           locale: const Locale('en'),
@@ -69,7 +67,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('signed out: Profile opens the login screen', (
+  testWidgets('signed out: Profile opens the demo account screen', (
     WidgetTester tester,
   ) async {
     await pumpSettings(tester, signedIn: false);
@@ -77,7 +75,8 @@ void main() {
     await tester.tap(tile('Profile'));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('login-email')), findsOneWidget);
+    expect(find.byType(AccountScreen), findsOneWidget);
+    expect(find.byKey(const ValueKey('login-email')), findsNothing);
   });
 
   testWidgets('signed in: shows the email and a Log out entry', (
