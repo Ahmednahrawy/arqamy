@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:arqamy/core/helpers/money.dart';
 import 'package:arqamy/core/services/legacy_invoice_snapshot_service.dart';
 import 'package:arqamy/core/services/legacy_invoice_source_occurrence_identity.dart';
 import 'package:arqamy/features/orderscreen/data/models/invoice.dart';
@@ -246,6 +247,22 @@ class LegacyInvoicePreflightService {
           addProductIssue(
             LegacyInvoiceIssue.zeroProductNetWeight,
             LegacyInvoiceProductField.calculatedNetWeight,
+          );
+        }
+
+        // Match the app's line-total contract: two decimal places, rounded
+        // half away from zero. Out-of-range values are already reported by
+        // the shared invoice audit.
+        final lineTotal = Money.tryFromDouble(netWeight * product.price);
+        if (lineTotal != null && lineTotal.isNegative) {
+          addProductIssue(
+            LegacyInvoiceIssue.negativeProductLineTotal,
+            LegacyInvoiceProductField.calculatedLineTotal,
+          );
+        } else if (lineTotal != null && lineTotal.isZero) {
+          addProductIssue(
+            LegacyInvoiceIssue.zeroProductLineTotal,
+            LegacyInvoiceProductField.calculatedLineTotal,
           );
         }
       }
