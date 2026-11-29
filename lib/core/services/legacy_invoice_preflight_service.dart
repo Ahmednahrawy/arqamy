@@ -126,7 +126,6 @@ class LegacyInvoicePreflightService {
 
     final fragments = _arrayElementFragments(raw);
     final records = <_ParsedOccurrence>[];
-    final idCounts = <String, int>{};
     for (var index = 0; index < decoded.length; index++) {
       final parsed = _parseOccurrence(
         index,
@@ -134,14 +133,10 @@ class LegacyInvoicePreflightService {
         fragments[index],
       );
       records.add(parsed);
-      final id = parsed.invoiceId;
-      if (id != null) idCounts[id] = (idCounts[id] ?? 0) + 1;
     }
 
     final occurrences = <LegacyInvoicePreflightOccurrence>[];
     for (final record in records) {
-      final duplicate = record.invoiceId != null &&
-          idCounts[record.invoiceId]! > 1;
       final sourceOccurrenceIdentity =
           LegacyInvoiceSourceOccurrenceIdentity.create(
         snapshotSha256: snapshot.sha256,
@@ -156,9 +151,7 @@ class LegacyInvoicePreflightService {
             classification: LegacyInvoicePreflightClassification.malformedRecord,
             invoiceId: record.invoiceId,
             serial: record.serial,
-            issues: duplicate
-                ? const [LegacyInvoiceIssue.duplicateInvoiceId]
-                : const [],
+            issues: const [],
             malformedReasons: List.unmodifiable(record.malformedReasons),
             rawJson: record.rawJson,
           ),
@@ -170,13 +163,9 @@ class LegacyInvoicePreflightService {
           .findings
           .expand((finding) => finding.issues)
           .toSet();
-      if (duplicate) auditIssues.add(LegacyInvoiceIssue.duplicateInvoiceId);
-
-      final classification = duplicate
-          ? LegacyInvoicePreflightClassification.duplicateIdentity
-          : auditIssues.isEmpty
-              ? LegacyInvoicePreflightClassification.ready
-              : LegacyInvoicePreflightClassification.needsReview;
+      final classification = auditIssues.isEmpty
+          ? LegacyInvoicePreflightClassification.ready
+          : LegacyInvoicePreflightClassification.needsReview;
 
       occurrences.add(
         LegacyInvoicePreflightOccurrence(
