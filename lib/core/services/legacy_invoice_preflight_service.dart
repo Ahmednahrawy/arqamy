@@ -235,6 +235,19 @@ class LegacyInvoicePreflightService {
             LegacyInvoiceIssue.negativeProductPrice,
             LegacyInvoiceProductField.price,
           );
+        } else if (Money.tryFromDouble(product.price) == null) {
+          addProductIssue(
+            LegacyInvoiceIssue.productPriceOutOfRange,
+            LegacyInvoiceProductField.price,
+          );
+        } else if ((Money.fromDouble(product.price).toDouble() -
+                    product.price)
+                .abs() >
+            1e-9) {
+          addProductIssue(
+            LegacyInvoiceIssue.productPriceMoreThanTwoDecimals,
+            LegacyInvoiceProductField.price,
+          );
         }
         final netWeight =
             product.weight - (product.packageWeight * product.numberPackage);
