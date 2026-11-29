@@ -28,6 +28,8 @@ enum LegacyInvoiceIssue {
   negativeProductPrice,
   negativeProductNetWeight,
   zeroProductNetWeight,
+  negativeProductLineTotal,
+  zeroProductLineTotal,
 }
 
 enum LegacyInvoiceProductField {
@@ -36,6 +38,7 @@ enum LegacyInvoiceProductField {
   numberPackage,
   price,
   calculatedNetWeight,
+  calculatedLineTotal,
 }
 
 /// A product-line finding with its zero-based source line index and field.
