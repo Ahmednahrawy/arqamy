@@ -26,6 +26,8 @@ enum LegacyInvoiceIssue {
   negativeProductPackageWeight,
   negativeProductPackageCount,
   negativeProductPrice,
+  productPriceOutOfRange,
+  productPriceMoreThanTwoDecimals,
   negativeProductNetWeight,
   zeroProductNetWeight,
   negativeProductLineTotal,
