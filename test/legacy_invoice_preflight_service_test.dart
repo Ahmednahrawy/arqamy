@@ -152,6 +152,82 @@ void main() {
   );
 
   test(
+    'reports duplicate invoice serials without holding or merging occurrences',
+    () async {
+      final snapshot = await snapshotFor([
+        _invoice(id: 'first', serial: 'SHARED-001'),
+        _invoice(id: 'second', serial: 'SHARED-001'),
+        _invoice(id: 'third', serial: 'UNIQUE-003'),
+      ]);
+
+      final report = await service.inspect(snapshot);
+      final first = report.occurrences[0];
+      final second = report.occurrences[1];
+      final third = report.occurrences[2];
+
+      expect(first.classification, LegacyInvoicePreflightClassification.ready);
+      expect(second.classification, LegacyInvoicePreflightClassification.ready);
+      expect(third.classification, LegacyInvoicePreflightClassification.ready);
+      expect(first.serial, 'SHARED-001');
+      expect(second.serial, 'SHARED-001');
+      expect(first.issues, isEmpty);
+      expect(second.issues, isEmpty);
+      expect(
+        first.nonBlockingIssues,
+        contains(LegacyInvoiceIssue.duplicateInvoiceSerial),
+      );
+      expect(
+        second.nonBlockingIssues,
+        contains(LegacyInvoiceIssue.duplicateInvoiceSerial),
+      );
+      expect(third.nonBlockingIssues, isEmpty);
+      expect(
+        first.sourceOccurrenceIdentity.key,
+        isNot(second.sourceOccurrenceIdentity.key),
+      );
+      expect(report.occurrences, hasLength(3));
+    },
+  );
+
+  test(
+    'duplicate serial finding does not mask an independent blocking issue',
+    () async {
+      final snapshot = await snapshotFor([
+        _invoice(id: 'first', serial: 'SHARED-002'),
+        _invoice(
+          id: 'second',
+          serial: 'SHARED-002',
+          total: 50,
+          paid: 60,
+          rest: -10,
+        ),
+      ]);
+
+      final report = await service.inspect(snapshot);
+      final first = report.occurrences[0];
+      final second = report.occurrences[1];
+
+      expect(first.classification, LegacyInvoicePreflightClassification.ready);
+      expect(
+        second.classification,
+        LegacyInvoicePreflightClassification.needsReview,
+      );
+      expect(
+        first.nonBlockingIssues,
+        contains(LegacyInvoiceIssue.duplicateInvoiceSerial),
+      );
+      expect(
+        second.nonBlockingIssues,
+        contains(LegacyInvoiceIssue.duplicateInvoiceSerial),
+      );
+      expect(
+        second.issues,
+        contains(LegacyInvoiceIssue.overpaid),
+      );
+    },
+  );
+
+  test(
     'holds empty and whitespace-only required text fields for review',
     () async {
       final snapshot = await snapshotFor([
