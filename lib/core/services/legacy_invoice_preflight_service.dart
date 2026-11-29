@@ -159,10 +159,25 @@ class LegacyInvoicePreflightService {
         continue;
       }
 
-      final auditIssues = LegacyInvoiceAudit.run([record.invoice!])
+      final invoice = record.invoice!;
+      final auditIssues = LegacyInvoiceAudit.run([invoice])
           .findings
           .expand((finding) => finding.issues)
           .toSet();
+
+      if (invoice.id.trim().isEmpty) {
+        auditIssues.add(LegacyInvoiceIssue.blankInvoiceId);
+      }
+      if (invoice.invoiceSerial.trim().isEmpty) {
+        auditIssues.add(LegacyInvoiceIssue.blankInvoiceSerial);
+      }
+      if (invoice.customerName.trim().isEmpty) {
+        auditIssues.add(LegacyInvoiceIssue.blankCustomerName);
+      }
+      if (invoice.products.any((product) => product.name.trim().isEmpty)) {
+        auditIssues.add(LegacyInvoiceIssue.blankProductName);
+      }
+
       final classification = auditIssues.isEmpty
           ? LegacyInvoicePreflightClassification.ready
           : LegacyInvoicePreflightClassification.needsReview;
