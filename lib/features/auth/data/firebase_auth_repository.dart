@@ -3,6 +3,7 @@ import 'package:arqamy/features/auth/domain/auth_failure.dart';
 import 'package:arqamy/features/auth/domain/auth_repository.dart';
 import 'package:arqamy/features/auth/domain/auth_user.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:google_sign_in/google_sign_in.dart';
 
 /// [AuthRepository] backed by Firebase Authentication.
@@ -90,6 +91,13 @@ class FirebaseAuthRepository implements AuthRepository {
     } on AuthException {
       rethrow;
     } on GoogleSignInException catch (error) {
+      // The Android SDK sometimes reports configuration problems as
+      // `canceled`. Keep the user-facing text generic, but log the real
+      // platform description so a device run can be diagnosed.
+      debugPrint(
+        'Google Sign-In failed: code=${error.code.name}, '
+        'description=${error.description}',
+      );
       throw AuthException(mapGoogleSignInCode(error.code));
     } catch (error) {
       throw toAuthException(error);
