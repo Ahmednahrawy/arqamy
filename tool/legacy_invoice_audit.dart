@@ -32,6 +32,9 @@ const _labels = {
   LegacyInvoiceIssue.negativeProductPackageCount:
       'Negative product package count',
   LegacyInvoiceIssue.negativeProductPrice: 'Negative product price',
+  LegacyInvoiceIssue.productPriceOutOfRange: 'Product price out of range',
+  LegacyInvoiceIssue.productPriceMoreThanTwoDecimals:
+      'Product price has more than two decimals',
   LegacyInvoiceIssue.negativeProductNetWeight:
       'Negative calculated net product weight',
   LegacyInvoiceIssue.zeroProductNetWeight: 'Zero calculated net product weight',
