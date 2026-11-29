@@ -220,10 +220,7 @@ void main() {
         second.nonBlockingIssues,
         contains(LegacyInvoiceIssue.duplicateInvoiceSerial),
       );
-      expect(
-        second.issues,
-        contains(LegacyInvoiceIssue.overpaid),
-      );
+      expect(second.issues, contains(LegacyInvoiceIssue.overpaid));
     },
   );
 
