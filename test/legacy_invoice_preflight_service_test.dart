@@ -502,6 +502,87 @@ void main() {
     },
   );
 
+  test(
+    'holds negative and zero calculated product line totals with line details',
+    () async {
+      final snapshot = await snapshotFor([
+        _invoice(
+          products: [
+            {
+              'name': 'Negative line total',
+              'weight': 1,
+              'packageWeight': 2,
+              'numberPackage': 1,
+              'price': 5,
+            },
+            {
+              'name': 'Zero line total',
+              'weight': 3,
+              'packageWeight': 1,
+              'numberPackage': 1,
+              'price': 0,
+            },
+            {
+              'name': 'Positive line total',
+              'weight': 7,
+              'packageWeight': 2,
+              'numberPackage': 3,
+              'price': 4,
+            },
+          ],
+        ),
+      ]);
+
+      final occurrence = (await service.inspect(snapshot)).occurrences.single;
+
+      expect(
+        occurrence.classification,
+        LegacyInvoicePreflightClassification.needsReview,
+      );
+      expect(
+        occurrence.issues,
+        containsAll([
+          LegacyInvoiceIssue.negativeProductLineTotal,
+          LegacyInvoiceIssue.zeroProductLineTotal,
+        ]),
+      );
+      expect(
+        occurrence.productIssueDetails
+            .map((detail) => (detail.productIndex, detail.field, detail.issue))
+            .where((detail) =>
+                detail.$3 == LegacyInvoiceIssue.negativeProductLineTotal ||
+                detail.$3 == LegacyInvoiceIssue.zeroProductLineTotal)
+            .toList(),
+        [
+          (
+            0,
+            LegacyInvoiceProductField.calculatedLineTotal,
+            LegacyInvoiceIssue.negativeProductLineTotal,
+          ),
+          (
+            1,
+            LegacyInvoiceProductField.calculatedLineTotal,
+            LegacyInvoiceIssue.zeroProductLineTotal,
+          ),
+        ],
+      );
+
+      // Preflight findings never rewrite the original source values.
+      expect(occurrence.invoice!.products[0].weight, 1);
+      expect(occurrence.invoice!.products[0].packageWeight, 2);
+      expect(occurrence.invoice!.products[0].numberPackage, 1);
+      expect(occurrence.invoice!.products[0].price, 5);
+      expect(occurrence.invoice!.products[1].weight, 3);
+      expect(occurrence.invoice!.products[1].packageWeight, 1);
+      expect(occurrence.invoice!.products[1].numberPackage, 1);
+      expect(occurrence.invoice!.products[1].price, 0);
+      expect(occurrence.invoice!.products[2].weight, 7);
+      expect(occurrence.invoice!.products[2].packageWeight, 2);
+      expect(occurrence.invoice!.products[2].numberPackage, 3);
+      expect(occurrence.invoice!.products[2].price, 4);
+    },
+  );
+
   test('stops when the top-level JSON is invalid or not a list', () async {
     final invalidJson = await snapshotFor('[{"id":');
     final wrongShape = await snapshotFor({'invoice': _invoice()});
