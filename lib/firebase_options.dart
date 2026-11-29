@@ -51,13 +51,12 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyDkvFgUECms07WkW7pvrCpaEfzpbif1-ok',
-    appId: '1:759837626024:android:e8218a0fb69ab593127c9d',
-    messagingSenderId: '759837626024',
-    projectId: 'my-hand-7dde2',
-    storageBucket: 'my-hand-7dde2.firebasestorage.app',
+    apiKey: 'AIzaSyDzRFwWl_5jOvXXyskhm3uqSqzknQSI3Y4',
+    appId: '1:675216111545:android:3a460d6e6a942199eae868',
+    messagingSenderId: '675216111545',
+    projectId: 'arqamy-8396d',
+    storageBucket: 'arqamy-8396d.firebasestorage.app',
   );
-
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyBS5nynDh5kHi7NrYdMUhTa21PGtdPH8Vg',
     appId: '1:759837626024:ios:2dc6a3caa245cbfe127c9d',
