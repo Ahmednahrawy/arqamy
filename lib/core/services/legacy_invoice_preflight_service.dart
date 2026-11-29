@@ -35,6 +35,7 @@ class LegacyInvoicePreflightOccurrence {
     required this.rawJson,
     this.invoice,
     this.productIssueDetails = const [],
+    this.nonBlockingIssues = const [],
   });
 
   final int sourceIndex;
@@ -54,6 +55,9 @@ class LegacyInvoicePreflightOccurrence {
 
   /// Product-line findings retain their zero-based source line index and field.
   final List<LegacyInvoiceProductIssueDetail> productIssueDetails;
+
+  /// Audit findings that operators should see but that do not block readiness.
+  final List<LegacyInvoiceIssue> nonBlockingIssues;
 }
 
 class LegacyInvoicePreflightReport {
@@ -133,6 +137,14 @@ class LegacyInvoicePreflightService {
     for (var index = 0; index < decoded.length; index++) {
       final parsed = _parseOccurrence(index, decoded[index], fragments[index]);
       records.add(parsed);
+    }
+
+    final serialCounts = <String, int>{};
+    for (final record in records) {
+      final invoice = record.invoice;
+      if (invoice == null || invoice.invoiceSerial.trim().isEmpty) continue;
+      serialCounts[invoice.invoiceSerial] =
+          (serialCounts[invoice.invoiceSerial] ?? 0) + 1;
     }
 
     final occurrences = <LegacyInvoicePreflightOccurrence>[];
@@ -241,6 +253,9 @@ class LegacyInvoicePreflightService {
           rawJson: record.rawJson,
           invoice: record.invoice,
           productIssueDetails: List.unmodifiable(productIssueDetails),
+          nonBlockingIssues: (serialCounts[invoice.invoiceSerial] ?? 0) > 1
+              ? const [LegacyInvoiceIssue.duplicateInvoiceSerial]
+              : const [],
         ),
       );
     }
