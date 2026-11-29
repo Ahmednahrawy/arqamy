@@ -1,5 +1,7 @@
 import 'package:arqamy/features/auth/domain/auth_failure.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart'
+    show GoogleSignInExceptionCode;
 
 /// Maps a Firebase Auth error code to the backend-independent failure code.
 ///
@@ -18,6 +20,24 @@ AuthFailureCode mapFirebaseAuthCode(String code) {
     'too-many-requests' => AuthFailureCode.tooManyRequests,
     'network-request-failed' => AuthFailureCode.networkUnavailable,
     'operation-not-allowed' => AuthFailureCode.serviceUnavailable,
+    _ => AuthFailureCode.unknown,
+  };
+}
+
+/// Maps a Google Sign-In failure to the backend-independent failure code.
+///
+/// The platform interface can add codes without a breaking change, so this
+/// keeps a fallback instead of relying on exhaustive matching.
+AuthFailureCode mapGoogleSignInCode(GoogleSignInExceptionCode code) {
+  return switch (code) {
+    GoogleSignInExceptionCode.canceled ||
+    GoogleSignInExceptionCode.interrupted ||
+    GoogleSignInExceptionCode.uiUnavailable =>
+      AuthFailureCode.googleSignInCancelled,
+    GoogleSignInExceptionCode.clientConfigurationError ||
+    GoogleSignInExceptionCode.providerConfigurationError =>
+      AuthFailureCode.serviceUnavailable,
+    GoogleSignInExceptionCode.userMismatch => AuthFailureCode.wrongCredentials,
     _ => AuthFailureCode.unknown,
   };
 }

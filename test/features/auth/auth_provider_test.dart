@@ -285,4 +285,31 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.containsKey(AuthProvider.skipSignInKey), isFalse);
   });
+
+  test(
+    'Google sign-in signs in and clears the saved skip preference',
+    () async {
+      await provider.skipSignIn();
+      expect(provider.isSkipped, isTrue);
+
+      expect(await provider.signInWithGoogle(), isTrue);
+
+      expect(provider.isSkipped, isFalse);
+      expect(provider.isSignedIn, isTrue);
+      expect(provider.user?.email, 'google.user@example.com');
+      expect(provider.failure, isNull);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey(AuthProvider.skipSignInKey), isFalse);
+    },
+  );
+
+  test('a failed Google sign-in reports the failure code', () async {
+    repository.failNextWith = AuthFailureCode.googleSignInCancelled;
+
+    expect(await provider.signInWithGoogle(), isFalse);
+
+    expect(provider.failure, AuthFailureCode.googleSignInCancelled);
+    expect(provider.user, isNull);
+    expect(provider.isBusy, isFalse);
+  });
 }

@@ -69,6 +69,15 @@ class AuthProvider extends ChangeNotifier {
     });
   }
 
+  /// Signs in with Google through the repository, with the same busy and
+  /// failure handling as the email/password flow.
+  Future<bool> signInWithGoogle() {
+    return _run(() async {
+      _user = await _repository.signInWithGoogle();
+      await _clearSkipPreference();
+    });
+  }
+
   Future<bool> sendPasswordReset({required String email}) {
     return _run(
       () => _repository.sendPasswordReset(

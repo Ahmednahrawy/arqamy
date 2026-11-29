@@ -45,6 +45,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "auth_confirm_password_required": MessageLookupByLibrary.simpleMessage(
       "أكّد كلمة المرور",
     ),
+    "auth_continue_with_google": MessageLookupByLibrary.simpleMessage(
+      "المتابعة باستخدام Google",
+    ),
     "auth_email": MessageLookupByLibrary.simpleMessage("البريد الإلكتروني"),
     "auth_email_invalid": MessageLookupByLibrary.simpleMessage(
       "أدخل بريدًا إلكترونيًا صالحًا",
@@ -54,6 +57,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "auth_error_email_in_use": MessageLookupByLibrary.simpleMessage(
       "يوجد حساب بهذا البريد الإلكتروني بالفعل",
+    ),
+    "auth_error_google_sign_in_cancelled": MessageLookupByLibrary.simpleMessage(
+      "تم إلغاء تسجيل الدخول باستخدام Google.",
     ),
     "auth_error_network": MessageLookupByLibrary.simpleMessage(
       "لا يوجد اتصال بالإنترنت. تحقق من اتصالك وحاول مرة أخرى.",

@@ -9,6 +9,7 @@ import 'package:arqamy/core/providers/theme.dart';
 import 'package:arqamy/features/settingscreen/providers/invoice_setting_provider.dart';
 import 'package:arqamy/my_app.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -30,6 +31,15 @@ Future<void> main() async {
     );
   } catch (e) {
     debugPrint('Firebase initialization error: $e');
+  }
+
+  // GoogleSignIn 7 requires initialize() once before any other call. A missing
+  // native config only makes the Google button fail with a mapped error; the
+  // rest of the app still starts.
+  try {
+    await GoogleSignIn.instance.initialize();
+  } catch (error) {
+    debugPrint('Google Sign-In initialization error: $error');
   }
 
   final themeProvider = ThemeProvider();

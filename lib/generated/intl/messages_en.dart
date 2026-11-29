@@ -47,6 +47,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "auth_confirm_password_required": MessageLookupByLibrary.simpleMessage(
       "Confirm your password",
     ),
+    "auth_continue_with_google": MessageLookupByLibrary.simpleMessage(
+      "Continue with Google",
+    ),
     "auth_email": MessageLookupByLibrary.simpleMessage("Email"),
     "auth_email_invalid": MessageLookupByLibrary.simpleMessage(
       "Enter a valid email address",
@@ -56,6 +59,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "auth_error_email_in_use": MessageLookupByLibrary.simpleMessage(
       "An account with this email already exists",
+    ),
+    "auth_error_google_sign_in_cancelled": MessageLookupByLibrary.simpleMessage(
+      "Google sign-in was cancelled.",
     ),
     "auth_error_network": MessageLookupByLibrary.simpleMessage(
       "No internet connection. Check your connection and try again.",

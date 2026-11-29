@@ -58,6 +58,16 @@ class _LoginScreenState extends State<LoginScreen> {
     if (ok) widget.onSignedIn();
   }
 
+  Future<void> _signInWithGoogle() async {
+    final provider = context.read<AuthProvider>();
+    if (provider.isBusy) return;
+    FocusScope.of(context).unfocus();
+
+    final ok = await provider.signInWithGoogle();
+    if (!mounted) return;
+    if (ok) widget.onSignedIn();
+  }
+
   @override
   Widget build(BuildContext context) {
     final strings = S.of(context);
@@ -73,7 +83,10 @@ class _LoginScreenState extends State<LoginScreen> {
             TextButton(
               key: const ValueKey('login-skip'),
               onPressed: widget.onSkip,
-              child: Text(strings.skip, style: TextStyle(color: theme.colorScheme.onPrimary)),
+              child: Text(
+                strings.skip,
+                style: TextStyle(color: theme.colorScheme.onPrimary),
+              ),
             ),
           const LanguagePickerButton(),
         ],
@@ -198,6 +211,13 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                               )
                             : Text(strings.auth_sign_in),
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        key: const ValueKey('login-google'),
+                        onPressed: auth.isBusy ? null : _signInWithGoogle,
+                        icon: const Icon(Icons.account_circle_outlined),
+                        label: Text(strings.auth_continue_with_google),
                       ),
                       const SizedBox(height: 16),
                       Wrap(

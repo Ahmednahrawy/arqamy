@@ -2830,6 +2830,16 @@ class S {
     return Intl.message('Sign in', name: 'auth_sign_in', desc: '', args: []);
   }
 
+  /// `Continue with Google`
+  String get auth_continue_with_google {
+    return Intl.message(
+      'Continue with Google',
+      name: 'auth_continue_with_google',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Create account`
   String get auth_sign_up {
     return Intl.message(
@@ -3075,6 +3085,16 @@ class S {
     return Intl.message(
       'Sign-in is not available right now. Try again later.',
       name: 'auth_error_service_unavailable',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Google sign-in was cancelled.`
+  String get auth_error_google_sign_in_cancelled {
+    return Intl.message(
+      'Google sign-in was cancelled.',
+      name: 'auth_error_google_sign_in_cancelled',
       desc: '',
       args: [],
     );

@@ -4,9 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'fake_auth_repository.dart';
 
-Matcher throwsAuthFailure(AuthFailureCode code) => throwsA(
-  isA<AuthException>().having((error) => error.code, 'code', code),
-);
+Matcher throwsAuthFailure(AuthFailureCode code) =>
+    throwsA(isA<AuthException>().having((error) => error.code, 'code', code));
 
 Future<void> settle() => Future<void>.delayed(Duration.zero);
 
@@ -65,6 +64,30 @@ void main() {
     });
   });
 
+  group('signInWithGoogle', () {
+    test('creates a stable Google account and signs in', () async {
+      final user = await repository.signInWithGoogle();
+
+      expect(user.email, 'google.user@example.com');
+      expect(repository.currentUser, user);
+
+      await repository.signOut();
+      final again = await repository.signInWithGoogle();
+      expect(again.uid, user.uid);
+      expect(again.email, user.email);
+    });
+
+    test('reports an injected failure', () async {
+      repository.failNextWith = AuthFailureCode.googleSignInCancelled;
+
+      await expectLater(
+        repository.signInWithGoogle(),
+        throwsAuthFailure(AuthFailureCode.googleSignInCancelled),
+      );
+      expect(repository.currentUser, isNull);
+    });
+  });
+
   group('signIn', () {
     setUp(() async {
       await repository.signUp(email: 'a@b.co', password: 'password1');
@@ -81,18 +104,20 @@ void main() {
       expect(repository.currentUser, user);
     });
 
-    test('gives the same failure for a wrong password and unknown email',
-        () async {
-      await expectLater(
-        repository.signIn(email: 'a@b.co', password: 'wrong'),
-        throwsAuthFailure(AuthFailureCode.wrongCredentials),
-      );
-      await expectLater(
-        repository.signIn(email: 'nobody@b.co', password: 'password1'),
-        throwsAuthFailure(AuthFailureCode.wrongCredentials),
-      );
-      expect(repository.currentUser, isNull);
-    });
+    test(
+      'gives the same failure for a wrong password and unknown email',
+      () async {
+        await expectLater(
+          repository.signIn(email: 'a@b.co', password: 'wrong'),
+          throwsAuthFailure(AuthFailureCode.wrongCredentials),
+        );
+        await expectLater(
+          repository.signIn(email: 'nobody@b.co', password: 'password1'),
+          throwsAuthFailure(AuthFailureCode.wrongCredentials),
+        );
+        expect(repository.currentUser, isNull);
+      },
+    );
   });
 
   group('sendPasswordReset', () {

@@ -89,6 +89,23 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Google sign-in closes the flow and returns true', (
+    WidgetTester tester,
+  ) async {
+    await pumpApp(tester);
+    await openFlow(tester);
+
+    expect(find.byKey(const ValueKey('login-google')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('login-google')));
+    await tester.pumpAndSettle();
+
+    expect(result, isTrue);
+    expect(loginEmail, findsNothing);
+    expect(provider.isSignedIn, isTrue);
+    expect(provider.user?.email, 'google.user@example.com');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('backing out returns false', (WidgetTester tester) async {
     await pumpApp(tester);
     await openFlow(tester);

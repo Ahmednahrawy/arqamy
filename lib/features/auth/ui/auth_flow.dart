@@ -8,9 +8,9 @@ import 'package:arqamy/generated/l10n.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-/// Opens the sign-in flow: login, with sign-up and password reset reachable
-/// from it. Resolves to true when the user ended up signed in, and to false
-/// when they backed out.
+/// Opens the sign-in flow: login, with sign-up, Google sign-in and password
+/// reset reachable from it. Resolves to true when the user ended up signed
+/// in, and to false when they backed out.
 Future<bool> openAuthFlow(BuildContext context) async {
   final signedIn = await Navigator.of(context).push<bool>(
     MaterialPageRoute<bool>(

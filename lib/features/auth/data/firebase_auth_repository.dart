@@ -3,12 +3,14 @@ import 'package:arqamy/features/auth/domain/auth_failure.dart';
 import 'package:arqamy/features/auth/domain/auth_repository.dart';
 import 'package:arqamy/features/auth/domain/auth_user.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
-/// [AuthRepository] backed by Firebase Authentication (email and password).
+/// [AuthRepository] backed by Firebase Authentication.
 ///
-/// `FirebaseAuth.instance` is read lazily. The app starts even when Firebase
-/// failed to initialize, and then every operation fails with
-/// [AuthFailureCode.serviceUnavailable] instead of crashing.
+/// Supports email/password and Google accounts. `FirebaseAuth.instance` is
+/// read lazily, so the app starts even when Firebase failed to initialize;
+/// every operation then fails with a mapped [AuthFailureCode] instead of
+/// crashing.
 class FirebaseAuthRepository implements AuthRepository {
   FirebaseAuthRepository({FirebaseAuth? auth}) : _injectedAuth = auth;
 
@@ -68,6 +70,33 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<AuthUser> signInWithGoogle() async {
+    try {
+      // Web requires a Google-rendered button instead of this app button. Fail
+      // with a mapped message rather than a platform exception there.
+      if (!GoogleSignIn.instance.supportsAuthenticate()) {
+        throw const AuthException(AuthFailureCode.serviceUnavailable);
+      }
+
+      final account = await GoogleSignIn.instance.authenticate();
+      final idToken = account.authentication.idToken;
+      if (idToken == null || idToken.isEmpty) {
+        throw const AuthException(AuthFailureCode.serviceUnavailable);
+      }
+
+      final credential = GoogleAuthProvider.credential(idToken: idToken);
+      final userCredential = await _auth.signInWithCredential(credential);
+      return _requireUser(userCredential.user);
+    } on AuthException {
+      rethrow;
+    } on GoogleSignInException catch (error) {
+      throw AuthException(mapGoogleSignInCode(error.code));
+    } catch (error) {
+      throw toAuthException(error);
+    }
+  }
+
+  @override
   Future<void> sendPasswordReset({required String email}) async {
     try {
       await _auth.sendPasswordResetEmail(email: email);
@@ -81,6 +110,15 @@ class FirebaseAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() async {
+    // Clear the Google session too, so the next Google sign-in asks the user
+    // instead of silently restoring the previous account. A plugin failure
+    // here must not prevent signing out of Firebase.
+    try {
+      await GoogleSignIn.instance.signOut();
+    } catch (_) {
+      // Firebase sign-out is still required.
+    }
+
     try {
       await _auth.signOut();
     } catch (error) {

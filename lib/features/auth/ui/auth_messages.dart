@@ -14,6 +14,8 @@ String authFailureMessage(S strings, AuthFailureCode code) {
     AuthFailureCode.networkUnavailable => strings.auth_error_network,
     AuthFailureCode.serviceUnavailable =>
       strings.auth_error_service_unavailable,
+    AuthFailureCode.googleSignInCancelled =>
+      strings.auth_error_google_sign_in_cancelled,
     AuthFailureCode.unknown => strings.auth_error_unknown,
   };
 }
@@ -25,8 +27,9 @@ String? authValidationMessage(S strings, AuthValidationError? error) {
     AuthValidationError.emailRequired => strings.auth_email_required,
     AuthValidationError.emailInvalid => strings.auth_email_invalid,
     AuthValidationError.passwordRequired => strings.auth_password_required,
-    AuthValidationError.passwordTooShort =>
-      strings.auth_password_too_short(AuthValidators.minPasswordLength),
+    AuthValidationError.passwordTooShort => strings.auth_password_too_short(
+      AuthValidators.minPasswordLength,
+    ),
     AuthValidationError.confirmPasswordRequired =>
       strings.auth_confirm_password_required,
     AuthValidationError.passwordsDoNotMatch =>

@@ -58,7 +58,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> submit(WidgetTester tester, String email, String password) async {
+  Future<void> submit(
+    WidgetTester tester,
+    String email,
+    String password,
+  ) async {
     await tester.enterText(find.byKey(const ValueKey('login-email')), email);
     await tester.enterText(
       find.byKey(const ValueKey('login-password')),
@@ -101,6 +105,21 @@ void main() {
     expect(signedIn, 1);
     expect(provider.isSignedIn, isTrue);
     expect(find.byKey(const ValueKey('login-error')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Google button signs in through the provider', (
+    WidgetTester tester,
+  ) async {
+    await pumpLogin(tester);
+
+    expect(find.text('Continue with Google'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('login-google')));
+    await tester.pumpAndSettle();
+
+    expect(signedIn, 1);
+    expect(provider.isSignedIn, isTrue);
+    expect(provider.user?.email, 'google.user@example.com');
     expect(tester.takeException(), isNull);
   });
 
@@ -167,6 +186,7 @@ void main() {
     expect(find.text('البريد الإلكتروني'), findsOneWidget);
     expect(find.text('كلمة المرور'), findsOneWidget);
     expect(find.text('تسجيل الدخول'), findsWidgets);
+    expect(find.text('المتابعة باستخدام Google'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

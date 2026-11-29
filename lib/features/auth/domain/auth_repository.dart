@@ -15,6 +15,9 @@ abstract class AuthRepository {
 
   Future<AuthUser> signUp({required String email, required String password});
 
+  /// Signs in with the Google account chosen in the native account picker.
+  Future<AuthUser> signInWithGoogle();
+
   /// Succeeds even when the email has no account, so the app never reveals
   /// which addresses are registered.
   Future<void> sendPasswordReset({required String email});

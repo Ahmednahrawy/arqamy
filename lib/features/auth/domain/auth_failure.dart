@@ -16,6 +16,9 @@ enum AuthFailureCode {
 
   /// The backend is not initialized or the sign-in method is not enabled.
   serviceUnavailable,
+
+  /// The user closed the Google account picker without choosing an account.
+  googleSignInCancelled,
   unknown,
 }
 
