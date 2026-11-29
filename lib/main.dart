@@ -1,5 +1,6 @@
 import 'package:arqamy/app/auth_gate.dart';
 import 'package:arqamy/app/bootstrap/app_bootstrap.dart';
+import 'package:arqamy/config/google_sign_in_config.dart';
 import 'package:arqamy/config/routes/app_router.dart';
 import 'package:arqamy/core/providers/language.dart';
 import 'package:arqamy/features/auth/data/firebase_auth_repository.dart';
@@ -37,7 +38,9 @@ Future<void> main() async {
   // native config only makes the Google button fail with a mapped error; the
   // rest of the app still starts.
   try {
-    await GoogleSignIn.instance.initialize();
+    await GoogleSignIn.instance.initialize(
+      serverClientId: googleServerClientId,
+    );
   } catch (error) {
     debugPrint('Google Sign-In initialization error: $error');
   }
