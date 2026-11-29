@@ -253,7 +253,7 @@ class LegacyInvoicePreflightService {
           rawJson: record.rawJson,
           invoice: record.invoice,
           productIssueDetails: List.unmodifiable(productIssueDetails),
-          nonBlockingIssues: serialCounts[invoice.invoiceSerial]! > 1
+          nonBlockingIssues: (serialCounts[invoice.invoiceSerial] ?? 0) > 1
               ? const [LegacyInvoiceIssue.duplicateInvoiceSerial]
               : const [],
         ),
