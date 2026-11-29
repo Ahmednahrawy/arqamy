@@ -15,19 +15,21 @@ Map<String, Object?> _invoice({
   double paid = 20,
   double rest = 30,
   String action = 'بيع',
+  List<Map<String, Object?>>? products,
 }) =>
     {
       'id': id,
       'customerName': customerName,
-      'products': [
-        {
-          'name': productName,
-          'weight': 10,
-          'packageWeight': 0,
-          'numberPackage': 0,
-          'price': 5,
-        },
-      ],
+      'products': products ??
+          [
+            {
+              'name': productName,
+              'weight': 10,
+              'packageWeight': 0,
+              'numberPackage': 0,
+              'price': 5,
+            },
+          ],
       'totalCost': total,
       'paid': paid,
       'rest': rest,
@@ -225,6 +227,110 @@ void main() {
     expect(
       report.occurrences.single.issues,
       contains(LegacyInvoiceIssue.overpaid),
+    );
+  });
+
+  test('flags each negative product field and preserves its original value',
+      () async {
+    final snapshot = await snapshotFor([
+      _invoice(
+        products: [
+          {
+            'name': 'Line one',
+            'weight': -1,
+            'packageWeight': -2,
+            'numberPackage': -3,
+            'price': -4,
+          },
+          {
+            'name': 'Line two',
+            'weight': -5,
+            'packageWeight': 0,
+            'numberPackage': 2,
+            'price': 6,
+          },
+        ],
+      ),
+    ]);
+
+    final occurrence = (await service.inspect(snapshot)).occurrences.single;
+
+    expect(
+      occurrence.classification,
+      LegacyInvoicePreflightClassification.needsReview,
+    );
+    expect(
+      occurrence.issues,
+      containsAll([
+        LegacyInvoiceIssue.negativeProductWeight,
+        LegacyInvoiceIssue.negativeProductPackageWeight,
+        LegacyInvoiceIssue.negativeProductPackageCount,
+        LegacyInvoiceIssue.negativeProductPrice,
+      ]),
+    );
+    expect(
+      occurrence.productIssueDetails
+          .map((detail) => (detail.productIndex, detail.field)).toList(),
+      [
+        (0, LegacyInvoiceProductField.weight),
+        (0, LegacyInvoiceProductField.packageWeight),
+        (0, LegacyInvoiceProductField.numberPackage),
+        (0, LegacyInvoiceProductField.price),
+        (1, LegacyInvoiceProductField.weight),
+      ],
+    );
+    expect(occurrence.invoice!.products[0].weight, -1);
+    expect(occurrence.invoice!.products[0].packageWeight, -2);
+    expect(occurrence.invoice!.products[0].numberPackage, -3);
+    expect(occurrence.invoice!.products[0].price, -4);
+    expect(occurrence.invoice!.products[1].weight, -5);
+    expect(occurrence.invoice!.products[1].packageWeight, 0);
+    expect(occurrence.invoice!.products[1].numberPackage, 2);
+    expect(occurrence.invoice!.products[1].price, 6);
+  });
+
+  test('leaves zero and positive product values ready for review purposes',
+      () async {
+    final snapshot = await snapshotFor([
+      _invoice(
+        products: [
+          {
+            'name': 'Line one',
+            'weight': 0,
+            'packageWeight': 0,
+            'numberPackage': 0,
+            'price': 0,
+          },
+          {
+            'name': 'Line two',
+            'weight': 1,
+            'packageWeight': 2,
+            'numberPackage': 3,
+            'price': 4,
+          },
+        ],
+      ),
+    ]);
+
+    final occurrence = (await service.inspect(snapshot)).occurrences.single;
+
+    expect(occurrence.classification, LegacyInvoicePreflightClassification.ready);
+    expect(occurrence.productIssueDetails, isEmpty);
+    expect(
+      occurrence.issues,
+      isNot(contains(LegacyInvoiceIssue.negativeProductWeight)),
+    );
+    expect(
+      occurrence.issues,
+      isNot(contains(LegacyInvoiceIssue.negativeProductPackageWeight)),
+    );
+    expect(
+      occurrence.issues,
+      isNot(contains(LegacyInvoiceIssue.negativeProductPackageCount)),
+    );
+    expect(
+      occurrence.issues,
+      isNot(contains(LegacyInvoiceIssue.negativeProductPrice)),
     );
   });
 
