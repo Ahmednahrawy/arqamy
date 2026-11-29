@@ -235,6 +235,19 @@ class LegacyInvoicePreflightService {
             LegacyInvoiceProductField.price,
           );
         }
+        final netWeight =
+            product.weight - (product.packageWeight * product.numberPackage);
+        if (netWeight < 0) {
+          addProductIssue(
+            LegacyInvoiceIssue.negativeProductNetWeight,
+            LegacyInvoiceProductField.calculatedNetWeight,
+          );
+        } else if (netWeight == 0) {
+          addProductIssue(
+            LegacyInvoiceIssue.zeroProductNetWeight,
+            LegacyInvoiceProductField.calculatedNetWeight,
+          );
+        }
       }
 
       final classification = auditIssues.isEmpty
