@@ -35,6 +35,10 @@ const _labels = {
   LegacyInvoiceIssue.negativeProductNetWeight:
       'Negative calculated net product weight',
   LegacyInvoiceIssue.zeroProductNetWeight: 'Zero calculated net product weight',
+  LegacyInvoiceIssue.negativeProductLineTotal:
+      'Negative calculated product line total',
+  LegacyInvoiceIssue.zeroProductLineTotal:
+      'Zero calculated product line total',
 };
 
 void main(List<String> args) {
