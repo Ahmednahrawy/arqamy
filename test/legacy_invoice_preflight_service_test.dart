@@ -343,6 +343,7 @@ void main() {
           LegacyInvoiceIssue.negativeProductPackageCount,
           LegacyInvoiceIssue.negativeProductPrice,
           LegacyInvoiceIssue.negativeProductNetWeight,
+          LegacyInvoiceIssue.negativeProductLineTotal,
         ]),
       );
       expect(
@@ -357,6 +358,7 @@ void main() {
           (0, LegacyInvoiceProductField.calculatedNetWeight),
           (1, LegacyInvoiceProductField.weight),
           (1, LegacyInvoiceProductField.calculatedNetWeight),
+          (1, LegacyInvoiceProductField.calculatedLineTotal),
         ],
       );
       expect(occurrence.invoice!.products[0].weight, -1);
@@ -375,17 +377,17 @@ void main() {
     () async {
       final snapshot = await snapshotFor([
         _invoice(
-          total: 4,
+          total: 5,
           paid: 0,
-          rest: 4,
+          rest: 5,
           products: [
             {
-              // Zero package values are acceptable while net weight stays positive.
+              // Zero package values are acceptable while calculated values stay positive.
               'name': 'Line one',
               'weight': 1,
               'packageWeight': 0,
               'numberPackage': 0,
-              'price': 0,
+              'price': 1,
             },
             {
               'name': 'Line two',
@@ -469,6 +471,8 @@ void main() {
         containsAll([
           LegacyInvoiceIssue.negativeProductNetWeight,
           LegacyInvoiceIssue.zeroProductNetWeight,
+          LegacyInvoiceIssue.negativeProductLineTotal,
+          LegacyInvoiceIssue.zeroProductLineTotal,
         ]),
       );
       expect(
@@ -482,9 +486,19 @@ void main() {
             LegacyInvoiceIssue.negativeProductNetWeight,
           ),
           (
+            0,
+            LegacyInvoiceProductField.calculatedLineTotal,
+            LegacyInvoiceIssue.negativeProductLineTotal,
+          ),
+          (
             1,
             LegacyInvoiceProductField.calculatedNetWeight,
             LegacyInvoiceIssue.zeroProductNetWeight,
+          ),
+          (
+            1,
+            LegacyInvoiceProductField.calculatedLineTotal,
+            LegacyInvoiceIssue.zeroProductLineTotal,
           ),
         ],
       );
@@ -549,9 +563,11 @@ void main() {
       expect(
         occurrence.productIssueDetails
             .map((detail) => (detail.productIndex, detail.field, detail.issue))
-            .where((detail) =>
-                detail.$3 == LegacyInvoiceIssue.negativeProductLineTotal ||
-                detail.$3 == LegacyInvoiceIssue.zeroProductLineTotal)
+            .where(
+              (detail) =>
+                  detail.$3 == LegacyInvoiceIssue.negativeProductLineTotal ||
+                  detail.$3 == LegacyInvoiceIssue.zeroProductLineTotal,
+            )
             .toList(),
         [
           (
