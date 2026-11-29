@@ -6,6 +6,10 @@ import 'package:arqamy/features/orderscreen/data/models/invoice.dart';
 /// ledger (Decisions 29 and 40). Nothing here is fixed automatically.
 enum LegacyInvoiceIssue {
   duplicateInvoiceId,
+  blankInvoiceId,
+  blankInvoiceSerial,
+  blankCustomerName,
+  blankProductName,
   unknownAction,
   noCustomerId,
   noProducts,
