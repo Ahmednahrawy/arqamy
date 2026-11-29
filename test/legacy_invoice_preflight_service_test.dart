@@ -342,6 +342,7 @@ void main() {
           LegacyInvoiceIssue.negativeProductPackageWeight,
           LegacyInvoiceIssue.negativeProductPackageCount,
           LegacyInvoiceIssue.negativeProductPrice,
+          LegacyInvoiceIssue.negativeProductNetWeight,
         ]),
       );
       expect(
@@ -353,7 +354,9 @@ void main() {
           (0, LegacyInvoiceProductField.packageWeight),
           (0, LegacyInvoiceProductField.numberPackage),
           (0, LegacyInvoiceProductField.price),
+          (0, LegacyInvoiceProductField.calculatedNetWeight),
           (1, LegacyInvoiceProductField.weight),
+          (1, LegacyInvoiceProductField.calculatedNetWeight),
         ],
       );
       expect(occurrence.invoice!.products[0].weight, -1);
@@ -377,8 +380,9 @@ void main() {
           rest: 4,
           products: [
             {
+              // Zero package values are acceptable while net weight stays positive.
               'name': 'Line one',
-              'weight': 0,
+              'weight': 1,
               'packageWeight': 0,
               'numberPackage': 0,
               'price': 0,
