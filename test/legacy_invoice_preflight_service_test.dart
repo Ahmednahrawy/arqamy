@@ -373,6 +373,112 @@ void main() {
   );
 
   test(
+    'holds non-negative product prices outside Money range or precision',
+    () async {
+      final snapshot = await snapshotFor([
+        _invoice(
+          id: 'over-precision',
+          total: 12.34,
+          paid: 0,
+          rest: 12.34,
+          products: [
+            {
+              'name': 'Over-precision price',
+              'weight': 10,
+              'packageWeight': 0,
+              'numberPackage': 0,
+              'price': 1.234,
+            },
+          ],
+        ),
+        _invoice(
+          id: 'out-of-range',
+          total: 1000000000000,
+          paid: 0,
+          rest: 1000000000000,
+          products: [
+            {
+              'name': 'Out-of-range price',
+              'weight': 1,
+              'packageWeight': 0,
+              'numberPackage': 0,
+              'price': 1000000000000,
+            },
+          ],
+        ),
+        _invoice(
+          id: 'negative-price',
+          total: 10,
+          paid: 0,
+          rest: 10,
+          products: [
+            {
+              'name': 'Negative price',
+              'weight': 1,
+              'packageWeight': 0,
+              'numberPackage': 0,
+              'price': -1,
+            },
+          ],
+        ),
+      ]);
+
+      final report = await service.inspect(snapshot);
+      final overPrecision = report.occurrences[0];
+      final outOfRange = report.occurrences[1];
+      final negative = report.occurrences[2];
+
+      expect(
+        overPrecision.classification,
+        LegacyInvoicePreflightClassification.needsReview,
+      );
+      expect(
+        overPrecision.issues,
+        contains(LegacyInvoiceIssue.productPriceMoreThanTwoDecimals),
+      );
+      expect(
+        overPrecision.productIssueDetails,
+        contains(
+          isA<LegacyInvoiceProductIssueDetail>()
+              .having((detail) => detail.productIndex, 'productIndex', 0)
+              .having((detail) => detail.field, 'field', LegacyInvoiceProductField.price)
+              .having((detail) => detail.issue, 'issue', LegacyInvoiceIssue.productPriceMoreThanTwoDecimals),
+        ),
+      );
+      expect(overPrecision.invoice!.products.single.price, 1.234);
+
+      expect(
+        outOfRange.issues,
+        contains(LegacyInvoiceIssue.productPriceOutOfRange),
+      );
+      expect(
+        outOfRange.productIssueDetails,
+        contains(
+          isA<LegacyInvoiceProductIssueDetail>()
+              .having((detail) => detail.productIndex, 'productIndex', 0)
+              .having((detail) => detail.field, 'field', LegacyInvoiceProductField.price)
+              .having((detail) => detail.issue, 'issue', LegacyInvoiceIssue.productPriceOutOfRange),
+        ),
+      );
+      expect(outOfRange.invoice!.products.single.price, 1000000000000);
+
+      expect(
+        negative.issues,
+        contains(LegacyInvoiceIssue.negativeProductPrice),
+      );
+      expect(
+        negative.issues,
+        isNot(contains(LegacyInvoiceIssue.productPriceOutOfRange)),
+      );
+      expect(
+        negative.issues,
+        isNot(contains(LegacyInvoiceIssue.productPriceMoreThanTwoDecimals)),
+      );
+      expect(negative.invoice!.products.single.price, -1);
+    },
+  );
+
+  test(
     'leaves zero and positive product values ready for review purposes',
     () async {
       final snapshot = await snapshotFor([
