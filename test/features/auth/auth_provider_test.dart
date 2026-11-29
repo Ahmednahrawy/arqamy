@@ -10,6 +10,14 @@ import 'fake_auth_repository.dart';
 
 Future<void> settle() => Future<void>.delayed(Duration.zero);
 
+/// Reports a failure instead of a sign-in state.
+class _FailingStateRepository extends FakeAuthRepository {
+  @override
+  Stream<AuthUser?> authStateChanges() =>
+      Stream<AuthUser?>.error(StateError('boom'));
+}
+
+
 /// Records the email it receives, then behaves like the fake.
 class _RecordingRepository extends FakeAuthRepository {
   String? lastSignInEmail;
@@ -36,6 +44,7 @@ class _GatedRepository extends FakeAuthRepository {
     return super.signIn(email: email, password: password);
   }
 }
+
 
 /// Fails with an error that is not an [AuthException].
 class _ThrowingRepository extends FakeAuthRepository {
@@ -311,5 +320,55 @@ void main() {
     expect(provider.failure, AuthFailureCode.googleSignInCancelled);
     expect(provider.user, isNull);
     expect(provider.isBusy, isFalse);
+  });
+
+  test('becomes ready once the saved state is reported', () async {
+    final fresh = FakeAuthRepository();
+    addTearDown(fresh.dispose);
+    final readyProvider = AuthProvider(fresh);
+    addTearDown(readyProvider.dispose);
+
+    expect(readyProvider.isReady, isFalse);
+    await settle();
+
+    expect(readyProvider.isReady, isTrue);
+    expect(readyProvider.isSignedIn, isFalse);
+  });
+
+  test('becomes ready when the state stream fails', () async {
+    final failing = _FailingStateRepository();
+    addTearDown(failing.dispose);
+    final failingProvider = AuthProvider(failing);
+    addTearDown(failingProvider.dispose);
+
+    await settle();
+
+    expect(failingProvider.isReady, isTrue);
+    expect(failingProvider.isSignedIn, isFalse);
+  });
+
+  test('becomes ready once the saved state is reported', () async {
+    final fresh = FakeAuthRepository();
+    addTearDown(fresh.dispose);
+    final readyProvider = AuthProvider(fresh);
+    addTearDown(readyProvider.dispose);
+
+    expect(readyProvider.isReady, isFalse);
+    await settle();
+
+    expect(readyProvider.isReady, isTrue);
+    expect(readyProvider.isSignedIn, isFalse);
+  });
+
+  test('becomes ready when the state stream fails', () async {
+    final failing = _FailingStateRepository();
+    addTearDown(failing.dispose);
+    final failingProvider = AuthProvider(failing);
+    addTearDown(failingProvider.dispose);
+
+    await settle();
+
+    expect(failingProvider.isReady, isTrue);
+    expect(failingProvider.isSignedIn, isFalse);
   });
 }

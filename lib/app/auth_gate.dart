@@ -29,7 +29,8 @@ class AuthGate extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     if (auth.canUseApp) return child;
-
+    // The saved session is not known yet: wait instead of flashing the login.
+    if (!auth.isReady) return const _AuthLoading();
     final hasMaterialApp =
         Localizations.of<MaterialLocalizations>(
           context,
@@ -38,9 +39,8 @@ class AuthGate extends StatelessWidget {
         null;
     if (hasMaterialApp) {
       return Navigator(
-        onGenerateRoute: (_) => MaterialPageRoute<void>(
-          builder: (_) => const _RootAuthFlow(),
-        ),
+        onGenerateRoute: (_) =>
+            MaterialPageRoute<void>(builder: (_) => const _RootAuthFlow()),
       );
     }
 
@@ -108,6 +108,25 @@ class _RootAuthFlow extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// A neutral screen shown for the moment before the saved sign-in state is
+/// known, so a returning user does not see the login screen flash by.
+class _AuthLoading extends StatelessWidget {
+  const _AuthLoading();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.watch<ThemeProvider>();
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Arqamy',
+      themeMode: theme.themeMode,
+      theme: lightTheme,
+      darkTheme: darkTheme,
+      home: const Scaffold(body: Center(child: CircularProgressIndicator())),
     );
   }
 }

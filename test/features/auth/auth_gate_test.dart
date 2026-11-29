@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:arqamy/features/auth/domain/auth_user.dart';
 import 'package:arqamy/app/auth_gate.dart';
 import 'package:arqamy/core/providers/language.dart';
 import 'package:arqamy/core/providers/theme.dart';
@@ -8,6 +11,14 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_auth_repository.dart';
+
+/// Lets a test decide when the saved sign-in state is reported.
+class _ManualStateRepository extends FakeAuthRepository {
+  final StreamController<AuthUser?> states = StreamController<AuthUser?>();
+
+  @override
+  Stream<AuthUser?> authStateChanges() => states.stream;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -169,6 +180,69 @@ void main() {
       AuthProvider.skipSignInKey: true,
     });
     await pumpGate(tester, loadSkipPreference: true);
+
+    expect(find.text('Application ready'), findsOneWidget);
+    expect(find.byKey(const ValueKey('login-email')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+    Future<void> pumpGateWith(
+    WidgetTester tester,
+    AuthProvider authProvider,
+  ) async {
+    tester.view.physicalSize = const Size(900, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AuthProvider>.value(value: authProvider),
+          ChangeNotifierProvider(create: (_) => Language()),
+          ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ],
+        child: const AuthGate(
+          child: MaterialApp(home: Text('Application ready')),
+        ),
+      ),
+    );
+    await tester.pump();
+  }
+
+  testWidgets('waits for the saved session, then shows login', (tester) async {
+    final manual = _ManualStateRepository();
+    addTearDown(manual.dispose);
+    addTearDown(manual.states.close);
+    final waitingProvider = AuthProvider(manual);
+    addTearDown(waitingProvider.dispose);
+
+    await pumpGateWith(tester, waitingProvider);
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byKey(const ValueKey('login-email')), findsNothing);
+    expect(find.text('Application ready'), findsNothing);
+
+    manual.states.add(null);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('login-email')), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets('a restored session opens the app without showing login', (
+    tester,
+  ) async {
+    final manual = _ManualStateRepository();
+    addTearDown(manual.dispose);
+    addTearDown(manual.states.close);
+    final waitingProvider = AuthProvider(manual);
+    addTearDown(waitingProvider.dispose);
+
+    await pumpGateWith(tester, waitingProvider);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    manual.states.add(const AuthUser(uid: 'u1', email: 'a@b.co'));
+    await tester.pumpAndSettle();
 
     expect(find.text('Application ready'), findsOneWidget);
     expect(find.byKey(const ValueKey('login-email')), findsNothing);

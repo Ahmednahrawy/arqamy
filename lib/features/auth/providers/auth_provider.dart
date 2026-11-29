@@ -22,7 +22,7 @@ class AuthProvider extends ChangeNotifier {
       _user = repository.currentUser {
     _subscription = _repository.authStateChanges().listen(
       _onAuthState,
-      onError: (Object error) {},
+      onError: _onAuthStateError,
     );
   }
 
@@ -33,6 +33,7 @@ class AuthProvider extends ChangeNotifier {
   bool _isBusy = false;
   bool _disposed = false;
   bool _skipped = false;
+  bool _isReady = false;
   AuthFailureCode? _failure;
 
   AuthUser? get user => _user;
@@ -44,6 +45,10 @@ class AuthProvider extends ChangeNotifier {
   /// Whether the app may be opened, with an account or as a guest.
   bool get canUseApp => isSignedIn || _skipped;
 
+  /// Whether the saved sign-in state has been reported yet. Until then it is
+  /// not known whether a user is signed in, so the gate shows a loading
+  /// screen instead of the login screen.
+  bool get isReady => _isReady;
   bool get isBusy => _isBusy;
 
   /// The reason the last operation failed, or null.
@@ -158,8 +163,16 @@ class AuthProvider extends ChangeNotifier {
   }
 
   void _onAuthState(AuthUser? user) {
-    if (user == _user) return;
+    final wasReady = _isReady;
+    _isReady = true;
+    if (user == _user && wasReady) return;
     _user = user;
+    _notify();
+  }
+
+  void _onAuthStateError(Object error) {
+    if (_isReady) return;
+    _isReady = true;
     _notify();
   }
 
