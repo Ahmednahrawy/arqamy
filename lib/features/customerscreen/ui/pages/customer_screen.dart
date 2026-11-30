@@ -7,6 +7,7 @@ import 'package:arqamy/core/services/invoice_service.dart';
 import 'package:arqamy/core/services/invoice_excel_export_service.dart';
 import 'package:arqamy/features/customerscreen/ui/widgets/edit_invoice_dialog.dart';
 import 'package:arqamy/features/customerscreen/ui/widgets/invoice_detail_dialog.dart';
+import 'package:arqamy/features/drawer/ui/side_nav.dart';
 import 'package:arqamy/features/orderscreen/data/models/invoice.dart';
 import 'package:arqamy/features/orderscreen/providers/invoice_provider.dart';
 import 'package:arqamy/core/widgets/app_snack_bar.dart';
@@ -590,6 +591,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
       textDirection: Directionality.of(context),
       child: Scaffold(
         appBar: AppBar(title: Text(strings.customers_and_suppliers)),
+        drawer: ModalRoute.of(context)?.canPop == true ? null : const SideNav(),
         body: SafeArea(
           child: CustomScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,

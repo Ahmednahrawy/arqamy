@@ -793,5 +793,43 @@ class MessageLookup extends MessageLookupByLibrary {
       "Please enter the weight",
     ),
     "yes": MessageLookupByLibrary.simpleMessage("Yes"),
+    "invoices": MessageLookupByLibrary.simpleMessage("Invoices"),
+    "history": MessageLookupByLibrary.simpleMessage("History"),
+    "reports": MessageLookupByLibrary.simpleMessage("Reports"),
+    "reports_overview": MessageLookupByLibrary.simpleMessage(
+      "Financial Overview",
+    ),
+    "reports_sales_total": MessageLookupByLibrary.simpleMessage("Total Sales"),
+    "reports_purchases_total": MessageLookupByLibrary.simpleMessage(
+      "Total Purchases",
+    ),
+    "reports_storage_total": MessageLookupByLibrary.simpleMessage(
+      "Total Storage",
+    ),
+    "reports_collected": MessageLookupByLibrary.simpleMessage(
+      "Collected / Paid",
+    ),
+    "reports_outstanding": MessageLookupByLibrary.simpleMessage(
+      "Outstanding Balance",
+    ),
+    "reports_invoice_count": MessageLookupByLibrary.simpleMessage("Invoices"),
+    "reports_top_customers": MessageLookupByLibrary.simpleMessage(
+      "Top Customers",
+    ),
+    "reports_top_products": MessageLookupByLibrary.simpleMessage(
+      "Top Products",
+    ),
+    "reports_no_data": MessageLookupByLibrary.simpleMessage(
+      "No invoice data yet",
+    ),
+    "reports_all_time": MessageLookupByLibrary.simpleMessage("All time"),
+    "reports_this_month": MessageLookupByLibrary.simpleMessage("This month"),
+    "reports_today": MessageLookupByLibrary.simpleMessage("Today"),
+    "history_search_hint": MessageLookupByLibrary.simpleMessage(
+      "Search by customer or invoice #",
+    ),
+    "history_empty": MessageLookupByLibrary.simpleMessage(
+      "No saved invoices yet",
+    ),
   };
 }

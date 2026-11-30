@@ -1,10 +1,10 @@
+import 'package:arqamy/app/main_shell.dart';
 import 'package:arqamy/features/settingscreen/ui/pages/settings_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:arqamy/config/routes/routes.dart';
 import 'package:arqamy/features/customerscreen/ui/pages/customer_screen.dart';
 import 'package:arqamy/features/drawer/ui/side_nav.dart';
 import 'package:arqamy/features/inventoryscreen/ui/pages/inventory_screen.dart';
-import 'package:arqamy/features/orderscreen/ui/pages/order_screen.dart';
 
 class AppRouter {
   Route? generateRoute(RouteSettings settings) {
@@ -13,7 +13,7 @@ class AppRouter {
     switch (settings.name) {
       case Routes.orderScreen:
         return MaterialPageRoute(
-          builder: (_) => const Orderscreen(),
+          builder: (_) => const MainShell(),
         );
       case Routes.sideNav:
         return MaterialPageRoute(
@@ -37,7 +37,7 @@ class AppRouter {
       //   );
       default:
         return MaterialPageRoute(
-          builder: (_) => const Orderscreen(),
+          builder: (_) => const MainShell(),
         );
     }
   }

@@ -3269,6 +3269,166 @@ class S {
   String get system_mode {
     return Intl.message('System', name: 'system_mode', desc: '', args: []);
   }
+
+  /// `Invoices`
+  String get invoices {
+    return Intl.message('Invoices', name: 'invoices', desc: '', args: []);
+  }
+
+  /// `History`
+  String get history {
+    return Intl.message('History', name: 'history', desc: '', args: []);
+  }
+
+  /// `Reports`
+  String get reports {
+    return Intl.message('Reports', name: 'reports', desc: '', args: []);
+  }
+
+  /// `Financial Overview`
+  String get reports_overview {
+    return Intl.message(
+      'Financial Overview',
+      name: 'reports_overview',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Total Sales`
+  String get reports_sales_total {
+    return Intl.message(
+      'Total Sales',
+      name: 'reports_sales_total',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Total Purchases`
+  String get reports_purchases_total {
+    return Intl.message(
+      'Total Purchases',
+      name: 'reports_purchases_total',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Total Storage`
+  String get reports_storage_total {
+    return Intl.message(
+      'Total Storage',
+      name: 'reports_storage_total',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Collected / Paid`
+  String get reports_collected {
+    return Intl.message(
+      'Collected / Paid',
+      name: 'reports_collected',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Outstanding Balance`
+  String get reports_outstanding {
+    return Intl.message(
+      'Outstanding Balance',
+      name: 'reports_outstanding',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Invoices`
+  String get reports_invoice_count {
+    return Intl.message(
+      'Invoices',
+      name: 'reports_invoice_count',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Top Customers`
+  String get reports_top_customers {
+    return Intl.message(
+      'Top Customers',
+      name: 'reports_top_customers',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Top Products`
+  String get reports_top_products {
+    return Intl.message(
+      'Top Products',
+      name: 'reports_top_products',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No invoice data yet`
+  String get reports_no_data {
+    return Intl.message(
+      'No invoice data yet',
+      name: 'reports_no_data',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `All time`
+  String get reports_all_time {
+    return Intl.message(
+      'All time',
+      name: 'reports_all_time',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This month`
+  String get reports_this_month {
+    return Intl.message(
+      'This month',
+      name: 'reports_this_month',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Today`
+  String get reports_today {
+    return Intl.message('Today', name: 'reports_today', desc: '', args: []);
+  }
+
+  /// `Search by customer or invoice #`
+  String get history_search_hint {
+    return Intl.message(
+      'Search by customer or invoice #',
+      name: 'history_search_hint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No saved invoices yet`
+  String get history_empty {
+    return Intl.message(
+      'No saved invoices yet',
+      name: 'history_empty',
+      desc: '',
+      args: [],
+    );
+  }
 }
 
 class AppLocalizationDelegate extends LocalizationsDelegate<S> {

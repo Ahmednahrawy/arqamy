@@ -1,3 +1,5 @@
+import 'package:arqamy/app/main_shell.dart';
+import 'package:arqamy/app/widgets/arqamy_bottom_bar.dart';
 import 'package:arqamy/core/providers/language.dart';
 import 'package:arqamy/generated/l10n.dart';
 import 'package:flutter/foundation.dart';
@@ -281,22 +283,23 @@ class _SideNavState extends State<SideNav> {
 }
 
 void _navigateToRoute(BuildContext context, int index) {
-  var routeName = Routes.orderScreen;
   switch (index) {
     case 0:
-      routeName = Routes.orderScreen;
-      break;
+      if (MainShell.selectTab(context, MainNavTab.invoices)) return;
+      Navigator.pushNamed(context, Routes.orderScreen);
+      return;
     case 1:
-      routeName = Routes.customerScreen;
-      break;
+      if (MainShell.selectTab(context, MainNavTab.customers)) return;
+      Navigator.pushNamed(context, Routes.customerScreen);
+      return;
     case 2:
-      routeName = Routes.inventoryScreen;
-      break;
+      if (MainShell.selectTab(context, MainNavTab.inventory)) return;
+      Navigator.pushNamed(context, Routes.inventoryScreen);
+      return;
     case 3:
-      routeName = Routes.settingsScreen;
-      break;
+      Navigator.pushNamed(context, Routes.settingsScreen);
+      return;
   }
-  Navigator.pushNamed(context, routeName);
 }
 
 Future<void> shareApp(Rect sharePositionOrigin, String message) async {
