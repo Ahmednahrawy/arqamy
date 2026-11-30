@@ -317,6 +317,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "help_restore_title": MessageLookupByLibrary.simpleMessage(
       "استعادة الفواتير",
     ),
+    "history": MessageLookupByLibrary.simpleMessage("السجل"),
+    "history_empty": MessageLookupByLibrary.simpleMessage(
+      "لا توجد فواتير محفوظة بعد",
+    ),
+    "history_search_hint": MessageLookupByLibrary.simpleMessage(
+      "ابحث باسم العميل أو رقم الفاتورة",
+    ),
     "home": MessageLookupByLibrary.simpleMessage("الرئيسية"),
     "import_action": MessageLookupByLibrary.simpleMessage("استعادة"),
     "import_products": MessageLookupByLibrary.simpleMessage("استيراد المنتجات"),
@@ -393,6 +400,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "invoice_templated_desc": MessageLookupByLibrary.simpleMessage(
       "إدارة وتخصيص تنسيقات الفواتير",
     ),
+    "invoices": MessageLookupByLibrary.simpleMessage("الفواتير"),
     "invoices_few": MessageLookupByLibrary.simpleMessage("فواتير"),
     "invoices_many": MessageLookupByLibrary.simpleMessage("فاتورة"),
     "kilograms": MessageLookupByLibrary.simpleMessage("كجم"),
@@ -637,6 +645,36 @@ class MessageLookup extends MessageLookupByLibrary {
     "recentInvoices": MessageLookupByLibrary.simpleMessage("أحدث الفواتير"),
     "remaining": MessageLookupByLibrary.simpleMessage("الباقي"),
     "removeProduct": MessageLookupByLibrary.simpleMessage("حذف المنتج"),
+    "reports": MessageLookupByLibrary.simpleMessage("التقارير"),
+    "reports_all_time": MessageLookupByLibrary.simpleMessage("كل الفترات"),
+    "reports_collected": MessageLookupByLibrary.simpleMessage(
+      "المحصل / المدفوع",
+    ),
+    "reports_invoice_count": MessageLookupByLibrary.simpleMessage(
+      "عدد الفواتير",
+    ),
+    "reports_no_data": MessageLookupByLibrary.simpleMessage(
+      "لا توجد بيانات فواتير بعد",
+    ),
+    "reports_outstanding": MessageLookupByLibrary.simpleMessage("المتبقي"),
+    "reports_overview": MessageLookupByLibrary.simpleMessage("الملخص المالي"),
+    "reports_purchases_total": MessageLookupByLibrary.simpleMessage(
+      "إجمالي المشتريات",
+    ),
+    "reports_sales_total": MessageLookupByLibrary.simpleMessage(
+      "إجمالي المبيعات",
+    ),
+    "reports_storage_total": MessageLookupByLibrary.simpleMessage(
+      "إجمالي التخزين",
+    ),
+    "reports_this_month": MessageLookupByLibrary.simpleMessage("هذا الشهر"),
+    "reports_today": MessageLookupByLibrary.simpleMessage("اليوم"),
+    "reports_top_customers": MessageLookupByLibrary.simpleMessage(
+      "أبرز العملاء",
+    ),
+    "reports_top_products": MessageLookupByLibrary.simpleMessage(
+      "أكثر المنتجات",
+    ),
     "resetInvoiceFilters": MessageLookupByLibrary.simpleMessage(
       "إعادة ضبط عوامل التصفية",
     ),
@@ -763,41 +801,5 @@ class MessageLookup extends MessageLookupByLibrary {
     "weight_or_count": MessageLookupByLibrary.simpleMessage("الوزن أو العدد"),
     "weight_required": MessageLookupByLibrary.simpleMessage("رجاء أدخل الوزن"),
     "yes": MessageLookupByLibrary.simpleMessage("نعم"),
-    "invoices": MessageLookupByLibrary.simpleMessage("الفواتير"),
-    "history": MessageLookupByLibrary.simpleMessage("السجل"),
-    "reports": MessageLookupByLibrary.simpleMessage("التقارير"),
-    "reports_overview": MessageLookupByLibrary.simpleMessage("الملخص المالي"),
-    "reports_sales_total": MessageLookupByLibrary.simpleMessage(
-      "إجمالي المبيعات",
-    ),
-    "reports_purchases_total": MessageLookupByLibrary.simpleMessage(
-      "إجمالي المشتريات",
-    ),
-    "reports_storage_total": MessageLookupByLibrary.simpleMessage(
-      "إجمالي التخزين",
-    ),
-    "reports_collected": MessageLookupByLibrary.simpleMessage(
-      "المحصل / المدفوع",
-    ),
-    "reports_outstanding": MessageLookupByLibrary.simpleMessage("المتبقي"),
-    "reports_invoice_count": MessageLookupByLibrary.simpleMessage(
-      "عدد الفواتير",
-    ),
-    "reports_top_customers": MessageLookupByLibrary.simpleMessage("أبرز العملاء"),
-    "reports_top_products": MessageLookupByLibrary.simpleMessage(
-      "أكثر المنتجات",
-    ),
-    "reports_no_data": MessageLookupByLibrary.simpleMessage(
-      "لا توجد بيانات فواتير بعد",
-    ),
-    "reports_all_time": MessageLookupByLibrary.simpleMessage("كل الفترات"),
-    "reports_this_month": MessageLookupByLibrary.simpleMessage("هذا الشهر"),
-    "reports_today": MessageLookupByLibrary.simpleMessage("اليوم"),
-    "history_search_hint": MessageLookupByLibrary.simpleMessage(
-      "ابحث باسم العميل أو رقم الفاتورة",
-    ),
-    "history_empty": MessageLookupByLibrary.simpleMessage(
-      "لا توجد فواتير محفوظة بعد",
-    ),
   };
 }

@@ -1,20 +1,21 @@
 {
-    "cSpell.words": [
-        "Orderscreen",
-        "screenutil",
-        "إجمالي",
-        "السعر",
-        "العملية",
-        "الفارغ",
-        "المنتج",
-        "الوزن",
-        "جنيه",
-        "صافي"
-    ],
-    "cmake.sourceDirectory": "E:/flutter_Projects/my_hand/windows/flutter",
-    "editor.codeActionsOnSave": {
-        "source.fixAll": "explicit"
-    },
-    "dart.flutterSdkPath": "C:\\dev\\flutter",
-    "java.configuration.updateBuildConfiguration": "interactive",
+  "cSpell.words": [
+    "Orderscreen",
+    "screenutil",
+    "إجمالي",
+    "السعر",
+    "العملية",
+    "الفارغ",
+    "المنتج",
+    "الوزن",
+    "جنيه",
+    "صافي"
+  ],
+  "cmake.sourceDirectory": "E:/flutter_Projects/my_hand/windows/flutter",
+  "editor.codeActionsOnSave": {
+    "source.fixAll": "explicit"
+  },
+  "dart.flutterSdkPath": "C:\\dev\\flutter",
+  "java.configuration.updateBuildConfiguration": "interactive",
+  "java.compile.nullAnalysis.mode": "automatic"
 }
