@@ -970,6 +970,62 @@ void main() {
     }
   });
 
+  testWidgets(
+      'manufacture invoices appear with storage while keeping their own filter',
+      (tester) async {
+    _useTallViewport(tester);
+    SharedPreferences.setMockInitialValues({});
+    final provider = InvoiceProvider();
+    await provider.saveInvoice(
+      _invoice(
+        id: 'filter-storage',
+        action: 'تخزين',
+        invoiceSerial: 'FILTER-STORAGE',
+      ),
+    );
+    await provider.saveInvoice(
+      _invoice(
+        id: 'filter-manufacture',
+        action: 'تصنيع',
+        invoiceSerial: 'FILTER-MANUFACTURE',
+      ),
+    );
+    await provider.saveInvoice(
+      _invoice(
+        id: 'filter-sale',
+        action: 'بيع',
+        invoiceSerial: 'FILTER-SALE',
+      ),
+    );
+
+    await tester.pumpWidget(_customerScreen(provider));
+    await tester.pumpAndSettle();
+    for (final serial in [
+      'FILTER-STORAGE',
+      'FILTER-MANUFACTURE',
+      'FILTER-SALE',
+    ]) {
+      expect(find.text('فاتورة #$serial'), findsOneWidget);
+    }
+
+    await _selectFilterOption(
+      tester,
+      key: 'invoice-action-filter',
+      option: 'تخزين',
+    );
+    expect(find.text('فاتورة #FILTER-STORAGE'), findsOneWidget);
+    expect(find.text('فاتورة #FILTER-MANUFACTURE'), findsOneWidget);
+    expect(find.text('فاتورة #FILTER-SALE'), findsNothing);
+
+    await _selectFilterOption(
+      tester,
+      key: 'invoice-action-filter',
+      option: 'تصنيع',
+    );
+    expect(find.text('فاتورة #FILTER-MANUFACTURE'), findsOneWidget);
+    expect(find.text('فاتورة #FILTER-STORAGE'), findsNothing);
+  });
+
   testWidgets('payment filters follow stored paid and rest semantics',
       (tester) async {
     _useTallViewport(tester);

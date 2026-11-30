@@ -180,15 +180,17 @@ class _CustomerScreenState extends State<CustomerScreen> {
   }
 
   bool _matchesActionFilter(Invoice invoice) {
-    final expectedAction = switch (_actionFilter) {
-      _InvoiceActionFilter.all => null,
-      _InvoiceActionFilter.purchase => InvoiceAction.purchase,
-      _InvoiceActionFilter.sale => InvoiceAction.sale,
-      _InvoiceActionFilter.storage => InvoiceAction.storage,
-      _InvoiceActionFilter.manufacture => InvoiceAction.manufacture,
+    final action = InvoiceAction.tryParse(invoice.invoiceAction);
+    return switch (_actionFilter) {
+      _InvoiceActionFilter.all => true,
+      _InvoiceActionFilter.purchase => action == InvoiceAction.purchase,
+      _InvoiceActionFilter.sale => action == InvoiceAction.sale,
+      // Manufacture shares the storage ledger: it never changes stock or the
+      // customer balance, and it is already counted in the storage summary.
+      _InvoiceActionFilter.storage =>
+        action == InvoiceAction.storage || action == InvoiceAction.manufacture,
+      _InvoiceActionFilter.manufacture => action == InvoiceAction.manufacture,
     };
-    if (expectedAction == null) return true;
-    return InvoiceAction.tryParse(invoice.invoiceAction) == expectedAction;
   }
 
   bool _matchesPaymentStatusFilter(Invoice invoice) {
