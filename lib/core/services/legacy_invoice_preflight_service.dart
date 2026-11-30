@@ -240,8 +240,7 @@ class LegacyInvoicePreflightService {
             LegacyInvoiceIssue.productPriceOutOfRange,
             LegacyInvoiceProductField.price,
           );
-        } else if ((Money.fromDouble(product.price).toDouble() -
-                    product.price)
+        } else if ((Money.fromDouble(product.price).toDouble() - product.price)
                 .abs() >
             1e-9) {
           addProductIssue(

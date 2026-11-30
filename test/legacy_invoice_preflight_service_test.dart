@@ -441,8 +441,16 @@ void main() {
         contains(
           isA<LegacyInvoiceProductIssueDetail>()
               .having((detail) => detail.productIndex, 'productIndex', 0)
-              .having((detail) => detail.field, 'field', LegacyInvoiceProductField.price)
-              .having((detail) => detail.issue, 'issue', LegacyInvoiceIssue.productPriceMoreThanTwoDecimals),
+              .having(
+                (detail) => detail.field,
+                'field',
+                LegacyInvoiceProductField.price,
+              )
+              .having(
+                (detail) => detail.issue,
+                'issue',
+                LegacyInvoiceIssue.productPriceMoreThanTwoDecimals,
+              ),
         ),
       );
       expect(overPrecision.invoice!.products.single.price, 1.234);
@@ -456,8 +464,16 @@ void main() {
         contains(
           isA<LegacyInvoiceProductIssueDetail>()
               .having((detail) => detail.productIndex, 'productIndex', 0)
-              .having((detail) => detail.field, 'field', LegacyInvoiceProductField.price)
-              .having((detail) => detail.issue, 'issue', LegacyInvoiceIssue.productPriceOutOfRange),
+              .having(
+                (detail) => detail.field,
+                'field',
+                LegacyInvoiceProductField.price,
+              )
+              .having(
+                (detail) => detail.issue,
+                'issue',
+                LegacyInvoiceIssue.productPriceOutOfRange,
+              ),
         ),
       );
       expect(outOfRange.invoice!.products.single.price, 1000000000000);
