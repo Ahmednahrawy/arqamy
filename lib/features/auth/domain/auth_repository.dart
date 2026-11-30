@@ -22,5 +22,11 @@ abstract class AuthRepository {
   /// which addresses are registered.
   Future<void> sendPasswordReset({required String email});
 
-  Future<void> signOut();
-}
+  /// Sends a verification email to the signed-in user.
+  Future<void> sendEmailVerification();
+
+  /// Reloads the signed-in user from the backend and returns the fresh state,
+  /// so an email address confirmed after sign-in is picked up.
+  Future<AuthUser> reloadUser();
+
+  Future<void> signOut();}

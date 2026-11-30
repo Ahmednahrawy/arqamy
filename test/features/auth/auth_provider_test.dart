@@ -10,13 +10,20 @@ import 'fake_auth_repository.dart';
 
 Future<void> settle() => Future<void>.delayed(Duration.zero);
 
+/// Signs up fine but cannot send the verification email.
+class _VerificationFailsRepository extends FakeAuthRepository {
+  @override
+  Future<void> sendEmailVerification() async {
+    throw const AuthException(AuthFailureCode.networkUnavailable);
+  }
+}
+
 /// Reports a failure instead of a sign-in state.
 class _FailingStateRepository extends FakeAuthRepository {
   @override
   Stream<AuthUser?> authStateChanges() =>
       Stream<AuthUser?>.error(StateError('boom'));
 }
-
 
 /// Records the email it receives, then behaves like the fake.
 class _RecordingRepository extends FakeAuthRepository {
@@ -44,7 +51,6 @@ class _GatedRepository extends FakeAuthRepository {
     return super.signIn(email: email, password: password);
   }
 }
-
 
 /// Fails with an error that is not an [AuthException].
 class _ThrowingRepository extends FakeAuthRepository {
@@ -370,5 +376,78 @@ void main() {
 
     expect(failingProvider.isReady, isTrue);
     expect(failingProvider.isSignedIn, isFalse);
+  });
+
+    group('email verification', () {
+    test('sign-up sends a verification email and needs verification', () async {
+      await provider.signUp(email: 'a@b.co', password: 'password1');
+
+      expect(repository.verificationEmailsSent, ['a@b.co']);
+      expect(provider.needsEmailVerification, isTrue);
+    });
+
+    test('a failed verification email does not undo the sign-up', () async {
+      final failing = _VerificationFailsRepository();
+      addTearDown(failing.dispose);
+      final failingProvider = AuthProvider(failing);
+      addTearDown(failingProvider.dispose);
+
+      final ok = await failingProvider.signUp(
+        email: 'a@b.co',
+        password: 'password1',
+      );
+
+      expect(ok, isTrue);
+      expect(failingProvider.isSignedIn, isTrue);
+      expect(failingProvider.failure, isNull);
+      expect(failingProvider.needsEmailVerification, isTrue);
+    });
+
+    test('refreshUser picks up a confirmed email', () async {
+      await provider.signUp(email: 'a@b.co', password: 'password1');
+      repository.confirmEmail('a@b.co');
+      expect(provider.needsEmailVerification, isTrue);
+
+      final ok = await provider.refreshUser();
+
+      expect(ok, isTrue);
+      expect(provider.needsEmailVerification, isFalse);
+      expect(provider.user?.emailVerified, isTrue);
+    });
+
+    test('sendVerificationEmail sends another email', () async {
+      await provider.signUp(email: 'a@b.co', password: 'password1');
+
+      final ok = await provider.sendVerificationEmail();
+
+      expect(ok, isTrue);
+      expect(repository.verificationEmailsSent, ['a@b.co', 'a@b.co']);
+    });
+
+    test('sendVerificationEmail reports a failure', () async {
+      await provider.signUp(email: 'a@b.co', password: 'password1');
+      repository.failNextWith = AuthFailureCode.tooManyRequests;
+
+      final ok = await provider.sendVerificationEmail();
+
+      expect(ok, isFalse);
+      expect(provider.failure, AuthFailureCode.tooManyRequests);
+    });
+
+    test('a Google account does not need verification', () async {
+      await provider.signInWithGoogle();
+
+      expect(provider.isSignedIn, isTrue);
+      expect(provider.needsEmailVerification, isFalse);
+    });
+
+    test('signed out: nothing to verify, and refreshing fails', () async {
+      expect(provider.needsEmailVerification, isFalse);
+
+      final ok = await provider.refreshUser();
+
+      expect(ok, isFalse);
+      expect(provider.failure, AuthFailureCode.unknown);
+    });
   });
 }

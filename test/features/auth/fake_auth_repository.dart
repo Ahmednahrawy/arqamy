@@ -27,6 +27,14 @@ class FakeAuthRepository implements AuthRepository {
   /// Normalized emails passed to [sendPasswordReset], in call order.
   final List<String> passwordResetRequests = <String>[];
 
+  /// Emails that received a verification email, in call order.
+  final List<String> verificationEmailsSent = <String>[];
+
+  final Set<String> _verifiedEmails = <String>{};
+
+  /// Simulates the user opening the link in the verification email. The
+  /// signed-in user only sees it after [reloadUser], as with a real backend.
+  void confirmEmail(String email) => _verifiedEmails.add(_normalize(email));
   @override
   AuthUser? get currentUser => _currentUser;
 
@@ -60,7 +68,7 @@ class FakeAuthRepository implements AuthRepository {
     if (stored == null || stored != password) {
       throw const AuthException(AuthFailureCode.wrongCredentials);
     }
-    return _setCurrent(AuthUser(uid: _uidsByEmail[key]!, email: key));
+    return _setCurrent(_userFor(key));
   }
 
   @override
@@ -71,8 +79,9 @@ class FakeAuthRepository implements AuthRepository {
 
     const email = 'google.user@example.com';
     const password = 'google-sign-in';
+    _verifiedEmails.add(_normalize(email));
     if (!_passwordsByEmail.containsKey(_normalize(email))) {
-      await signUp(email: email, password: password);
+            await signUp(email: email, password: password);
     }
     return signIn(email: email, password: password);
   }
@@ -96,13 +105,29 @@ class FakeAuthRepository implements AuthRepository {
     final uid = 'uid-${_nextUid++}';
     _passwordsByEmail[key] = password;
     _uidsByEmail[key] = uid;
-    return _setCurrent(AuthUser(uid: uid, email: key));
+    return _setCurrent(_userFor(key));
   }
 
   @override
   Future<void> sendPasswordReset({required String email}) async {
     _throwInjectedFailure();
     passwordResetRequests.add(_normalize(email));
+  }
+
+  @override
+  Future<void> sendEmailVerification() async {
+    _throwInjectedFailure();
+    final user = _currentUser;
+    if (user == null) throw const AuthException(AuthFailureCode.unknown);
+    verificationEmailsSent.add(user.email);
+  }
+
+  @override
+  Future<AuthUser> reloadUser() async {
+    _throwInjectedFailure();
+    final user = _currentUser;
+    if (user == null) throw const AuthException(AuthFailureCode.unknown);
+    return _setCurrent(_userFor(user.email));
   }
 
   @override
@@ -120,8 +145,13 @@ class FakeAuthRepository implements AuthRepository {
     return user;
   }
 
-  String _normalize(String email) => email.trim().toLowerCase();
+  AuthUser _userFor(String key) => AuthUser(
+    uid: _uidsByEmail[key]!,
+    email: key,
+    emailVerified: _verifiedEmails.contains(key),
+  );
 
+  String _normalize(String email) => email.trim().toLowerCase();
   void _throwInjectedFailure() {
     final failure = failNextWith;
     if (failure == null) return;

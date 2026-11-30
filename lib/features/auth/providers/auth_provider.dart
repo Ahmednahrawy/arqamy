@@ -51,6 +51,11 @@ class AuthProvider extends ChangeNotifier {
   bool get isReady => _isReady;
   bool get isBusy => _isBusy;
 
+  /// True for a signed-in account whose email address is not confirmed yet.
+  bool get needsEmailVerification {
+    final current = _user;
+    return current != null && !current.emailVerified;
+  }
   /// The reason the last operation failed, or null.
   AuthFailureCode? get failure => _failure;
 
@@ -71,6 +76,7 @@ class AuthProvider extends ChangeNotifier {
         password: password,
       );
       await _clearSkipPreference();
+      await _sendVerificationAfterSignUp();
     });
   }
 
@@ -80,6 +86,19 @@ class AuthProvider extends ChangeNotifier {
     return _run(() async {
       _user = await _repository.signInWithGoogle();
       await _clearSkipPreference();
+    });
+  }
+
+  /// Sends (or re-sends) the verification email to the signed-in user.
+  Future<bool> sendVerificationEmail() {
+    return _run(_repository.sendEmailVerification);
+  }
+
+  /// Reloads the signed-in user from the backend, to pick up an email address
+  /// that was confirmed after sign-in.
+  Future<bool> refreshUser() {
+    return _run(() async {
+      _user = await _repository.reloadUser();
     });
   }
 
@@ -121,6 +140,16 @@ class AuthProvider extends ChangeNotifier {
       await prefs.setBool(skipSignInKey, true);
     } catch (_) {
       // The in-memory choice still works for this session.
+    }
+  }
+
+  /// Best effort: a failed send does not undo the new account, because the
+  /// verification screen offers a resend.
+  Future<void> _sendVerificationAfterSignUp() async {
+    try {
+      await _repository.sendEmailVerification();
+    } catch (_) {
+      // The user can resend from the verification screen.
     }
   }
 

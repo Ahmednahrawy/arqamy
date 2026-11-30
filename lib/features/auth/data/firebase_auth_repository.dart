@@ -117,6 +117,29 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<void> sendEmailVerification() async {
+    try {
+      final user = _auth.currentUser;
+      if (user == null) throw const AuthException(AuthFailureCode.unknown);
+      await user.sendEmailVerification();
+    } catch (error) {
+      throw toAuthException(error);
+    }
+  }
+
+  @override
+  Future<AuthUser> reloadUser() async {
+    try {
+      final user = _auth.currentUser;
+      if (user == null) throw const AuthException(AuthFailureCode.unknown);
+      await user.reload();
+      return _requireUser(_auth.currentUser);
+    } catch (error) {
+      throw toAuthException(error);
+    }
+  }
+
+  @override
   Future<void> signOut() async {
     // Clear the Google session too, so the next Google sign-in asks the user
     // instead of silently restoring the previous account. A plugin failure
