@@ -12,6 +12,32 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  Future<void> pumpOrderScreen(
+    WidgetTester tester, {
+    bool showManufacture = false,
+  }) async {
+    SharedPreferences.setMockInitialValues({
+      'master_products': json.encode(['تمر سيوي']),
+      'master_product_prices': json.encode({
+        'تمر سيوي': {'purchase': 12.5, 'sale': 15.0, 'storage': 2.0},
+      }),
+      'showManufactureInvoice': showManufacture,
+    });
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => Language()),
+          ChangeNotifierProvider(create: (_) => ThemeProvider()),
+          ChangeNotifierProvider(create: (_) => InvoiceProvider()),
+          ChangeNotifierProvider(create: (_) => InvoiceSettingsProvider()),
+        ],
+        child: MyApp(appRouter: AppRouter()),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
   Future<void> openOrderForm(
     WidgetTester tester,
     InvoiceProvider provider,
@@ -92,5 +118,43 @@ void main() {
       tester.widget<TextField>(fieldWithLabel('السعر')).controller!.text,
       '2.00',
     );
+  });
+
+  testWidgets('manufacture is hidden until enabled from invoice settings', (
+    WidgetTester tester,
+  ) async {
+    await pumpOrderScreen(tester);
+
+    expect(find.text('شراء'), findsOneWidget);
+    expect(find.text('بيع'), findsOneWidget);
+    expect(find.text('تخزين'), findsOneWidget);
+    expect(find.text('تصنيع'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('invoice-action-selector-scroll')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('enabling manufacture adds a horizontally scrolling choice', (
+    WidgetTester tester,
+  ) async {
+    await pumpOrderScreen(tester, showManufacture: true);
+
+    expect(find.text('شراء'), findsOneWidget);
+    expect(find.text('بيع'), findsOneWidget);
+    expect(find.text('تخزين'), findsOneWidget);
+    expect(find.text('تصنيع'), findsOneWidget);
+    expect(
+      tester
+          .widget<SingleChildScrollView>(
+            find.byKey(const ValueKey('invoice-action-selector-scroll')),
+          )
+          .scrollDirection,
+      Axis.horizontal,
+    );
+
+    await tester.tap(find.text('تصنيع'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('تصنيع'), findsOneWidget);
   });
 }

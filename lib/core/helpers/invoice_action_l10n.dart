@@ -11,8 +11,18 @@ class InvoiceActionL10n {
   static const String purchase = 'شراء';
   static const String sale = 'بيع';
   static const String storage = 'تخزين';
+  static const String manufacture = 'تصنيع';
 
-  static const List<String> actions = [purchase, sale, storage];
+  static const List<String> actions = [purchase, sale, storage, manufacture];
+
+  /// Actions shown in the order screen. Manufacturing is opt-in from invoice
+  /// settings, so it is omitted unless the user enabled it.
+  static List<String> visibleActions({required bool showManufacture}) => [
+    purchase,
+    sale,
+    storage,
+    if (showManufacture) manufacture,
+  ];
 
   static String? normalize(String? action) =>
       action?.replaceAll('\u0640', '').trim();
@@ -25,6 +35,8 @@ class InvoiceActionL10n {
         return labelFor(InvoiceAction.sale, strings);
       case storage:
         return labelFor(InvoiceAction.storage, strings);
+      case manufacture:
+        return labelFor(InvoiceAction.manufacture, strings);
       default:
         return action ?? strings.unspecified;
     }
@@ -34,5 +46,6 @@ class InvoiceActionL10n {
     InvoiceAction.purchase => strings.purchase,
     InvoiceAction.sale => strings.sale,
     InvoiceAction.storage => strings.storage,
+    InvoiceAction.manufacture => strings.manufacture,
   };
 }

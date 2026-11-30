@@ -486,6 +486,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "logout": MessageLookupByLibrary.simpleMessage("Log out"),
     "manager_name": MessageLookupByLibrary.simpleMessage("Manager name"),
     "manager_phone": MessageLookupByLibrary.simpleMessage("Manager phone"),
+    "manufacture": MessageLookupByLibrary.simpleMessage("Manufacture"),
     "name": MessageLookupByLibrary.simpleMessage("Name"),
     "nameRequired": MessageLookupByLibrary.simpleMessage("Enter a name"),
     "net_due_to_customer": MessageLookupByLibrary.simpleMessage(
@@ -773,6 +774,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "share_via_whatsapp": MessageLookupByLibrary.simpleMessage(
       "Share via WhatsApp",
+    ),
+    "show_manufacture_invoice": MessageLookupByLibrary.simpleMessage(
+      "Enable manufacture invoices",
     ),
     "show_package_number": MessageLookupByLibrary.simpleMessage(
       "Show package count field",

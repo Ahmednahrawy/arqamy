@@ -200,8 +200,7 @@ void main() {
     await tester.pumpAndSettle();
 
     Finder fieldWithLabel(String label) => find.byWidgetPredicate(
-      (widget) =>
-          widget is TextField && widget.decoration?.labelText == label,
+      (widget) => widget is TextField && widget.decoration?.labelText == label,
     );
 
     expect(fieldWithLabel('وزن العبوة'), findsNothing);
@@ -278,10 +277,10 @@ void main() {
     expect(find.text('عدد العبوات الافتراضي'), findsOneWidget);
     expect(find.text('إظهار حقل وزن العبوة'), findsOneWidget);
     expect(find.text('إظهار حقل عدد العبوات'), findsOneWidget);
+    expect(find.text('تفعيل فواتير التصنيع'), findsOneWidget);
 
     Finder fieldWithLabel(String label) => find.byWidgetPredicate(
-      (widget) =>
-          widget is TextField && widget.decoration?.labelText == label,
+      (widget) => widget is TextField && widget.decoration?.labelText == label,
     );
     final managerField = fieldWithLabel('اسم المدير');
     expect(
@@ -297,7 +296,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(managerField).controller!.text, isEmpty);
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'إعادة تعيين إلى الافتراضي'));
+    await tester.scrollUntilVisible(
+      find.widgetWithText(OutlinedButton, 'إعادة تعيين إلى الافتراضي'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(
+      find.widgetWithText(OutlinedButton, 'إعادة تعيين إلى الافتراضي'),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'إعادة تعيين'));
     await tester.pumpAndSettle();
@@ -307,6 +313,7 @@ void main() {
     expect(settings.defaultPackageNumber, 0);
     expect(settings.showPackageWeight, isTrue);
     expect(settings.showPackageNumber, isTrue);
+    expect(settings.showManufactureInvoice, isFalse);
     expect(tester.takeException(), isNull);
   });
 
@@ -328,8 +335,7 @@ void main() {
     await tester.pumpAndSettle();
 
     Finder fieldWithLabel(String label) => find.byWidgetPredicate(
-      (widget) =>
-          widget is TextField && widget.decoration?.labelText == label,
+      (widget) => widget is TextField && widget.decoration?.labelText == label,
     );
     Future<void> doubleTapClearIcon(String label) async {
       final icon = find.descendant(

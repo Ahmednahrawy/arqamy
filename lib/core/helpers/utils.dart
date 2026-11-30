@@ -202,8 +202,9 @@ Future<Uint8List> generatePDF(
                 labels.packageWeightNote(
                   AppFormatters.number(packageWeights.singleWeight!),
                 ),
-                textDirection:
-                    labels.isRtl ? pw.TextDirection.rtl : pw.TextDirection.ltr,
+                textDirection: labels.isRtl
+                    ? pw.TextDirection.rtl
+                    : pw.TextDirection.ltr,
                 style: pw.TextStyle(fontSize: 16, font: ttf),
               ),
             ),
@@ -241,13 +242,7 @@ Future<Uint8List> generatePDF(
             style: const pw.TextStyle(fontSize: 20),
           ),
         ]);
-        widgets.add(
-          pw.Wrap(
-            spacing: 20,
-            runSpacing: 10,
-            children: totals,
-          ),
-        );
+        widgets.add(pw.Wrap(spacing: 20, runSpacing: 10, children: totals));
         return widgets;
       },
     ),
@@ -271,6 +266,8 @@ String _invoiceTitle(String? invoiceAction, PdfLabels labels) {
       return labels.saleTitle;
     case InvoiceActionL10n.storage:
       return labels.storageTitle;
+    case InvoiceActionL10n.manufacture:
+      return labels.manufactureTitle;
     default:
       return labels.storageTitle;
   }

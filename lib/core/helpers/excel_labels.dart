@@ -29,6 +29,7 @@ class ExcelLabels {
     required this.purchase,
     required this.sale,
     required this.storage,
+    required this.manufacture,
     required this.kilograms,
   });
 
@@ -54,6 +55,7 @@ class ExcelLabels {
   final String purchase;
   final String sale;
   final String storage;
+  final String manufacture;
   final String kilograms;
 
   static const ar = ExcelLabels(
@@ -79,6 +81,7 @@ class ExcelLabels {
     purchase: 'شراء',
     sale: 'بيع',
     storage: 'تخزين',
+    manufacture: 'تصنيع',
     kilograms: 'كجم',
   );
 
@@ -105,6 +108,7 @@ class ExcelLabels {
     purchase: 'Purchase',
     sale: 'Sale',
     storage: 'Storage',
+    manufacture: 'Manufacture',
     kilograms: 'kg',
   );
 

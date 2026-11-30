@@ -71,7 +71,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   salesTotal += total;
                 case InvoiceAction.purchase:
                   purchasesTotal += total;
-                case InvoiceAction.storage:
+                case InvoiceAction.storage || InvoiceAction.manufacture:
                   storageTotal += total;
                 case null:
                   break;

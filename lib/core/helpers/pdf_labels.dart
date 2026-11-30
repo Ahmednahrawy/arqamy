@@ -22,6 +22,7 @@ class PdfLabels {
     required this.purchaseTitle,
     required this.saleTitle,
     required this.storageTitle,
+    required this.manufactureTitle,
     required this.product,
     required this.weightKg,
     required this.packageWeight,
@@ -51,6 +52,7 @@ class PdfLabels {
   final String purchaseTitle;
   final String saleTitle;
   final String storageTitle;
+  final String manufactureTitle;
   final String product;
   final String weightKg;
   final String packageWeight;
@@ -80,6 +82,7 @@ class PdfLabels {
     purchaseTitle: 'فاتورة مشتريات',
     saleTitle: 'فاتورة بيع',
     storageTitle: 'فاتورة تخزين',
+    manufactureTitle: 'فاتورة تصنيع',
     product: 'المنتج',
     weightKg: 'الوزن (كجم)',
     packageWeight: 'وزن العبوة',
@@ -110,6 +113,7 @@ class PdfLabels {
     purchaseTitle: 'Purchase invoice',
     saleTitle: 'Sale invoice',
     storageTitle: 'Storage invoice',
+    manufactureTitle: 'Manufacture invoice',
     product: 'Product',
     weightKg: 'Weight (kg)',
     packageWeight: 'Package weight',

@@ -63,8 +63,7 @@ class _EditInvoiceDialogState extends State<EditInvoiceDialog> {
     _formattedTime = widget.invoice.formattedTime;
     _selectedDate = _parseStoredDate(widget.invoice.formattedDate);
     _selectedTime = _parseStoredTime(widget.invoice.formattedTime);
-    _previewSubtotal =
-        widget.invoice.subtotalCost ?? widget.invoice.totalCost;
+    _previewSubtotal = widget.invoice.subtotalCost ?? widget.invoice.totalCost;
     _previewDiscount = storedDiscount;
     _previewTotal = widget.invoice.totalCost;
     _previewRest = widget.invoice.rest;
@@ -363,8 +362,9 @@ class _EditInvoiceDialogState extends State<EditInvoiceDialog> {
                       type: _discountType,
                       subtotal: _previewSubtotal ?? 0,
                       expanded: _discountExpanded,
-                      onToggleExpanded: () =>
-                          setState(() => _discountExpanded = !_discountExpanded),
+                      onToggleExpanded: () => setState(
+                        () => _discountExpanded = !_discountExpanded,
+                      ),
                       onTypeChanged: (type) {
                         InvoiceDiscount.lastUsedType = type;
                         setState(() => _discountType = type);
@@ -432,6 +432,7 @@ class _EditInvoiceDialogState extends State<EditInvoiceDialog> {
         InvoiceAction.purchase => strings.purchase,
         InvoiceAction.sale => strings.sale,
         InvoiceAction.storage => strings.storage,
+        InvoiceAction.manufacture => strings.manufacture,
         null => action,
       };
   Widget _buildDateTimeControls(S strings, ColorScheme colors) {

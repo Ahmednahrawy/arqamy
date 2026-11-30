@@ -22,6 +22,7 @@ class InvoiceSettingsProvider extends ChangeNotifier {
   static const String _defaultPackageNumberKey = 'defaultPackageNumber';
   static const String _showPackageWeightKey = 'showPackageWeight';
   static const String _showPackageNumberKey = 'showPackageNumber';
+  static const String _showManufactureInvoiceKey = 'showManufactureInvoice';
   static const String _pdfColumnVisibilityKey = 'pdfColumnVisibility';
   static const String _excelColumnVisibilityKey = 'excelColumnVisibility';
 
@@ -35,8 +36,11 @@ class InvoiceSettingsProvider extends ChangeNotifier {
   int _defaultPackageNumber = 0;
   bool _showPackageWeight = true;
   bool _showPackageNumber = true;
-  InvoiceColumnVisibility _pdfColumnVisibility = InvoiceColumnVisibility.allVisible;
-  InvoiceColumnVisibility _excelColumnVisibility = InvoiceColumnVisibility.allVisible;
+  bool _showManufactureInvoice = false;
+  InvoiceColumnVisibility _pdfColumnVisibility =
+      InvoiceColumnVisibility.allVisible;
+  InvoiceColumnVisibility _excelColumnVisibility =
+      InvoiceColumnVisibility.allVisible;
 
   String get logoPath => _logoPath;
   String get managerName => _managerName;
@@ -48,6 +52,7 @@ class InvoiceSettingsProvider extends ChangeNotifier {
   int get defaultPackageNumber => _defaultPackageNumber;
   bool get showPackageWeight => _showPackageWeight;
   bool get showPackageNumber => _showPackageNumber;
+  bool get showManufactureInvoice => _showManufactureInvoice;
   InvoiceColumnVisibility get pdfColumns => _pdfColumnVisibility;
   InvoiceColumnVisibility get excelColumns => _excelColumnVisibility;
 
@@ -79,6 +84,10 @@ class InvoiceSettingsProvider extends ChangeNotifier {
     _showPackageNumber = _readBool(
       prefs.get(_showPackageNumberKey),
       defaults.showPackageNumber,
+    );
+    _showManufactureInvoice = _readBool(
+      prefs.get(_showManufactureInvoiceKey),
+      defaults.showManufactureInvoice,
     );
     _pdfColumnVisibility = InvoiceColumnVisibility.fromJson(
       _readString(prefs.get(_pdfColumnVisibilityKey)),
@@ -114,6 +123,7 @@ class InvoiceSettingsProvider extends ChangeNotifier {
     int? defaultPackageNumber,
     bool? showPackageWeight,
     bool? showPackageNumber,
+    bool? showManufactureInvoice,
     InvoiceColumnVisibility? pdfColumnVisibility,
     InvoiceColumnVisibility? excelColumnVisibility,
   }) async {
@@ -192,6 +202,11 @@ class InvoiceSettingsProvider extends ChangeNotifier {
       await prefs.setBool(_showPackageNumberKey, showPackageNumber);
       changed = true;
     }
+    if (showManufactureInvoice != null) {
+      _showManufactureInvoice = showManufactureInvoice;
+      await prefs.setBool(_showManufactureInvoiceKey, showManufactureInvoice);
+      changed = true;
+    }
     if (pdfColumnVisibility != null) {
       _pdfColumnVisibility = pdfColumnVisibility;
       await prefs.setString(
@@ -224,6 +239,7 @@ class InvoiceSettingsProvider extends ChangeNotifier {
     defaultPackageNumber: _defaultPackageNumber,
     showPackageWeight: _showPackageWeight,
     showPackageNumber: _showPackageNumber,
+    showManufactureInvoice: _showManufactureInvoice,
     pdfColumnVisibility: _pdfColumnVisibility,
     excelColumnVisibility: _excelColumnVisibility,
   );
@@ -238,10 +254,17 @@ class InvoiceSettingsProvider extends ChangeNotifier {
     await prefs.setString(_companyNameKey, snapshot.companyName);
     await prefs.setString(_companyDescriptionKey, snapshot.companyDescription);
     await prefs.setString(_qrDataKey, snapshot.qrData);
-    await prefs.setDouble(_defaultPackageWeightKey, snapshot.defaultPackageWeight);
+    await prefs.setDouble(
+      _defaultPackageWeightKey,
+      snapshot.defaultPackageWeight,
+    );
     await prefs.setInt(_defaultPackageNumberKey, snapshot.defaultPackageNumber);
     await prefs.setBool(_showPackageWeightKey, snapshot.showPackageWeight);
     await prefs.setBool(_showPackageNumberKey, snapshot.showPackageNumber);
+    await prefs.setBool(
+      _showManufactureInvoiceKey,
+      snapshot.showManufactureInvoice,
+    );
     await prefs.setString(
       _pdfColumnVisibilityKey,
       jsonEncode(snapshot.pdfColumnVisibility.toJson()),
@@ -261,6 +284,7 @@ class InvoiceSettingsProvider extends ChangeNotifier {
     _defaultPackageNumber = snapshot.defaultPackageNumber;
     _showPackageWeight = snapshot.showPackageWeight;
     _showPackageNumber = snapshot.showPackageNumber;
+    _showManufactureInvoice = snapshot.showManufactureInvoice;
     _pdfColumnVisibility = snapshot.pdfColumnVisibility;
     _excelColumnVisibility = snapshot.excelColumnVisibility;
     notifyListeners();

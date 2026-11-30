@@ -25,7 +25,7 @@ class CustomerScreen extends StatefulWidget {
   State<CustomerScreen> createState() => _CustomerScreenState();
 }
 
-enum _InvoiceActionFilter { all, purchase, sale, storage }
+enum _InvoiceActionFilter { all, purchase, sale, storage, manufacture }
 
 enum _PaymentStatusFilter { all, paid, partiallyPaid, unpaid }
 
@@ -185,6 +185,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
       _InvoiceActionFilter.purchase => InvoiceAction.purchase,
       _InvoiceActionFilter.sale => InvoiceAction.sale,
       _InvoiceActionFilter.storage => InvoiceAction.storage,
+      _InvoiceActionFilter.manufacture => InvoiceAction.manufacture,
     };
     if (expectedAction == null) return true;
     return InvoiceAction.tryParse(invoice.invoiceAction) == expectedAction;
@@ -354,6 +355,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
         _InvoiceActionFilter.purchase => strings.purchase,
         _InvoiceActionFilter.sale => strings.sale,
         _InvoiceActionFilter.storage => strings.storage,
+        _InvoiceActionFilter.manufacture => strings.manufacture,
       };
 
   String _paymentStatusLabel(_PaymentStatusFilter filter, S strings) =>
@@ -571,7 +573,9 @@ class _CustomerScreenState extends State<CustomerScreen> {
     final storageInvoices = _customerInvoices.where(
       (invoice) =>
           InvoiceAction.tryParse(invoice.invoiceAction) ==
-          InvoiceAction.storage,
+              InvoiceAction.storage ||
+          InvoiceAction.tryParse(invoice.invoiceAction) ==
+              InvoiceAction.manufacture,
     );
     final storageValue = Money.sum(
       storageInvoices.map((invoice) => Money.fromDouble(invoice.totalCost)),
@@ -1033,6 +1037,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
       InvoiceAction.purchase => strings.purchase,
       InvoiceAction.sale => strings.sale,
       InvoiceAction.storage => strings.storage,
+      InvoiceAction.manufacture => strings.manufacture,
       null => invoice.invoiceAction ?? strings.unspecified,
     };
     final status = _invoicePaymentStatus(invoice);
@@ -1330,7 +1335,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
     return switch (InvoiceAction.tryParse(action)) {
       InvoiceAction.purchase => colors.primary,
       InvoiceAction.sale => colors.secondary,
-      InvoiceAction.storage => colors.tertiary,
+      InvoiceAction.storage || InvoiceAction.manufacture => colors.tertiary,
       null => colors.onSurfaceVariant,
     };
   }

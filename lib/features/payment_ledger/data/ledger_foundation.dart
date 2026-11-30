@@ -157,7 +157,8 @@ class LedgerInvoiceMapper {
     final action = switch (InvoiceAction.tryParse(legacyAction)) {
       InvoiceAction.sale => LedgerInvoiceAction.sale,
       InvoiceAction.purchase => LedgerInvoiceAction.purchase,
-      InvoiceAction.storage => LedgerInvoiceAction.storage,
+      InvoiceAction.storage ||
+      InvoiceAction.manufacture => LedgerInvoiceAction.storage,
       null => LedgerInvoiceAction.unknown,
     };
 

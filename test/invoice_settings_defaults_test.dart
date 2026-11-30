@@ -17,6 +17,7 @@ void main() {
     expect(settings.defaultPackageNumber, 0);
     expect(settings.showPackageWeight, isTrue);
     expect(settings.showPackageNumber, isTrue);
+    expect(settings.showManufactureInvoice, isFalse);
   });
 
   test('defaults and visibility preferences persist across reloads', () async {
@@ -28,6 +29,7 @@ void main() {
       defaultPackageNumber: 3,
       showPackageWeight: false,
       showPackageNumber: true,
+      showManufactureInvoice: true,
     );
 
     final reloaded = InvoiceSettingsProvider();
@@ -38,6 +40,7 @@ void main() {
     expect(reloaded.defaultPackageNumber, 3);
     expect(reloaded.showPackageWeight, isFalse);
     expect(reloaded.showPackageNumber, isTrue);
+    expect(reloaded.showManufactureInvoice, isTrue);
   });
 
   test('negative defaults are rejected', () async {
@@ -64,6 +67,7 @@ void main() {
       defaultPackageNumber: 6,
       showPackageWeight: false,
       showPackageNumber: false,
+      showManufactureInvoice: true,
     );
     final backup = InvoiceBackup.encode(
       const [],
@@ -77,6 +81,7 @@ void main() {
     expect(restored, source.snapshot());
     expect(restored?.defaultPackageWeight, 2.75);
     expect(restored?.showPackageNumber, isFalse);
+    expect(restored?.showManufactureInvoice, isTrue);
   });
 
   test('legacy backups without settings still decode', () {
@@ -90,6 +95,16 @@ void main() {
     expect(InvoiceBackup.decode(backup), isEmpty);
   });
 
+  test('older settings snapshots keep manufacture disabled', () {
+    final json = InvoiceSettingsSnapshot.defaults().toJson()
+      ..remove('showManufactureInvoice');
+
+    expect(
+      InvoiceSettingsSnapshot.fromJson(json).showManufactureInvoice,
+      isFalse,
+    );
+  });
+
   test('restore applies backup settings and reset restores defaults', () async {
     final source = InvoiceSettingsProvider();
     await source.loadSettings();
@@ -98,6 +113,7 @@ void main() {
       defaultPackageWeight: 8,
       defaultPackageNumber: 9,
       showPackageWeight: false,
+      showManufactureInvoice: true,
     );
     final backup = InvoiceBackup.encode(
       const [],

@@ -6,15 +6,17 @@
 enum InvoiceAction {
   purchase('شراء'),
   sale('بيع'),
-  storage('تخزين');
+  storage('تخزين'),
+  manufacture('تصنيع');
 
   const InvoiceAction(this.storedValue);
 
   final String storedValue;
 
   /// Stored values in the order the type selectors show them.
-  static List<String> get storedValues =>
-      [for (final action in values) action.storedValue];
+  static List<String> get storedValues => [
+    for (final action in values) action.storedValue,
+  ];
 
   /// Returns the action for a stored value, ignoring tatweel and surrounding
   /// spaces, or null when the value is empty or not a known type.

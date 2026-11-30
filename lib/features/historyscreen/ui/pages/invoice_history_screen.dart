@@ -22,7 +22,7 @@ class InvoiceHistoryScreen extends StatefulWidget {
   State<InvoiceHistoryScreen> createState() => _InvoiceHistoryScreenState();
 }
 
-enum _HistoryActionFilter { all, sale, purchase, storage }
+enum _HistoryActionFilter { all, sale, purchase, storage, manufacture }
 
 class _InvoiceHistoryScreenState extends State<InvoiceHistoryScreen> {
   final TextEditingController _searchController = TextEditingController();
@@ -45,6 +45,8 @@ class _InvoiceHistoryScreenState extends State<InvoiceHistoryScreen> {
           _HistoryActionFilter.sale => parsed == InvoiceAction.sale,
           _HistoryActionFilter.purchase => parsed == InvoiceAction.purchase,
           _HistoryActionFilter.storage => parsed == InvoiceAction.storage,
+          _HistoryActionFilter.manufacture =>
+            parsed == InvoiceAction.manufacture,
         };
         if (!matches) return false;
       }
@@ -205,6 +207,16 @@ class _InvoiceHistoryScreenState extends State<InvoiceHistoryScreen> {
                           () => _actionFilter = _HistoryActionFilter.storage,
                         ),
                       ),
+                      const SizedBox(width: 8),
+                      _FilterChipItem(
+                        label: strings.manufacture,
+                        selected:
+                            _actionFilter == _HistoryActionFilter.manufacture,
+                        onSelected: () => setState(
+                          () =>
+                              _actionFilter = _HistoryActionFilter.manufacture,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -249,7 +261,8 @@ class _InvoiceHistoryScreenState extends State<InvoiceHistoryScreen> {
                             final actionColor = switch (action) {
                               InvoiceAction.purchase => colors.primary,
                               InvoiceAction.sale => colors.secondary,
-                              InvoiceAction.storage => colors.tertiary,
+                              InvoiceAction.storage ||
+                              InvoiceAction.manufacture => colors.tertiary,
                               null => colors.onSurfaceVariant,
                             };
                             final restMoney = Money.fromDouble(invoice.rest);

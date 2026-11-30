@@ -26,7 +26,7 @@ class _InvoiceSettingsScreenState extends State<InvoiceSettingsScreen> {
   final _defaultPackageWeightController = TextEditingController();
   final _defaultPackageNumberController = TextEditingController();
 
-  @override 
+  @override
   void initState() {
     super.initState();
     _loadSettings();
@@ -178,9 +178,9 @@ class _InvoiceSettingsScreenState extends State<InvoiceSettingsScreen> {
           padding: const EdgeInsets.only(bottom: 4),
           child: Text(
             strings.column_visibility_description,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: colors.onSurfaceVariant,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
           ),
         ),
         SwitchListTile(
@@ -272,11 +272,7 @@ class _InvoiceSettingsScreenState extends State<InvoiceSettingsScreen> {
         );
       } else {
         // Fallback if the saved permanent file is somehow missing
-        logoWidget = Icon(
-          Icons.broken_image,
-          size: 60,
-          color: colors.error,
-        );
+        logoWidget = Icon(Icons.broken_image, size: 60, color: colors.error);
       }
     } else {
       // It's either the default asset path or an empty path
@@ -355,7 +351,7 @@ class _InvoiceSettingsScreenState extends State<InvoiceSettingsScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-      
+
               _field(
                 _managerNameController,
                 strings.manager_name,
@@ -364,30 +360,29 @@ class _InvoiceSettingsScreenState extends State<InvoiceSettingsScreen> {
                     : null,
               ),
               const SizedBox(height: 12),
-      
+
               _field(
                 _managerPhoneController,
                 strings.manager_phone,
                 keyboardType: TextInputType.phone,
-                validator: (val) => val == null || val.isEmpty
-                    ? strings.enter_phone
-                    : null,
+                validator: (val) =>
+                    val == null || val.isEmpty ? strings.enter_phone : null,
               ),
               const SizedBox(height: 12),
-      
+
               _field(_companyNameController, strings.company_name),
               const SizedBox(height: 12),
-      
+
               _field(
                 _companyDescController,
                 strings.company_description,
                 maxLines: 2,
               ),
               const SizedBox(height: 12),
-      
+
               _field(_qrDataController, strings.qr_data),
               const SizedBox(height: 24),
-      
+
               // Part two: other invoice info.
               _sectionTitle(strings.other_invoice_info),
               _sectionTitle(strings.order_defaults),
@@ -407,7 +402,7 @@ class _InvoiceSettingsScreenState extends State<InvoiceSettingsScreen> {
                 },
               ),
               const SizedBox(height: 12),
-      
+
               _field(
                 _defaultPackageNumberController,
                 strings.default_package_count,
@@ -421,25 +416,31 @@ class _InvoiceSettingsScreenState extends State<InvoiceSettingsScreen> {
                 },
               ),
               const SizedBox(height: 8),
-      
+
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(strings.show_package_weight),
                 value: settingsProvider.showPackageWeight,
-                onChanged: (value) => settingsProvider.updateSettings(
-                  showPackageWeight: value,
-                ),
+                onChanged: (value) =>
+                    settingsProvider.updateSettings(showPackageWeight: value),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(strings.show_package_number),
                 value: settingsProvider.showPackageNumber,
+                onChanged: (value) =>
+                    settingsProvider.updateSettings(showPackageNumber: value),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(strings.show_manufacture_invoice),
+                value: settingsProvider.showManufactureInvoice,
                 onChanged: (value) => settingsProvider.updateSettings(
-                  showPackageNumber: value,
+                  showManufactureInvoice: value,
                 ),
               ),
               const SizedBox(height: 16),
-      
+
               // Exported invoice tables are customized independently per format.
               _sectionTitle(strings.pdf_columns),
               _buildColumnVisibilityToggle(
@@ -461,7 +462,7 @@ class _InvoiceSettingsScreenState extends State<InvoiceSettingsScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-      
+
               SizedBox(
                 width: size.width,
                 child: OutlinedButton(

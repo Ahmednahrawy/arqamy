@@ -7,11 +7,26 @@ void main() {
     expect(InvoiceAction.purchase.storedValue, 'شراء');
     expect(InvoiceAction.sale.storedValue, 'بيع');
     expect(InvoiceAction.storage.storedValue, 'تخزين');
+    expect(InvoiceAction.manufacture.storedValue, 'تصنيع');
   });
 
   test('storedValues keeps the selector order used today', () {
-    expect(InvoiceAction.storedValues, ['شراء', 'بيع', 'تخزين']);
+    expect(InvoiceAction.storedValues, ['شراء', 'بيع', 'تخزين', 'تصنيع']);
     expect(InvoiceAction.storedValues, InvoiceActionL10n.actions);
+  });
+
+  test('visibleActions only includes manufacture when enabled', () {
+    expect(InvoiceActionL10n.visibleActions(showManufacture: false), [
+      'شراء',
+      'بيع',
+      'تخزين',
+    ]);
+    expect(InvoiceActionL10n.visibleActions(showManufacture: true), [
+      'شراء',
+      'بيع',
+      'تخزين',
+      'تصنيع',
+    ]);
   });
 
   test('tryParse ignores tatweel and surrounding spaces', () {
@@ -29,5 +44,9 @@ void main() {
     expect(InvoiceActionL10n.purchase, InvoiceAction.purchase.storedValue);
     expect(InvoiceActionL10n.sale, InvoiceAction.sale.storedValue);
     expect(InvoiceActionL10n.storage, InvoiceAction.storage.storedValue);
+    expect(
+      InvoiceActionL10n.manufacture,
+      InvoiceAction.manufacture.storedValue,
+    );
   });
 }

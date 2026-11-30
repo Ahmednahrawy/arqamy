@@ -15,10 +15,7 @@ enum LegacyPartyResolutionStatus {
 
 /// A read-only view of a party and the roles already assigned to it.
 class LegacyPartyCandidate {
-  const LegacyPartyCandidate({
-    required this.party,
-    required this.roles,
-  });
+  const LegacyPartyCandidate({required this.party, required this.roles});
 
   final LedgerParty party;
   final Set<LedgerPartyRole> roles;
@@ -90,24 +87,24 @@ class LegacyInvoicePartyResolutionPlanner {
           occurrence.classification !=
               LegacyInvoicePreflightClassification.ready ||
           invoice == null) {
-        resolutions.add(_result(
-          occurrence,
-          LegacyPartyResolutionStatus.heldByPreflight,
-        ));
+        resolutions.add(
+          _result(occurrence, LegacyPartyResolutionStatus.heldByPreflight),
+        );
         continue;
       }
 
       final action = InvoiceAction.tryParse(invoice.invoiceAction);
       final expectedRole = switch (action) {
-        InvoiceAction.sale || InvoiceAction.storage => LedgerPartyRole.customer,
+        InvoiceAction.sale ||
+        InvoiceAction.storage ||
+        InvoiceAction.manufacture => LedgerPartyRole.customer,
         InvoiceAction.purchase => LedgerPartyRole.supplier,
         null => null,
       };
       if (expectedRole == null) {
-        resolutions.add(_result(
-          occurrence,
-          LegacyPartyResolutionStatus.unknownAction,
-        ));
+        resolutions.add(
+          _result(occurrence, LegacyPartyResolutionStatus.unknownAction),
+        );
         continue;
       }
 
@@ -115,74 +112,94 @@ class LegacyInvoicePartyResolutionPlanner {
       if (existingId != null && existingId.trim().isNotEmpty) {
         final candidate = byId[existingId];
         if (candidate == null) {
-          resolutions.add(_result(
-            occurrence,
-            LegacyPartyResolutionStatus.missingParty,
-            expectedRole: expectedRole,
-          ));
+          resolutions.add(
+            _result(
+              occurrence,
+              LegacyPartyResolutionStatus.missingParty,
+              expectedRole: expectedRole,
+            ),
+          );
         } else if (candidate.roles.contains(expectedRole)) {
-          resolutions.add(_result(
-            occurrence,
-            LegacyPartyResolutionStatus.resolvedByExistingId,
-            expectedRole: expectedRole,
-            party: candidate.party,
-          ));
+          resolutions.add(
+            _result(
+              occurrence,
+              LegacyPartyResolutionStatus.resolvedByExistingId,
+              expectedRole: expectedRole,
+              party: candidate.party,
+            ),
+          );
         } else {
-          resolutions.add(_result(
-            occurrence,
-            LegacyPartyResolutionStatus.roleMismatch,
-            expectedRole: expectedRole,
-            candidatePartyIds: [candidate.party.id],
-          ));
+          resolutions.add(
+            _result(
+              occurrence,
+              LegacyPartyResolutionStatus.roleMismatch,
+              expectedRole: expectedRole,
+              candidatePartyIds: [candidate.party.id],
+            ),
+          );
         }
         continue;
       }
 
       final nameKey = customerNameKey(invoice.customerName);
       if (nameKey.isEmpty) {
-        resolutions.add(_result(
-          occurrence,
-          LegacyPartyResolutionStatus.missingParty,
-          expectedRole: expectedRole,
-        ));
+        resolutions.add(
+          _result(
+            occurrence,
+            LegacyPartyResolutionStatus.missingParty,
+            expectedRole: expectedRole,
+          ),
+        );
         continue;
       }
 
       final sameName = partyList
-          .where((candidate) =>
-              customerNameKey(candidate.party.displayName) == nameKey)
+          .where(
+            (candidate) =>
+                customerNameKey(candidate.party.displayName) == nameKey,
+          )
           .toList(growable: false);
       final roleMatches = sameName
           .where((candidate) => candidate.roles.contains(expectedRole))
           .toList(growable: false);
 
       if (roleMatches.length == 1) {
-        resolutions.add(_result(
-          occurrence,
-          LegacyPartyResolutionStatus.resolvedByName,
-          expectedRole: expectedRole,
-          party: roleMatches.single.party,
-        ));
+        resolutions.add(
+          _result(
+            occurrence,
+            LegacyPartyResolutionStatus.resolvedByName,
+            expectedRole: expectedRole,
+            party: roleMatches.single.party,
+          ),
+        );
       } else if (roleMatches.length > 1) {
-        resolutions.add(_result(
-          occurrence,
-          LegacyPartyResolutionStatus.ambiguousName,
-          expectedRole: expectedRole,
-          candidatePartyIds: roleMatches.map((item) => item.party.id).toList(),
-        ));
+        resolutions.add(
+          _result(
+            occurrence,
+            LegacyPartyResolutionStatus.ambiguousName,
+            expectedRole: expectedRole,
+            candidatePartyIds: roleMatches
+                .map((item) => item.party.id)
+                .toList(),
+          ),
+        );
       } else if (sameName.isNotEmpty) {
-        resolutions.add(_result(
-          occurrence,
-          LegacyPartyResolutionStatus.roleMismatch,
-          expectedRole: expectedRole,
-          candidatePartyIds: sameName.map((item) => item.party.id).toList(),
-        ));
+        resolutions.add(
+          _result(
+            occurrence,
+            LegacyPartyResolutionStatus.roleMismatch,
+            expectedRole: expectedRole,
+            candidatePartyIds: sameName.map((item) => item.party.id).toList(),
+          ),
+        );
       } else {
-        resolutions.add(_result(
-          occurrence,
-          LegacyPartyResolutionStatus.missingParty,
-          expectedRole: expectedRole,
-        ));
+        resolutions.add(
+          _result(
+            occurrence,
+            LegacyPartyResolutionStatus.missingParty,
+            expectedRole: expectedRole,
+          ),
+        );
       }
     }
 

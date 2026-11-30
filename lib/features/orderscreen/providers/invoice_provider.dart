@@ -319,7 +319,7 @@ class InvoiceProvider extends ChangeNotifier {
       final rest = Money.fromDouble(invoice.rest);
       balance = switch (InvoiceAction.tryParse(invoice.invoiceAction)) {
         InvoiceAction.purchase => balance + rest,
-        InvoiceAction.storage => balance,
+        InvoiceAction.storage || InvoiceAction.manufacture => balance,
         // Sales and unknown legacy types reduce the balance, as before.
         InvoiceAction.sale || null => balance - rest,
       };
@@ -637,14 +637,15 @@ class InvoiceProvider extends ChangeNotifier {
 
   /// Adds or removes the quantity of every line of [invoice] from stock.
   ///
-  /// Purchases add stock, sales remove it and storage invoices leave it
-  /// alone. Returns true when at least one product changed. Stock never goes
-  /// below zero because [ProductStock] only stores non-negative quantities.
+  /// Purchases add stock, sales remove it and storage or manufacture invoices
+  /// leave it alone. Returns true when at least one product changed. Stock
+  /// never goes below zero because [ProductStock] only stores non-negative
+  /// quantities.
   bool _applyStockEffect(Invoice invoice, {required bool reverse}) {
     final direction = switch (InvoiceAction.tryParse(invoice.invoiceAction)) {
       InvoiceAction.purchase => reverse ? -1 : 1,
       InvoiceAction.sale => reverse ? 1 : -1,
-      InvoiceAction.storage || null => 0,
+      InvoiceAction.storage || InvoiceAction.manufacture || null => 0,
     };
     if (direction == 0) return false;
 

@@ -123,6 +123,20 @@ void main() {
     expect(provider.stockForProduct('Rice').quantity, 10);
   });
 
+  test('manufacture invoices leave stock unchanged', () async {
+    final provider = await seededProvider();
+
+    await provider.saveInvoice(
+      _invoice(
+        id: 'manufacture-1',
+        action: InvoiceAction.manufacture,
+        products: [_product(weight: 99)],
+      ),
+    );
+
+    expect(provider.stockForProduct('Rice').quantity, 10);
+  });
+
   test(
     'replacing, editing and deleting an invoice never double-count it',
     () async {

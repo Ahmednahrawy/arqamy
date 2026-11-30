@@ -285,6 +285,7 @@ class InvoiceExcelExportService {
         InvoiceAction.purchase => labels.purchase,
         InvoiceAction.sale => labels.sale,
         InvoiceAction.storage => labels.storage,
+        InvoiceAction.manufacture => labels.manufacture,
         null => action ?? '',
       };
 

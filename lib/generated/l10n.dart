@@ -835,6 +835,11 @@ class S {
     return Intl.message('Storage', name: 'storage', desc: '', args: []);
   }
 
+  /// `Manufacture`
+  String get manufacture {
+    return Intl.message('Manufacture', name: 'manufacture', desc: '', args: []);
+  }
+
   /// `Could not save invoice changes`
   String get couldNotSaveInvoice {
     return Intl.message(
@@ -1975,6 +1980,16 @@ class S {
     return Intl.message(
       'Show package count field',
       name: 'show_package_number',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enable manufacture invoices`
+  String get show_manufacture_invoice {
+    return Intl.message(
+      'Enable manufacture invoices',
+      name: 'show_manufacture_invoice',
       desc: '',
       args: [],
     );

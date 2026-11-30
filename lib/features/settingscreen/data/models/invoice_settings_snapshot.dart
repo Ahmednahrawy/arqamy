@@ -13,6 +13,7 @@ class InvoiceSettingsSnapshot {
     required this.defaultPackageNumber,
     required this.showPackageWeight,
     required this.showPackageNumber,
+    this.showManufactureInvoice = false,
     this.pdfColumnVisibility = InvoiceColumnVisibility.allVisible,
     this.excelColumnVisibility = InvoiceColumnVisibility.allVisible,
   });
@@ -28,6 +29,7 @@ class InvoiceSettingsSnapshot {
     defaultPackageNumber: 0,
     showPackageWeight: true,
     showPackageNumber: true,
+    showManufactureInvoice: false,
     pdfColumnVisibility: InvoiceColumnVisibility.allVisible,
     excelColumnVisibility: InvoiceColumnVisibility.allVisible,
   );
@@ -42,6 +44,7 @@ class InvoiceSettingsSnapshot {
   final int defaultPackageNumber;
   final bool showPackageWeight;
   final bool showPackageNumber;
+  final bool showManufactureInvoice;
   final InvoiceColumnVisibility pdfColumnVisibility;
   final InvoiceColumnVisibility excelColumnVisibility;
 
@@ -56,6 +59,7 @@ class InvoiceSettingsSnapshot {
     'defaultPackageNumber': defaultPackageNumber,
     'showPackageWeight': showPackageWeight,
     'showPackageNumber': showPackageNumber,
+    'showManufactureInvoice': showManufactureInvoice,
     'pdfColumnVisibility': pdfColumnVisibility.toJson(),
     'excelColumnVisibility': excelColumnVisibility.toJson(),
   };
@@ -79,13 +83,15 @@ class InvoiceSettingsSnapshot {
       companyName: _text(map, 'companyName'),
       companyDescription: _text(map, 'companyDescription'),
       qrData: _text(map, 'qrData'),
-      defaultPackageWeight: _nonNegativeDouble(
-        map,
-        'defaultPackageWeight',
-      ),
+      defaultPackageWeight: _nonNegativeDouble(map, 'defaultPackageWeight'),
       defaultPackageNumber: _nonNegativeInt(map, 'defaultPackageNumber'),
       showPackageWeight: _bool(map, 'showPackageWeight'),
       showPackageNumber: _bool(map, 'showPackageNumber'),
+      showManufactureInvoice: _optionalBool(
+        map,
+        'showManufactureInvoice',
+        false,
+      ),
       pdfColumnVisibility: _visibility(map, 'pdfColumnVisibility'),
       excelColumnVisibility: _visibility(map, 'excelColumnVisibility'),
     );
@@ -123,8 +129,25 @@ class InvoiceSettingsSnapshot {
     return value;
   }
 
+  /// Missing optional settings keep the default so older backups still load.
+  static bool _optionalBool(
+    Map<String, dynamic> map,
+    String key,
+    bool fallback,
+  ) {
+    final value = map[key];
+    if (value == null) return fallback;
+    if (value is! bool) {
+      throw FormatException('$key is not a boolean');
+    }
+    return value;
+  }
+
   /// Missing visibility data means every column, so older backups restore.
-  static InvoiceColumnVisibility _visibility(Map<String, dynamic> map, String key) {
+  static InvoiceColumnVisibility _visibility(
+    Map<String, dynamic> map,
+    String key,
+  ) {
     final visibility = InvoiceColumnVisibility.tryParseJson(map[key]);
     if (visibility == null) {
       throw FormatException('$key is not valid column visibility');
@@ -145,6 +168,7 @@ class InvoiceSettingsSnapshot {
       other.defaultPackageNumber == defaultPackageNumber &&
       other.showPackageWeight == showPackageWeight &&
       other.showPackageNumber == showPackageNumber &&
+      other.showManufactureInvoice == showManufactureInvoice &&
       other.pdfColumnVisibility == pdfColumnVisibility &&
       other.excelColumnVisibility == excelColumnVisibility;
 
@@ -160,6 +184,7 @@ class InvoiceSettingsSnapshot {
     defaultPackageNumber,
     showPackageWeight,
     showPackageNumber,
+    showManufactureInvoice,
     pdfColumnVisibility,
     excelColumnVisibility,
   );

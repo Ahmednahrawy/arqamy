@@ -32,7 +32,6 @@ class ProductInputForm extends StatefulWidget {
 
 class _ProductInputFormState extends State<ProductInputForm> {
   final _formKey = GlobalKey<FormState>();
-  final List<String> actions = InvoiceActionL10n.actions;
 
   String? _selectedProduct;
 
@@ -194,17 +193,19 @@ class _ProductInputFormState extends State<ProductInputForm> {
         },
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: Icon(
-            Icons.close,
-            size: 16,
-            color: colors.onSurfaceVariant,
-          ),
+          child: Icon(Icons.close, size: 16, color: colors.onSurfaceVariant),
         ),
       ),
     );
   }
 
   Widget _actionSelector() {
+    final showManufacture = context.select<InvoiceSettingsProvider, bool>(
+      (settings) => settings.showManufactureInvoice,
+    );
+    final actions = InvoiceActionL10n.visibleActions(
+      showManufacture: showManufacture,
+    );
     return Consumer<InvoiceProvider>(
       builder: (context, provider, _) {
         final colors = Theme.of(context).colorScheme;
@@ -238,57 +239,70 @@ class _ProductInputFormState extends State<ProductInputForm> {
             ),
           );
         }
+        Widget actionButton(String action) {
+          final isSelected = provider.invoiceAction == action;
+          return Semantics(
+            button: true,
+            selected: isSelected,
+            child: Material(
+              color: isSelected ? colors.primary : Colors.transparent,
+              borderRadius: BorderRadius.circular(9),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(9),
+                onTap: () => provider.setInvoiceAction(action),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  height: 48,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(
+                      color: isSelected ? colors.primary : colors.outline,
+                    ),
+                  ),
+                  child: Text(
+                    InvoiceActionL10n.label(action, strings),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: isSelected ? colors.onPrimary : colors.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+
+        final sections = [
+          for (final action in actions)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: actionButton(action),
+            ),
+        ];
         return Container(
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
             color: colors.surfaceContainerHighest,
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Row(
-            children: actions.map((action) {
-              final isSelected = provider.invoiceAction == action;
-              return Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Semantics(
-                    button: true,
-                    selected: isSelected,
-                    child: Material(
-                      color: isSelected ? colors.primary : Colors.transparent,
-                      borderRadius: BorderRadius.circular(9),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(9),
-                        onTap: () => provider.setInvoiceAction(action),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          height: 48,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(9),
-                            border: Border.all(
-                              color: isSelected
-                                  ? colors.primary
-                                  : colors.outline,
-                            ),
-                          ),
-                          child: Text(
-                            InvoiceActionL10n.label(action, strings),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: isSelected
-                                  ? colors.onPrimary
-                                  : colors.primary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
+          child: actions.length > 3
+              ? SingleChildScrollView(
+                  key: const ValueKey('invoice-action-selector-scroll'),
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final section in sections)
+                        SizedBox(width: 120, child: section),
+                    ],
                   ),
+                )
+              : Row(
+                  children: [
+                    for (final section in sections) Expanded(child: section),
+                  ],
                 ),
-              );
-            }).toList(),
-          ),
         );
       },
     );

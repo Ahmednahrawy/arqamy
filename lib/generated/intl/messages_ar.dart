@@ -470,6 +470,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "logout": MessageLookupByLibrary.simpleMessage("تسجيل الخروج"),
     "manager_name": MessageLookupByLibrary.simpleMessage("اسم المدير"),
     "manager_phone": MessageLookupByLibrary.simpleMessage("رقم المدير"),
+    "manufacture": MessageLookupByLibrary.simpleMessage("تصنيع"),
     "name": MessageLookupByLibrary.simpleMessage("الاسم"),
     "nameRequired": MessageLookupByLibrary.simpleMessage("أدخل اسمًا"),
     "net_due_to_customer": MessageLookupByLibrary.simpleMessage(
@@ -747,6 +748,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "share_via_whatsapp": MessageLookupByLibrary.simpleMessage(
       "مشاركة عبر واتساب",
+    ),
+    "show_manufacture_invoice": MessageLookupByLibrary.simpleMessage(
+      "تفعيل فواتير التصنيع",
     ),
     "show_package_number": MessageLookupByLibrary.simpleMessage(
       "إظهار حقل عدد العبوات",
