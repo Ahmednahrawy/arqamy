@@ -4,6 +4,7 @@ import 'package:arqamy/config/routes/app_router.dart';
 import 'package:arqamy/core/providers/language.dart';
 import 'package:arqamy/core/providers/theme.dart';
 import 'package:arqamy/features/auth/providers/auth_provider.dart';
+import 'package:arqamy/features/expensesscreen/providers/expenses_provider.dart';
 import 'package:arqamy/features/orderscreen/data/models/invoice.dart';
 import 'package:arqamy/features/orderscreen/providers/invoice_provider.dart';
 import 'package:arqamy/features/orderscreen/ui/pages/order_screen.dart';
@@ -64,6 +65,7 @@ void main() {
             ),
             ChangeNotifierProvider(create: (_) => InvoiceSettingsProvider()),
             ChangeNotifierProvider<AuthProvider>.value(value: authProvider),
+            ChangeNotifierProvider(create: (_) => ExpensesProvider()),
           ],
           child: MyApp(
             appRouter: AppRouter(),

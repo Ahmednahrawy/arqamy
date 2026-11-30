@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 /// Top-level destinations for the main bottom navigation bar.
 enum MainNavTab {
   invoices,
-  history,
+  expenses,
   inventory,
   customers,
   reports,
@@ -28,7 +28,9 @@ class ArqamyBottomBar extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final strings = S.of(context);
 
-    final activeColor = isDark ? colors.primary : const Color(0xFF0F3557);
+    final activeColor = currentTab == MainNavTab.expenses
+        ? (isDark ? const Color(0xFFFF6B8B) : const Color(0xFFD91E48))
+        : (isDark ? colors.primary : const Color(0xFF0F3557));
     final inactiveColor = isDark
         ? colors.onSurfaceVariant
         : const Color(0xFF8A97A8);
@@ -44,10 +46,10 @@ class ArqamyBottomBar extends StatelessWidget {
         activeIcon: Icons.description,
       ),
       _BottomBarItemData(
-        tab: MainNavTab.history,
-        label: strings.history,
-        icon: Icons.access_time_outlined,
-        activeIcon: Icons.access_time_filled,
+        tab: MainNavTab.expenses,
+        label: strings.expenses,
+        icon: Icons.payments_outlined,
+        activeIcon: Icons.payments,
       ),
       _BottomBarItemData(
         tab: MainNavTab.inventory,

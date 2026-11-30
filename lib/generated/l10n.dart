@@ -3444,6 +3444,44 @@ class S {
       args: [],
     );
   }
+
+  String get expenses => Intl.message('Expenses', name: 'expenses', desc: '', args: []);
+  String get expenses_title => Intl.message('Expenses & Petty Cash Log', name: 'expenses_title', desc: '', args: []);
+  String get expenses_subtitle => Intl.message('Track operational and tax expenses', name: 'expenses_subtitle', desc: '', args: []);
+  String get record_expense => Intl.message('Record Expense', name: 'record_expense', desc: '', args: []);
+  String get new_expense_entry => Intl.message('New Expense Entry', name: 'new_expense_entry', desc: '', args: []);
+  String get save_expense_entry => Intl.message('Save Expense Entry', name: 'save_expense_entry', desc: '', args: []);
+  String get expenses_today => Intl.message("Today's Expenses", name: 'expenses_today', desc: '', args: []);
+  String get expenses_month => Intl.message("Month's Expenses", name: 'expenses_month', desc: '', args: []);
+  String get expenses_input_vat => Intl.message('Input VAT (15%)', name: 'expenses_input_vat', desc: '', args: []);
+  String get expenses_vat_recoverable => Intl.message('Recoverable on return', name: 'expenses_vat_recoverable', desc: '', args: []);
+  String get expenses_recorded_ops => Intl.message('recorded entries', name: 'expenses_recorded_ops', desc: '', args: []);
+  String get expenses_search_hint => Intl.message('Search by item, description, or vendor...', name: 'expenses_search_hint', desc: '', args: []);
+  String get expense_category_operational => Intl.message('Operational', name: 'expense_category_operational', desc: '', args: []);
+  String get expense_category_utilities => Intl.message('Bills & Utilities', name: 'expense_category_utilities', desc: '', args: []);
+  String get expense_category_hospitality => Intl.message('Hospitality & Petty', name: 'expense_category_hospitality', desc: '', args: []);
+  String get expense_payment_cash => Intl.message('Cash', name: 'expense_payment_cash', desc: '', args: []);
+  String get expense_payment_card => Intl.message('Card / POS', name: 'expense_payment_card', desc: '', args: []);
+  String get expense_payment_bank => Intl.message('Bank Transfer', name: 'expense_payment_bank', desc: '', args: []);
+  String get expense_item_label => Intl.message('Expense Item / Title *', name: 'expense_item_label', desc: '', args: []);
+  String get expense_item_hint => Intl.message('e.g. Lighting maintenance, cleaning supplies...', name: 'expense_item_hint', desc: '', args: []);
+  String get expense_category_label => Intl.message('Category', name: 'expense_category_label', desc: '', args: []);
+  String get expense_amount_label => Intl.message('Amount *', name: 'expense_amount_label', desc: '', args: []);
+  String get expense_payment_label => Intl.message('Payment Method', name: 'expense_payment_label', desc: '', args: []);
+  String get expense_vendor_label => Intl.message('Vendor / Payee', name: 'expense_vendor_label', desc: '', args: []);
+  String get expense_vendor_hint => Intl.message('Vendor or store name...', name: 'expense_vendor_hint', desc: '', args: []);
+  String get expense_vat_checkbox => Intl.message('Includes 15% VAT (Tax invoice)', name: 'expense_vat_checkbox', desc: '', args: []);
+  String get expense_tax_recovery_badge => Intl.message('Tax Recovery', name: 'expense_tax_recovery_badge', desc: '', args: []);
+  String get expense_vat_included_badge => Intl.message('Includes 15% VAT', name: 'expense_vat_included_badge', desc: '', args: []);
+  String get expense_petty_cash_badge => Intl.message('Petty Cash', name: 'expense_petty_cash_badge', desc: '', args: []);
+  String get expenses_empty => Intl.message('No expenses recorded yet', name: 'expenses_empty', desc: '', args: []);
+  String get expense_title_required => Intl.message('Please enter the expense title', name: 'expense_title_required', desc: '', args: []);
+  String get expense_amount_required => Intl.message('Please enter a valid amount', name: 'expense_amount_required', desc: '', args: []);
+  String get expense_saved => Intl.message('Expense recorded successfully', name: 'expense_saved', desc: '', args: []);
+  String get expense_deleted => Intl.message('Expense deleted', name: 'expense_deleted', desc: '', args: []);
+  String get expense_delete_confirm => Intl.message('Delete this expense entry?', name: 'expense_delete_confirm', desc: '', args: []);
+  String get today => Intl.message('Today', name: 'today', desc: '', args: []);
+  String get yesterday => Intl.message('Yesterday', name: 'yesterday', desc: '', args: []);
 }
 
 class AppLocalizationDelegate extends LocalizationsDelegate<S> {

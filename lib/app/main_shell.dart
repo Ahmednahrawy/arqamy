@@ -1,6 +1,6 @@
 import 'package:arqamy/app/widgets/arqamy_bottom_bar.dart';
 import 'package:arqamy/features/customerscreen/ui/pages/customer_screen.dart';
-import 'package:arqamy/features/historyscreen/ui/pages/invoice_history_screen.dart';
+import 'package:arqamy/features/expensesscreen/ui/pages/expenses_screen.dart';
 import 'package:arqamy/features/inventoryscreen/ui/pages/inventory_screen.dart';
 import 'package:arqamy/features/orderscreen/ui/pages/order_screen.dart';
 import 'package:arqamy/features/reportsscreen/ui/pages/reports_screen.dart';
@@ -46,7 +46,7 @@ class _MainShellState extends State<MainShell> {
         index: _currentTab.index,
         children: const [
           Orderscreen(),
-          InvoiceHistoryScreen(),
+          ExpensesScreen(),
           InventoryScreen(),
           CustomerScreen(),
           ReportsScreen(),
