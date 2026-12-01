@@ -464,23 +464,14 @@ class _OrderscreenState extends State<Orderscreen>
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (MediaQuery.sizeOf(context).width < 420) ...[
+                if (MediaQuery.sizeOf(context).width < 420)
                   IconButton(
                     onPressed: _startNewInvoice,
                     tooltip: strings.new_label,
                     color: colors.onPrimary,
                     icon: const Icon(Icons.add),
-                  ),
-                  IconButton(
-                    onPressed: _savedInvoiceId == null
-                        ? null
-                        : _deleteSavedInvoice,
-                    tooltip: strings.delete,
-                    color: colors.onPrimary,
-                    disabledColor: colors.onPrimary.withValues(alpha: 0.6),
-                    icon: const Icon(Icons.delete_forever),
-                  ),
-                ] else ...[
+                  )
+                else
                   OutlinedButton.icon(
                     onPressed: _startNewInvoice,
                     icon: const Icon(Icons.add, size: 18),
@@ -492,25 +483,6 @@ class _OrderscreenState extends State<Orderscreen>
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  ElevatedButton.icon(
-                    onPressed: _savedInvoiceId == null
-                        ? null
-                        : _deleteSavedInvoice,
-                    icon: const Icon(Icons.delete_forever, size: 18),
-                    label: Text(strings.delete),
-                    style: ElevatedButton.styleFrom(
-                      foregroundColor: _savedInvoiceId == null
-                          ? colors.onSurface.withValues(alpha: 0.38)
-                          : colors.error,
-                      backgroundColor: colors.surface,
-                      disabledForegroundColor: colors.onSurface.withValues(
-                        alpha: 0.38,
-                      ),
-                      disabledBackgroundColor: colors.surfaceContainerHighest,
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
@@ -716,6 +688,21 @@ class _OrderscreenState extends State<Orderscreen>
                 ),
                 icon: const FaIcon(FontAwesomeIcons.whatsapp),
               ),
+              SizedBox(width: width < 400 ? 14 : 22),
+              OutlinedButton.icon(
+                key: const ValueKey('delete-saved-invoice'),
+                onPressed: _savedInvoiceId == null ? null : _deleteSavedInvoice,
+                icon: const Icon(Icons.delete_forever),
+                label: Text(strings.delete),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: colors.error,
+                  side: BorderSide(
+                    color: _savedInvoiceId == null
+                        ? colors.outlineVariant
+                        : colors.error.withValues(alpha: 0.7),
+                  ),
+                ),
+              ),
             ],
           ),
           verticalSpace(8),
@@ -725,7 +712,7 @@ class _OrderscreenState extends State<Orderscreen>
               key: const ValueKey('export-current-invoice-excel'),
               onPressed: _exportInvoiceToExcel,
               icon: const Icon(Icons.table_chart),
-              label: Text(S.of(context).exportToExcel),
+              label: Text(strings.exportToExcel),
             ),
           ),
         ],

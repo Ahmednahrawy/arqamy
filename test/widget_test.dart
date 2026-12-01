@@ -411,6 +411,64 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
+  testWidgets('saved invoice delete action sits beside the share buttons', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'master_products': json.encode(['تمر سيوي']),
+    });
+    final invoiceProvider = InvoiceProvider()
+      ..setCustomerName('Test customer')
+      ..setInvoiceAction('شراء')
+      ..addProduct(
+        Product(
+          name: 'Rice',
+          weight: 5,
+          packageWeight: 0,
+          numberPackage: 0,
+          price: 10,
+        ),
+      );
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => Language()),
+          ChangeNotifierProvider(create: (_) => ThemeProvider()),
+          ChangeNotifierProvider.value(value: invoiceProvider),
+          ChangeNotifierProvider(create: (_) => InvoiceSettingsProvider()),
+        ],
+        child: MyApp(appRouter: AppRouter()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final deleteButton = find.byKey(const ValueKey('delete-saved-invoice'));
+    expect(deleteButton, findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: find.byTooltip('حذف')),
+      findsNothing,
+    );
+    expect(tester.widget<OutlinedButton>(deleteButton).onPressed, isNull);
+
+    await tester.ensureVisible(find.text('حفظ'));
+    await tester.tap(find.widgetWithText(TextButton, 'حفظ'));
+    await tester.pumpAndSettle();
+    expect(invoiceProvider.invoices, hasLength(1));
+    expect(tester.widget<OutlinedButton>(deleteButton).onPressed, isNotNull);
+
+    await tester.ensureVisible(deleteButton);
+    await tester.tap(deleteButton);
+    await tester.pumpAndSettle();
+    expect(find.text('حذف الفاتورة المحفوظة'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(ElevatedButton, 'حذف'));
+    await tester.pumpAndSettle();
+    expect(invoiceProvider.invoices, isEmpty);
+    // The draft is cleared after deleting, so the action area is gone too.
+    expect(deleteButton, findsNothing);
+  });
+
   testWidgets(
     'labeled discount control opens a switchable field and updates the invoice',
     (WidgetTester tester) async {
