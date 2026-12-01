@@ -58,7 +58,11 @@ void main() {
     final arabicTime = DateFormat.Hm('ar').format(DateTime(1970, 1, 1, 12, 34));
     final report = LegacyInvoiceAudit.run([
       _invoice(),
-      _invoice(id: 'arabic', formattedDate: arabicDate, formattedTime: arabicTime),
+      _invoice(
+        id: 'arabic',
+        formattedDate: arabicDate,
+        formattedTime: arabicTime,
+      ),
       _invoice(id: 'iso', formattedDate: '2026-10-28', formattedTime: '08:00'),
     ]);
 
