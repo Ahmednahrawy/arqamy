@@ -837,95 +837,107 @@ void main() {
     expect(occurrence.sourceOccurrenceIdentity.snapshotSha256, snapshot.sha256);
   });
 
-  test('enforces 0.01 kg precision and the technical measurement range', () async {
-    final snapshot = await snapshotFor([
-      _invoice(
-        id: 'accepted-precision',
-        total: 12.34,
-        paid: 0,
-        rest: 12.34,
-        products: [
-          {
-            'name': 'Two decimal places',
-            'weight': 12.34,
-            'packageWeight': 0.01,
-            'numberPackage': 0,
-            'price': 1,
-          },
-        ],
-      ),
-      _invoice(
-        id: 'weight-over-precision',
-        total: 12.345,
-        paid: 0,
-        rest: 12.345,
-        products: [
-          {
-            'name': 'Over-precision weight',
-            'weight': 12.345,
-            'packageWeight': 0,
-            'numberPackage': 0,
-            'price': 1,
-          },
-        ],
-      ),
-      _invoice(
-        id: 'package-over-precision',
-        total: 12.34,
-        paid: 0,
-        rest: 12.34,
-        products: [
-          {
-            'name': 'Over-precision package weight',
-            'weight': 12.34,
-            'packageWeight': 0.001,
-            'numberPackage': 0,
-            'price': 1,
-          },
-        ],
-      ),
-      _invoice(
-        id: 'weight-out-of-range',
-        total: 1000000000000,
-        paid: 0,
-        rest: 1000000000000,
-        products: [
-          {
-            'name': 'Out-of-range weight',
-            'weight': 1000000000000,
-            'packageWeight': 0,
-            'numberPackage': 0,
-            'price': 1,
-          },
-        ],
-      ),
-    ]);
+  test(
+    'enforces 0.01 kg precision and the technical measurement range',
+    () async {
+      final snapshot = await snapshotFor([
+        _invoice(
+          id: 'accepted-precision',
+          total: 12.34,
+          paid: 0,
+          rest: 12.34,
+          products: [
+            {
+              'name': 'Two decimal places',
+              'weight': 12.34,
+              'packageWeight': 0.01,
+              'numberPackage': 0,
+              'price': 1,
+            },
+          ],
+        ),
+        _invoice(
+          id: 'weight-over-precision',
+          total: 12.345,
+          paid: 0,
+          rest: 12.345,
+          products: [
+            {
+              'name': 'Over-precision weight',
+              'weight': 12.345,
+              'packageWeight': 0,
+              'numberPackage': 0,
+              'price': 1,
+            },
+          ],
+        ),
+        _invoice(
+          id: 'package-over-precision',
+          total: 12.34,
+          paid: 0,
+          rest: 12.34,
+          products: [
+            {
+              'name': 'Over-precision package weight',
+              'weight': 12.34,
+              'packageWeight': 0.001,
+              'numberPackage': 0,
+              'price': 1,
+            },
+          ],
+        ),
+        _invoice(
+          id: 'weight-out-of-range',
+          total: 1000000000000,
+          paid: 0,
+          rest: 1000000000000,
+          products: [
+            {
+              'name': 'Out-of-range weight',
+              'weight': 1000000000000,
+              'packageWeight': 0,
+              'numberPackage': 0,
+              'price': 1,
+            },
+          ],
+        ),
+      ]);
 
-    final report = await service.inspect(snapshot);
-    final accepted = report.occurrences[0];
-    final weightPrecision = report.occurrences[1];
-    final packagePrecision = report.occurrences[2];
-    final outOfRange = report.occurrences[3];
+      final report = await service.inspect(snapshot);
+      final accepted = report.occurrences[0];
+      final weightPrecision = report.occurrences[1];
+      final packagePrecision = report.occurrences[2];
+      final outOfRange = report.occurrences[3];
 
-    expect(accepted.classification, LegacyInvoicePreflightClassification.ready);
-    expect(weightPrecision.issues,
-        contains(LegacyInvoiceIssue.productWeightMoreThanTwoDecimals));
-    expect(packagePrecision.issues,
-        contains(LegacyInvoiceIssue.productPackageWeightMoreThanTwoDecimals));
-    expect(outOfRange.issues,
-        contains(LegacyInvoiceIssue.productWeightOutOfRange));
-    expect(weightPrecision.invoice!.products.single.weight, 12.345);
-    expect(packagePrecision.invoice!.products.single.packageWeight, 0.001);
-    expect(outOfRange.invoice!.products.single.weight, 1000000000000);
-    expect(
-      weightPrecision.productIssueDetails.map((detail) => detail.field),
-      contains(LegacyInvoiceProductField.weight),
-    );
-    expect(
-      packagePrecision.productIssueDetails.map((detail) => detail.field),
-      contains(LegacyInvoiceProductField.packageWeight),
-    );
-  });
+      expect(
+        accepted.classification,
+        LegacyInvoicePreflightClassification.ready,
+      );
+      expect(
+        weightPrecision.issues,
+        contains(LegacyInvoiceIssue.productWeightMoreThanTwoDecimals),
+      );
+      expect(
+        packagePrecision.issues,
+        contains(LegacyInvoiceIssue.productPackageWeightMoreThanTwoDecimals),
+      );
+      expect(
+        outOfRange.issues,
+        contains(LegacyInvoiceIssue.productWeightOutOfRange),
+      );
+      expect(weightPrecision.invoice!.products.single.weight, 12.345);
+      expect(packagePrecision.invoice!.products.single.packageWeight, 0.001);
+      expect(outOfRange.invoice!.products.single.weight, 1000000000000);
+      expect(
+        weightPrecision.productIssueDetails.map((detail) => detail.field),
+        contains(LegacyInvoiceProductField.weight),
+      );
+      expect(
+        packagePrecision.productIssueDetails.map((detail) => detail.field),
+        contains(LegacyInvoiceProductField.packageWeight),
+      );
+    },
+  );
 
   test('calculates net weight exactly in integer hundredths of kg', () async {
     final snapshot = await snapshotFor([
@@ -947,36 +959,47 @@ void main() {
 
     final occurrence = (await service.inspect(snapshot)).occurrences.single;
 
-    expect(occurrence.classification, LegacyInvoicePreflightClassification.ready);
+    expect(
+      occurrence.classification,
+      LegacyInvoicePreflightClassification.ready,
+    );
     expect(occurrence.issues, isEmpty);
   });
 
-  test('does not misclassify decimal arithmetic residue as negative net weight', () async {
-    final snapshot = await snapshotFor([
-      _invoice(
-        total: 0,
-        paid: 0,
-        rest: 0,
-        products: [
-          {
-            'name': 'Exact zero net',
-            'weight': 0.30,
-            'packageWeight': 0.10,
-            'numberPackage': 3,
-            'price': 5,
-          },
-        ],
-      ),
-    ]);
+  test(
+    'does not misclassify decimal arithmetic residue as negative net weight',
+    () async {
+      final snapshot = await snapshotFor([
+        _invoice(
+          total: 0,
+          paid: 0,
+          rest: 0,
+          products: [
+            {
+              'name': 'Exact zero net',
+              'weight': 0.30,
+              'packageWeight': 0.10,
+              'numberPackage': 3,
+              'price': 5,
+            },
+          ],
+        ),
+      ]);
 
-    final occurrence = (await service.inspect(snapshot)).occurrences.single;
+      final occurrence = (await service.inspect(snapshot)).occurrences.single;
 
-    expect(occurrence.issues, contains(LegacyInvoiceIssue.zeroProductNetWeight));
-    expect(occurrence.issues, isNot(contains(LegacyInvoiceIssue.negativeProductNetWeight)));
-    expect(
-      occurrence.productIssueDetails.map((detail) => detail.issue),
-      contains(LegacyInvoiceIssue.zeroProductNetWeight),
-    );
-  });
-
+      expect(
+        occurrence.issues,
+        contains(LegacyInvoiceIssue.zeroProductNetWeight),
+      );
+      expect(
+        occurrence.issues,
+        isNot(contains(LegacyInvoiceIssue.negativeProductNetWeight)),
+      );
+      expect(
+        occurrence.productIssueDetails.map((detail) => detail.issue),
+        contains(LegacyInvoiceIssue.zeroProductNetWeight),
+      );
+    },
+  );
 }

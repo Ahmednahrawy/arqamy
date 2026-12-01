@@ -290,9 +290,7 @@ class LegacyInvoicePreflightService {
         // particular, 0.30 - (0.10 * 3) must be exactly zero, not a tiny
         // negative floating-point residue.
         final weightHundredths = _measurementHundredths(product.weight);
-        final packageHundredths = _measurementHundredths(
-          product.packageWeight,
-        );
+        final packageHundredths = _measurementHundredths(product.packageWeight);
         BigInt? netHundredths;
         if (weightHundredths != null && packageHundredths != null) {
           netHundredths =
