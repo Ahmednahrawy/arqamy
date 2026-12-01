@@ -12,6 +12,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   Future<void> pumpOrderScreen(
     WidgetTester tester, {
     bool showManufacture = false,

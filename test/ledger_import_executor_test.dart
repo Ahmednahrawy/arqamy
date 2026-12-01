@@ -41,6 +41,7 @@ legacy.Invoice _invoice(String id, String? customerId, {String action = 'بيع'
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late Directory temporaryDirectory;
   late AppDatabase database;
   late CustomerRegistry registry;

@@ -30,6 +30,7 @@ Invoice _invoice(String id, {String? customerId}) {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   String? stored;
   var failWrites = false;
   late InvoiceProvider provider;

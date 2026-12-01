@@ -110,6 +110,7 @@ class _ControlledInvoiceStorage {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test('caches product summaries and invalidates them after changes', () {
     final provider = InvoiceProvider();
     final firstProduct = Product(

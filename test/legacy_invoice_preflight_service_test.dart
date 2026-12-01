@@ -44,6 +44,7 @@ Map<String, Object?> _invoice({
 };
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late Directory directory;
 
   setUp(() async {

@@ -30,6 +30,7 @@ Future<void> _pumpApp(WidgetTester tester, InvoiceProvider provider) async {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   testWidgets('created manufacture invoice appears on the customers tab', (
     tester,
   ) async {

@@ -45,6 +45,7 @@ void expectOnly(Invoice invoice, LegacyInvoiceIssue issue) {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test('a consistent invoice has no findings', () {
     final report = LegacyInvoiceAudit.run([_invoice()]);
 

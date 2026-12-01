@@ -46,6 +46,7 @@ legacy.Invoice _invoice({
 LedgerImportPlanner _planner() => LedgerImportPlanner(currency: _egp);
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test('a clean sale resolves party, role, currency and exact amounts', () {
     final plan = _planner().plan([_invoice()]);
 
