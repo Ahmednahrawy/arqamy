@@ -1,5 +1,5 @@
+import 'package:arqamy/app/main_shell.dart';
 import 'package:material_ui/material_ui.dart';
-
 /// A shared app-bar widget that matches the navy header style from
 /// [ExpensesScreen].  Implements [PreferredSizeWidget] so it can be used
 /// directly as the `appBar:` argument of any [Scaffold].
@@ -46,7 +46,7 @@ class ArqamyAppBar extends StatelessWidget implements PreferredSizeWidget {
 
     Widget? leadingWidget = leading;
     if (leadingWidget == null) {
-      if (ModalRoute.of(context)?.canPop == true) {
+      if (!MainShell.isRoot(context)) {
         leadingWidget = const BackButton(color: Colors.white);
       } else if (showDrawerButton) {
         leadingWidget = Builder(

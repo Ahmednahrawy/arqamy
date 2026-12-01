@@ -1,7 +1,7 @@
 import 'package:arqamy/core/helpers/formatters.dart';
 import 'package:arqamy/core/widgets/app_snack_bar.dart';
-import 'package:arqamy/features/drawer/ui/side_nav.dart';
-import 'package:arqamy/features/expensesscreen/data/models/expense.dart';
+import 'package:arqamy/app/main_shell.dart';
+import 'package:arqamy/features/drawer/ui/side_nav.dart';import 'package:arqamy/features/expensesscreen/data/models/expense.dart';
 import 'package:arqamy/features/expensesscreen/providers/expenses_provider.dart';
 import 'package:arqamy/features/expensesscreen/ui/widgets/record_expense_sheet.dart';
 import 'package:arqamy/generated/l10n.dart';
@@ -161,7 +161,7 @@ class _ExpensesScreenState extends State<ExpensesScreen> {
     final now = DateTime.now();
 
     return Scaffold(
-      drawer: ModalRoute.of(context)?.canPop == true ? null : const SideNav(),
+      drawer: MainShell.isRoot(context) ? const SideNav() : null,
       body: Column(
         children: [
           Container(

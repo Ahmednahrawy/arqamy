@@ -1,5 +1,5 @@
-import 'package:arqamy/app/widgets/arqamy_app_bar.dart';
-import 'package:arqamy/core/helpers/invoice_action.dart';
+import 'package:arqamy/app/main_shell.dart';
+import 'package:arqamy/app/widgets/arqamy_app_bar.dart';import 'package:arqamy/core/helpers/invoice_action.dart';
 import 'package:arqamy/core/widgets/app_snack_bar.dart';
 import 'package:arqamy/features/data/models/inventory_item.dart';
 import 'package:arqamy/features/data/models/product_stock.dart';
@@ -61,7 +61,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
 
     return Scaffold(
       appBar: ArqamyAppBar(title: strings.inventory),
-      drawer: ModalRoute.of(context)?.canPop == true ? null : const SideNav(),
+      drawer: MainShell.isRoot(context) ? const SideNav() : null,
       body: SafeArea(
         child: Consumer<InvoiceProvider>(
           builder: (context, provider, child) {

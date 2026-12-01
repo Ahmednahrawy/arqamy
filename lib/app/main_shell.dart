@@ -21,6 +21,12 @@ class MainShell extends StatefulWidget {
     return true;
   }
 
+  /// Whether [context] is rendered inside the root [MainShell] (i.e. a primary
+  /// tab) rather than a pushed route. Used to decide between the drawer button
+  /// and a back button.
+  static bool isRoot(BuildContext context) =>
+      context.findAncestorStateOfType<_MainShellState>() != null;
+
   @override
   State<MainShell> createState() => _MainShellState();
 }
