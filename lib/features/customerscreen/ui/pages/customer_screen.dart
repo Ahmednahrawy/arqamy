@@ -1,3 +1,4 @@
+import 'package:arqamy/app/widgets/arqamy_app_bar.dart';
 import 'package:arqamy/config/theme/colors.dart';
 import 'package:arqamy/core/helpers/formatters.dart';
 import 'package:arqamy/core/helpers/invoice_action.dart';
@@ -596,7 +597,7 @@ class _CustomerScreenState extends State<CustomerScreen> {
     return Directionality(
       textDirection: Directionality.of(context),
       child: Scaffold(
-        appBar: AppBar(title: Text(strings.customers_and_suppliers)),
+        appBar: ArqamyAppBar(title: strings.customers_and_suppliers),
         drawer: ModalRoute.of(context)?.canPop == true ? null : const SideNav(),
         body: SafeArea(
           child: CustomScrollView(

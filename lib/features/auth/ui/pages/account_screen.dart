@@ -1,3 +1,4 @@
+import 'package:arqamy/app/widgets/arqamy_app_bar.dart';
 import 'package:arqamy/core/widgets/language_picker_button.dart';
 import 'package:arqamy/generated/l10n.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,9 +15,10 @@ class AccountScreen extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(strings.profile),
+      appBar: ArqamyAppBar(
+        title: strings.profile,
         actions: const [LanguagePickerButton()],
+        showDrawerButton: false,
       ),
       body: ListView(
         children: [

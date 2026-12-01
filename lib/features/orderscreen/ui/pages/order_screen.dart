@@ -1,3 +1,4 @@
+import 'package:arqamy/app/widgets/arqamy_app_bar.dart';
 import 'package:arqamy/core/helpers/invoice_discount.dart';
 import 'package:arqamy/features/orderscreen/data/models/invoice.dart';
 import 'package:arqamy/features/orderscreen/providers/invoice_provider.dart';
@@ -455,9 +456,8 @@ class _OrderscreenState extends State<Orderscreen>
     final strings = S.of(context);
     return Scaffold(
       floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
-      appBar: AppBar(
-        elevation: 0,
-        title: Text(strings.invoice_screen_title),
+      appBar: ArqamyAppBar(
+        title: strings.invoice_screen_title,
         actions: [
           Padding(
             padding: const EdgeInsetsDirectional.only(end: 8),
@@ -477,9 +477,9 @@ class _OrderscreenState extends State<Orderscreen>
                     icon: const Icon(Icons.add, size: 18),
                     label: Text(strings.new_label),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: colors.onPrimary,
+                      foregroundColor: Colors.white,
                       side: BorderSide(
-                        color: colors.onPrimary.withValues(alpha: 0.7),
+                        color: Colors.white.withValues(alpha: 0.7),
                       ),
                     ),
                   ),
@@ -688,21 +688,6 @@ class _OrderscreenState extends State<Orderscreen>
                 ),
                 icon: const FaIcon(FontAwesomeIcons.whatsapp),
               ),
-              SizedBox(width: width < 400 ? 14 : 22),
-              OutlinedButton.icon(
-                key: const ValueKey('delete-saved-invoice'),
-                onPressed: _savedInvoiceId == null ? null : _deleteSavedInvoice,
-                icon: const Icon(Icons.delete_forever),
-                label: Text(strings.delete),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: colors.error,
-                  side: BorderSide(
-                    color: _savedInvoiceId == null
-                        ? colors.outlineVariant
-                        : colors.error.withValues(alpha: 0.7),
-                  ),
-                ),
-              ),
             ],
           ),
           verticalSpace(8),
@@ -713,6 +698,24 @@ class _OrderscreenState extends State<Orderscreen>
               onPressed: _exportInvoiceToExcel,
               icon: const Icon(Icons.table_chart),
               label: Text(strings.exportToExcel),
+            ),
+          ),
+          verticalSpace(8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              key: const ValueKey('delete-saved-invoice'),
+              onPressed: _savedInvoiceId == null ? null : _deleteSavedInvoice,
+              icon: const Icon(Icons.delete_forever),
+              label: Text(strings.delete),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: colors.error,
+                side: BorderSide(
+                  color: _savedInvoiceId == null
+                      ? colors.outlineVariant
+                      : colors.error.withValues(alpha: 0.7),
+                ),
+              ),
             ),
           ),
         ],

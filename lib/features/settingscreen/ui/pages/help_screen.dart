@@ -1,3 +1,4 @@
+import 'package:arqamy/app/widgets/arqamy_app_bar.dart';
 import 'package:arqamy/core/widgets/info_card.dart';
 import 'package:arqamy/generated/l10n.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,18 +14,14 @@ class HelpScreen extends StatelessWidget {
     final colors = theme.colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: Text(strings.help)),
+      appBar: ArqamyAppBar(title: strings.help, showDrawerButton: false),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 24),
           children: [
             Row(
               children: [
-                Icon(
-                  Icons.help_outline,
-                  color: colors.primary,
-                  size: 28,
-                ),
+                Icon(Icons.help_outline, color: colors.primary, size: 28),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(

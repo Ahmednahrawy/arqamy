@@ -6,6 +6,7 @@ import 'package:arqamy/features/auth/providers/auth_provider.dart';
 import 'package:arqamy/features/auth/ui/pages/forgot_password_screen.dart';
 import 'package:arqamy/features/auth/ui/pages/login_screen.dart';
 import 'package:arqamy/features/auth/ui/pages/sign_up_screen.dart';
+import 'package:arqamy/features/auth/ui/pages/verify_email_screen.dart';
 import 'package:arqamy/generated/l10n.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -31,6 +32,21 @@ class AuthGate extends StatelessWidget {
     if (auth.canUseApp) return child;
     // The saved session is not known yet: wait instead of flashing the login.
     if (!auth.isReady) return const _AuthLoading();
+
+    // A signed-in email/password account must confirm its address first. The
+    // key makes Flutter drop any sign-in routes still on the navigator stack,
+    // for example the sign-up page the user just came from.
+    final verifying = auth.needsEmailVerification;
+    return KeyedSubtree(
+      key: ValueKey<bool>(verifying),
+      child: _authShell(
+        context,
+        verifying ? const VerifyEmailScreen() : const _RootAuthFlow(),
+      ),
+    );
+  }
+
+  Widget _authShell(BuildContext context, Widget home) {
     final hasMaterialApp =
         Localizations.of<MaterialLocalizations>(
           context,
@@ -39,8 +55,7 @@ class AuthGate extends StatelessWidget {
         null;
     if (hasMaterialApp) {
       return Navigator(
-        onGenerateRoute: (_) =>
-            MaterialPageRoute<void>(builder: (_) => const _RootAuthFlow()),
+        onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => home),
       );
     }
 
@@ -73,12 +88,11 @@ class AuthGate extends StatelessWidget {
             child: child ?? const SizedBox.shrink(),
           );
         },
-        home: const _RootAuthFlow(),
+        home: home,
       ),
     );
   }
 }
-
 /// Login as the root route, with sign-up and reset pushed on top of it.
 class _RootAuthFlow extends StatelessWidget {
   const _RootAuthFlow();

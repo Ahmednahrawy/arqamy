@@ -1,3 +1,4 @@
+import 'package:arqamy/app/widgets/arqamy_app_bar.dart';
 import 'package:arqamy/core/widgets/language_picker_button.dart';
 import 'package:arqamy/features/auth/domain/auth_validators.dart';
 import 'package:arqamy/features/auth/providers/auth_provider.dart';
@@ -76,8 +77,8 @@ class _LoginScreenState extends State<LoginScreen> {
     final failure = auth.failure;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(strings.auth_sign_in),
+      appBar: ArqamyAppBar(
+        title: strings.auth_sign_in,
         actions: [
           if (widget.onSkip != null)
             TextButton(
@@ -90,6 +91,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           const LanguagePickerButton(),
         ],
+        showDrawerButton: false,
       ),
       body: SafeArea(
         child: Center(

@@ -1,3 +1,4 @@
+import 'package:arqamy/app/widgets/arqamy_app_bar.dart';
 import 'package:arqamy/config/theme/colors.dart';
 import 'package:arqamy/core/helpers/formatters.dart';
 import 'package:arqamy/core/helpers/invoice_action.dart';
@@ -46,7 +47,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     final semanticColors = AppSemanticColors.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: Text(strings.reports)),
+      appBar: ArqamyAppBar(title: strings.reports),
       drawer: const SideNav(),
       body: SafeArea(
         child: Consumer<InvoiceProvider>(

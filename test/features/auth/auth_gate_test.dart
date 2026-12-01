@@ -81,6 +81,7 @@ void main() {
   });
 
   testWidgets('signing in opens the app', (tester) async {
+    repository.confirmEmail('a@b.co');
     await repository.signUp(email: 'a@b.co', password: 'password1');
     await repository.signOut();
     await pumpGate(tester);
@@ -94,6 +95,7 @@ void main() {
   });
 
   testWidgets('signing out returns to the login screen', (tester) async {
+    repository.confirmEmail('a@b.co');
     await repository.signUp(email: 'a@b.co', password: 'password1');
     await repository.signOut();
     await pumpGate(tester);
@@ -186,7 +188,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-    Future<void> pumpGateWith(
+  Future<void> pumpGateWith(
     WidgetTester tester,
     AuthProvider authProvider,
   ) async {
@@ -241,11 +243,93 @@ void main() {
     await pumpGateWith(tester, waitingProvider);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
-    manual.states.add(const AuthUser(uid: 'u1', email: 'a@b.co'));
+    manual.states.add(
+      const AuthUser(uid: 'u1', email: 'a@b.co', emailVerified: true),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Application ready'), findsOneWidget);
     expect(find.byKey(const ValueKey('login-email')), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an unverified account sees the verification screen', (
+    tester,
+  ) async {
+    await repository.signUp(email: 'a@b.co', password: 'password1');
+    await pumpGate(tester);
+
+    expect(find.byKey(const ValueKey('verify-done')), findsOneWidget);
+    expect(find.text('a@b.co'), findsOneWidget);
+    expect(find.text('Application ready'), findsNothing);
+    expect(find.byKey(const ValueKey('login-email')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('confirming the email opens the app', (tester) async {
+    await repository.signUp(email: 'a@b.co', password: 'password1');
+    await pumpGate(tester);
+
+    repository.confirmEmail('a@b.co');
+    await tester.tap(find.byKey(const ValueKey('verify-done')));
+    await tester.pumpAndSettle();
+
+    expect(provider.needsEmailVerification, isFalse);
+    expect(find.text('Application ready'), findsOneWidget);
+    expect(find.byKey(const ValueKey('verify-done')), findsNothing);
+  });
+
+  testWidgets('"done" before confirming shows a hint and stays', (
+    tester,
+  ) async {
+    await repository.signUp(email: 'a@b.co', password: 'password1');
+    await pumpGate(tester);
+
+    await tester.tap(find.byKey(const ValueKey('verify-done')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('verify-not-yet')), findsOneWidget);
+    expect(find.text('Application ready'), findsNothing);
+  });
+
+  testWidgets('using a different account returns to the login screen', (
+    tester,
+  ) async {
+    await repository.signUp(email: 'a@b.co', password: 'password1');
+    await pumpGate(tester);
+
+    await tester.tap(find.byKey(const ValueKey('verify-sign-out')));
+    await tester.pumpAndSettle();
+
+    expect(provider.isSignedIn, isFalse);
+    expect(find.byKey(const ValueKey('login-email')), findsOneWidget);
+    expect(find.byKey(const ValueKey('verify-done')), findsNothing);
+  });
+
+  testWidgets('creating an account lands on the verification screen', (
+    tester,
+  ) async {
+    await pumpGate(tester);
+
+    await tester.tap(find.byKey(const ValueKey('login-create-account')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('signup-email')),
+      'a@b.co',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('signup-password')),
+      'password1',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('signup-confirm')),
+      'password1',
+    );
+    await tester.tap(find.byKey(const ValueKey('signup-submit')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('verify-done')), findsOneWidget);
+    expect(find.byKey(const ValueKey('signup-email')), findsNothing);
+    expect(repository.verificationEmailsSent, ['a@b.co']);
   });
 }

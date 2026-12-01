@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:arqamy/app/widgets/arqamy_app_bar.dart';
 import 'package:arqamy/core/helpers/invoice_export_columns.dart';
 import 'package:arqamy/core/widgets/app_snack_bar.dart';
 import 'package:arqamy/features/settingscreen/providers/invoice_setting_provider.dart';
@@ -293,7 +294,10 @@ class _InvoiceSettingsScreenState extends State<InvoiceSettingsScreen> {
 
     return SafeArea(
       child: Scaffold(
-        appBar: AppBar(title: Text(strings.invoice_settings)),
+        appBar: ArqamyAppBar(
+          title: strings.invoice_settings,
+          showDrawerButton: false,
+        ),
         body: Form(
           key: _formKey,
           child: ListView(

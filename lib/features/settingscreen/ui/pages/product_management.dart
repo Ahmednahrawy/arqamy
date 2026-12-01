@@ -1,3 +1,4 @@
+import 'package:arqamy/app/widgets/arqamy_app_bar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:arqamy/core/helpers/invoice_action.dart';
@@ -383,8 +384,8 @@ class _ProductManagementScreenState extends State<ProductManagementScreen> {
     final colors = Theme.of(context).colorScheme;
     final strings = S.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(strings.product_management),
+      appBar: ArqamyAppBar(
+        title: strings.product_management,
         actions: [
           IconButton(
             key: const ValueKey('export-products'),
@@ -404,6 +405,7 @@ class _ProductManagementScreenState extends State<ProductManagementScreen> {
             tooltip: strings.addProduct,
           ),
         ],
+        showDrawerButton: false,
       ),
       body: SafeArea(
         child: Consumer<InvoiceProvider>(

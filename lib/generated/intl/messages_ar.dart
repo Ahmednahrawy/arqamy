@@ -117,6 +117,33 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "auth_sign_in": MessageLookupByLibrary.simpleMessage("تسجيل الدخول"),
     "auth_sign_up": MessageLookupByLibrary.simpleMessage("إنشاء حساب"),
+    "auth_verify_email_done": MessageLookupByLibrary.simpleMessage(
+      "لقد أكدت بريدي الإلكتروني",
+    ),
+    "auth_verify_email_intro": MessageLookupByLibrary.simpleMessage(
+      "أرسلنا رابط التأكيد إلى العنوان أدناه. افتح الرابط ثم عد إلى التطبيق واضغط الزر.",
+    ),
+    "auth_verify_email_not_yet": MessageLookupByLibrary.simpleMessage(
+      "لم يتم تأكيد بريدك بعد. افتح الرابط في الرسالة ثم حاول مرة أخرى.",
+    ),
+    "auth_verify_email_resend": MessageLookupByLibrary.simpleMessage(
+      "إعادة إرسال الرسالة",
+    ),
+    "auth_verify_email_sent": MessageLookupByLibrary.simpleMessage(
+      "تم إرسال رسالة التأكيد.",
+    ),
+    "auth_verify_email_spam_hint": MessageLookupByLibrary.simpleMessage(
+      "لا تجد الرسالة؟ تحقق من مجلد البريد غير المرغوب فيه.",
+    ),
+    "auth_verify_email_title": MessageLookupByLibrary.simpleMessage(
+      "تأكيد البريد الإلكتروني",
+    ),
+    "auth_verify_email_use_other": MessageLookupByLibrary.simpleMessage(
+      "استخدام حساب آخر",
+    ),
+    "auth_verify_email_wait": MessageLookupByLibrary.simpleMessage(
+      "يمكنك إعادة الإرسال بعد دقيقة.",
+    ),
     "backup_failed": MessageLookupByLibrary.simpleMessage(
       "تعذر إنشاء النسخة الاحتياطية",
     ),
@@ -280,6 +307,84 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "excel_columns": MessageLookupByLibrary.simpleMessage(
       "أعمدة الفاتورة في Excel",
+    ),
+    "expense_amount_label": MessageLookupByLibrary.simpleMessage("المبلغ *"),
+    "expense_amount_required": MessageLookupByLibrary.simpleMessage(
+      "يرجى إدخال مبلغ صحيح",
+    ),
+    "expense_category_hospitality": MessageLookupByLibrary.simpleMessage(
+      "ضيافة ونثريات",
+    ),
+    "expense_category_label": MessageLookupByLibrary.simpleMessage("التصنيف"),
+    "expense_category_operational": MessageLookupByLibrary.simpleMessage(
+      "تشغيلية",
+    ),
+    "expense_category_utilities": MessageLookupByLibrary.simpleMessage(
+      "فواتير وخدمات",
+    ),
+    "expense_delete_confirm": MessageLookupByLibrary.simpleMessage(
+      "هل تريد حذف قيد المصروف هذا؟",
+    ),
+    "expense_deleted": MessageLookupByLibrary.simpleMessage("تم حذف المصروف"),
+    "expense_item_hint": MessageLookupByLibrary.simpleMessage(
+      "مثال: صيانة إضاءة، أدوات نظافة...",
+    ),
+    "expense_item_label": MessageLookupByLibrary.simpleMessage(
+      "بند / مسمى المصروف *",
+    ),
+    "expense_payment_bank": MessageLookupByLibrary.simpleMessage("تحويل بنكي"),
+    "expense_payment_card": MessageLookupByLibrary.simpleMessage("مدى / شبكة"),
+    "expense_payment_cash": MessageLookupByLibrary.simpleMessage("نقدي كاش"),
+    "expense_payment_label": MessageLookupByLibrary.simpleMessage(
+      "طريقة الدفع",
+    ),
+    "expense_petty_cash_badge": MessageLookupByLibrary.simpleMessage(
+      "نثريات نقدية",
+    ),
+    "expense_saved": MessageLookupByLibrary.simpleMessage(
+      "تم حفظ قيد المصروف بنجاح",
+    ),
+    "expense_tax_recovery_badge": MessageLookupByLibrary.simpleMessage(
+      "استرداد ضريبي",
+    ),
+    "expense_title_required": MessageLookupByLibrary.simpleMessage(
+      "يرجى إدخال مسمى المصروف",
+    ),
+    "expense_vat_checkbox": MessageLookupByLibrary.simpleMessage(
+      "يشمل ضريبة القيمة المضافة 15% (فاتورة ضريبية)",
+    ),
+    "expense_vat_included_badge": MessageLookupByLibrary.simpleMessage(
+      "شامل الضريبة 15%",
+    ),
+    "expense_vendor_hint": MessageLookupByLibrary.simpleMessage(
+      "اسم المورد أو المحل...",
+    ),
+    "expense_vendor_label": MessageLookupByLibrary.simpleMessage(
+      "الجهة / المستفيد",
+    ),
+    "expenses": MessageLookupByLibrary.simpleMessage("المصروفات"),
+    "expenses_empty": MessageLookupByLibrary.simpleMessage(
+      "لا توجد مصروفات مسجلة بعد",
+    ),
+    "expenses_input_vat": MessageLookupByLibrary.simpleMessage(
+      "ضريبة مدخلات (15%)",
+    ),
+    "expenses_month": MessageLookupByLibrary.simpleMessage("مصروفات الشهر"),
+    "expenses_recorded_ops": MessageLookupByLibrary.simpleMessage(
+      "عمليات مسجلة",
+    ),
+    "expenses_search_hint": MessageLookupByLibrary.simpleMessage(
+      "ابحث بالبند، الوصف، أو المورد...",
+    ),
+    "expenses_subtitle": MessageLookupByLibrary.simpleMessage(
+      "متابعة المصروفات التشغيلية والضريبية",
+    ),
+    "expenses_title": MessageLookupByLibrary.simpleMessage(
+      "سجل المصروفات والنثريات",
+    ),
+    "expenses_today": MessageLookupByLibrary.simpleMessage("مصروفات اليوم"),
+    "expenses_vat_recoverable": MessageLookupByLibrary.simpleMessage(
+      "مستردة بالإقرار",
     ),
     "exportToExcel": MessageLookupByLibrary.simpleMessage("تصدير إكسل"),
     "export_products": MessageLookupByLibrary.simpleMessage("تصدير المنتجات"),
@@ -479,6 +584,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "net_due_to_you": MessageLookupByLibrary.simpleMessage("صافي مستحق لك"),
     "net_weight": MessageLookupByLibrary.simpleMessage("صافي الوزن"),
     "net_weight_kg": MessageLookupByLibrary.simpleMessage("صافي الوزن (كجم)"),
+    "new_expense_entry": MessageLookupByLibrary.simpleMessage("قيد مصروف جديد"),
     "new_invoice": MessageLookupByLibrary.simpleMessage("فاتورة جديدة"),
     "new_invoice_ready": MessageLookupByLibrary.simpleMessage(
       "فاتورة جديدة جاهزة",
@@ -644,6 +750,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "qr_data": MessageLookupByLibrary.simpleMessage("بيانات QR"),
     "quantity": MessageLookupByLibrary.simpleMessage("الكمية"),
     "recentInvoices": MessageLookupByLibrary.simpleMessage("أحدث الفواتير"),
+    "record_expense": MessageLookupByLibrary.simpleMessage("قيد مصروف"),
     "remaining": MessageLookupByLibrary.simpleMessage("الباقي"),
     "removeProduct": MessageLookupByLibrary.simpleMessage("حذف المنتج"),
     "reports": MessageLookupByLibrary.simpleMessage("التقارير"),
@@ -722,6 +829,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "sales": MessageLookupByLibrary.simpleMessage("مبيعات"),
     "save": MessageLookupByLibrary.simpleMessage("حفظ"),
     "saveChanges": MessageLookupByLibrary.simpleMessage("حفظ التغييرات"),
+    "save_expense_entry": MessageLookupByLibrary.simpleMessage(
+      "حفظ قيد المصروف",
+    ),
     "save_invoice_failed": MessageLookupByLibrary.simpleMessage(
       "فشل حفظ الفاتورة",
     ),
@@ -790,6 +900,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "terms_of_service": MessageLookupByLibrary.simpleMessage("شروط الخدمة"),
     "time": MessageLookupByLibrary.simpleMessage("الوقت"),
+    "today": MessageLookupByLibrary.simpleMessage("اليوم"),
     "total": MessageLookupByLibrary.simpleMessage("الإجمالي"),
     "total_amount": MessageLookupByLibrary.simpleMessage("إجمالي المبلغ"),
     "total_cost": MessageLookupByLibrary.simpleMessage("التكلفة الإجمالية"),
@@ -805,42 +916,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "weight_or_count": MessageLookupByLibrary.simpleMessage("الوزن أو العدد"),
     "weight_required": MessageLookupByLibrary.simpleMessage("رجاء أدخل الوزن"),
     "yes": MessageLookupByLibrary.simpleMessage("نعم"),
-    "expenses": MessageLookupByLibrary.simpleMessage("المصروفات"),
-    "expenses_title": MessageLookupByLibrary.simpleMessage("سجل المصروفات والنثريات"),
-    "expenses_subtitle": MessageLookupByLibrary.simpleMessage("متابعة المصروفات التشغيلية والضريبية"),
-    "record_expense": MessageLookupByLibrary.simpleMessage("قيد مصروف"),
-    "new_expense_entry": MessageLookupByLibrary.simpleMessage("قيد مصروف جديد"),
-    "save_expense_entry": MessageLookupByLibrary.simpleMessage("حفظ قيد المصروف"),
-    "expenses_today": MessageLookupByLibrary.simpleMessage("مصروفات اليوم"),
-    "expenses_month": MessageLookupByLibrary.simpleMessage("مصروفات الشهر"),
-    "expenses_input_vat": MessageLookupByLibrary.simpleMessage("ضريبة مدخلات (15%)"),
-    "expenses_vat_recoverable": MessageLookupByLibrary.simpleMessage("مستردة بالإقرار"),
-    "expenses_recorded_ops": MessageLookupByLibrary.simpleMessage("عمليات مسجلة"),
-    "expenses_search_hint": MessageLookupByLibrary.simpleMessage("ابحث بالبند، الوصف، أو المورد..."),
-    "expense_category_operational": MessageLookupByLibrary.simpleMessage("تشغيلية"),
-    "expense_category_utilities": MessageLookupByLibrary.simpleMessage("فواتير وخدمات"),
-    "expense_category_hospitality": MessageLookupByLibrary.simpleMessage("ضيافة ونثريات"),
-    "expense_payment_cash": MessageLookupByLibrary.simpleMessage("نقدي كاش"),
-    "expense_payment_card": MessageLookupByLibrary.simpleMessage("مدى / شبكة"),
-    "expense_payment_bank": MessageLookupByLibrary.simpleMessage("تحويل بنكي"),
-    "expense_item_label": MessageLookupByLibrary.simpleMessage("بند / مسمى المصروف *"),
-    "expense_item_hint": MessageLookupByLibrary.simpleMessage("مثال: صيانة إضاءة، أدوات نظافة..."),
-    "expense_category_label": MessageLookupByLibrary.simpleMessage("التصنيف"),
-    "expense_amount_label": MessageLookupByLibrary.simpleMessage("المبلغ *"),
-    "expense_payment_label": MessageLookupByLibrary.simpleMessage("طريقة الدفع"),
-    "expense_vendor_label": MessageLookupByLibrary.simpleMessage("الجهة / المستفيد"),
-    "expense_vendor_hint": MessageLookupByLibrary.simpleMessage("اسم المورد أو المحل..."),
-    "expense_vat_checkbox": MessageLookupByLibrary.simpleMessage("يشمل ضريبة القيمة المضافة 15% (فاتورة ضريبية)"),
-    "expense_tax_recovery_badge": MessageLookupByLibrary.simpleMessage("استرداد ضريبي"),
-    "expense_vat_included_badge": MessageLookupByLibrary.simpleMessage("شامل الضريبة 15%"),
-    "expense_petty_cash_badge": MessageLookupByLibrary.simpleMessage("نثريات نقدية"),
-    "expenses_empty": MessageLookupByLibrary.simpleMessage("لا توجد مصروفات مسجلة بعد"),
-    "expense_title_required": MessageLookupByLibrary.simpleMessage("يرجى إدخال مسمى المصروف"),
-    "expense_amount_required": MessageLookupByLibrary.simpleMessage("يرجى إدخال مبلغ صحيح"),
-    "expense_saved": MessageLookupByLibrary.simpleMessage("تم حفظ قيد المصروف بنجاح"),
-    "expense_deleted": MessageLookupByLibrary.simpleMessage("تم حذف المصروف"),
-    "expense_delete_confirm": MessageLookupByLibrary.simpleMessage("هل تريد حذف قيد المصروف هذا؟"),
-    "today": MessageLookupByLibrary.simpleMessage("اليوم"),
     "yesterday": MessageLookupByLibrary.simpleMessage("أمس"),
   };
 }

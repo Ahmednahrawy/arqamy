@@ -117,6 +117,33 @@ class MessageLookup extends MessageLookupByLibrary {
     "auth_show_password": MessageLookupByLibrary.simpleMessage("Show password"),
     "auth_sign_in": MessageLookupByLibrary.simpleMessage("Sign in"),
     "auth_sign_up": MessageLookupByLibrary.simpleMessage("Create account"),
+    "auth_verify_email_done": MessageLookupByLibrary.simpleMessage(
+      "I\'ve verified my email",
+    ),
+    "auth_verify_email_intro": MessageLookupByLibrary.simpleMessage(
+      "We sent a verification link to the address below. Open it, then come back and tap the button.",
+    ),
+    "auth_verify_email_not_yet": MessageLookupByLibrary.simpleMessage(
+      "Your email is not verified yet. Open the link in the email, then try again.",
+    ),
+    "auth_verify_email_resend": MessageLookupByLibrary.simpleMessage(
+      "Resend email",
+    ),
+    "auth_verify_email_sent": MessageLookupByLibrary.simpleMessage(
+      "Verification email sent.",
+    ),
+    "auth_verify_email_spam_hint": MessageLookupByLibrary.simpleMessage(
+      "Can\'t find it? Check your spam folder.",
+    ),
+    "auth_verify_email_title": MessageLookupByLibrary.simpleMessage(
+      "Verify your email",
+    ),
+    "auth_verify_email_use_other": MessageLookupByLibrary.simpleMessage(
+      "Use a different account",
+    ),
+    "auth_verify_email_wait": MessageLookupByLibrary.simpleMessage(
+      "You can resend in a minute.",
+    ),
     "backup_failed": MessageLookupByLibrary.simpleMessage(
       "Could not create the backup",
     ),
@@ -287,6 +314,86 @@ class MessageLookup extends MessageLookupByLibrary {
       "Could not submit the suggestion",
     ),
     "excel_columns": MessageLookupByLibrary.simpleMessage("Excel Columns"),
+    "expense_amount_label": MessageLookupByLibrary.simpleMessage("Amount *"),
+    "expense_amount_required": MessageLookupByLibrary.simpleMessage(
+      "Please enter a valid amount",
+    ),
+    "expense_category_hospitality": MessageLookupByLibrary.simpleMessage(
+      "Hospitality & Petty",
+    ),
+    "expense_category_label": MessageLookupByLibrary.simpleMessage("Category"),
+    "expense_category_operational": MessageLookupByLibrary.simpleMessage(
+      "Operational",
+    ),
+    "expense_category_utilities": MessageLookupByLibrary.simpleMessage(
+      "Bills & Utilities",
+    ),
+    "expense_delete_confirm": MessageLookupByLibrary.simpleMessage(
+      "Delete this expense entry?",
+    ),
+    "expense_deleted": MessageLookupByLibrary.simpleMessage("Expense deleted"),
+    "expense_item_hint": MessageLookupByLibrary.simpleMessage(
+      "e.g. Lighting maintenance, cleaning supplies...",
+    ),
+    "expense_item_label": MessageLookupByLibrary.simpleMessage(
+      "Expense Item / Title *",
+    ),
+    "expense_payment_bank": MessageLookupByLibrary.simpleMessage(
+      "Bank Transfer",
+    ),
+    "expense_payment_card": MessageLookupByLibrary.simpleMessage("Card / POS"),
+    "expense_payment_cash": MessageLookupByLibrary.simpleMessage("Cash"),
+    "expense_payment_label": MessageLookupByLibrary.simpleMessage(
+      "Payment Method",
+    ),
+    "expense_petty_cash_badge": MessageLookupByLibrary.simpleMessage(
+      "Petty Cash",
+    ),
+    "expense_saved": MessageLookupByLibrary.simpleMessage(
+      "Expense recorded successfully",
+    ),
+    "expense_tax_recovery_badge": MessageLookupByLibrary.simpleMessage(
+      "Tax Recovery",
+    ),
+    "expense_title_required": MessageLookupByLibrary.simpleMessage(
+      "Please enter the expense title",
+    ),
+    "expense_vat_checkbox": MessageLookupByLibrary.simpleMessage(
+      "Includes 15% VAT (Tax invoice)",
+    ),
+    "expense_vat_included_badge": MessageLookupByLibrary.simpleMessage(
+      "Includes 15% VAT",
+    ),
+    "expense_vendor_hint": MessageLookupByLibrary.simpleMessage(
+      "Vendor or store name...",
+    ),
+    "expense_vendor_label": MessageLookupByLibrary.simpleMessage(
+      "Vendor / Payee",
+    ),
+    "expenses": MessageLookupByLibrary.simpleMessage("Expenses"),
+    "expenses_empty": MessageLookupByLibrary.simpleMessage(
+      "No expenses recorded yet",
+    ),
+    "expenses_input_vat": MessageLookupByLibrary.simpleMessage(
+      "Input VAT (15%)",
+    ),
+    "expenses_month": MessageLookupByLibrary.simpleMessage("Month\'s Expenses"),
+    "expenses_recorded_ops": MessageLookupByLibrary.simpleMessage(
+      "recorded entries",
+    ),
+    "expenses_search_hint": MessageLookupByLibrary.simpleMessage(
+      "Search by item, description, or vendor...",
+    ),
+    "expenses_subtitle": MessageLookupByLibrary.simpleMessage(
+      "Track operational and tax expenses",
+    ),
+    "expenses_title": MessageLookupByLibrary.simpleMessage(
+      "Expenses & Petty Cash Log",
+    ),
+    "expenses_today": MessageLookupByLibrary.simpleMessage("Today\'s Expenses"),
+    "expenses_vat_recoverable": MessageLookupByLibrary.simpleMessage(
+      "Recoverable on return",
+    ),
     "exportToExcel": MessageLookupByLibrary.simpleMessage("Export Excel"),
     "export_products": MessageLookupByLibrary.simpleMessage("Export products"),
     "financial_summary": MessageLookupByLibrary.simpleMessage(
@@ -495,6 +602,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "net_due_to_you": MessageLookupByLibrary.simpleMessage("Net due to you"),
     "net_weight": MessageLookupByLibrary.simpleMessage("Net weight"),
     "net_weight_kg": MessageLookupByLibrary.simpleMessage("Net weight (kg)"),
+    "new_expense_entry": MessageLookupByLibrary.simpleMessage(
+      "New Expense Entry",
+    ),
     "new_invoice": MessageLookupByLibrary.simpleMessage("New invoice"),
     "new_invoice_ready": MessageLookupByLibrary.simpleMessage(
       "A new invoice is ready",
@@ -666,6 +776,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "qr_data": MessageLookupByLibrary.simpleMessage("QR data"),
     "quantity": MessageLookupByLibrary.simpleMessage("Quantity"),
     "recentInvoices": MessageLookupByLibrary.simpleMessage("Recent invoices"),
+    "record_expense": MessageLookupByLibrary.simpleMessage("Record Expense"),
     "remaining": MessageLookupByLibrary.simpleMessage("Remaining"),
     "removeProduct": MessageLookupByLibrary.simpleMessage("Remove product"),
     "reports": MessageLookupByLibrary.simpleMessage("Reports"),
@@ -742,6 +853,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "sales": MessageLookupByLibrary.simpleMessage("Sales"),
     "save": MessageLookupByLibrary.simpleMessage("Save"),
     "saveChanges": MessageLookupByLibrary.simpleMessage("Save changes"),
+    "save_expense_entry": MessageLookupByLibrary.simpleMessage(
+      "Save Expense Entry",
+    ),
     "save_invoice_failed": MessageLookupByLibrary.simpleMessage(
       "Could not save the invoice",
     ),
@@ -818,6 +932,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Terms of Service",
     ),
     "time": MessageLookupByLibrary.simpleMessage("Time"),
+    "today": MessageLookupByLibrary.simpleMessage("Today"),
     "total": MessageLookupByLibrary.simpleMessage("Total"),
     "total_amount": MessageLookupByLibrary.simpleMessage("Total amount"),
     "total_cost": MessageLookupByLibrary.simpleMessage("Total Cost"),
@@ -835,42 +950,6 @@ class MessageLookup extends MessageLookupByLibrary {
       "Please enter the weight",
     ),
     "yes": MessageLookupByLibrary.simpleMessage("Yes"),
-    "expenses": MessageLookupByLibrary.simpleMessage("Expenses"),
-    "expenses_title": MessageLookupByLibrary.simpleMessage("Expenses & Petty Cash Log"),
-    "expenses_subtitle": MessageLookupByLibrary.simpleMessage("Track operational and tax expenses"),
-    "record_expense": MessageLookupByLibrary.simpleMessage("Record Expense"),
-    "new_expense_entry": MessageLookupByLibrary.simpleMessage("New Expense Entry"),
-    "save_expense_entry": MessageLookupByLibrary.simpleMessage("Save Expense Entry"),
-    "expenses_today": MessageLookupByLibrary.simpleMessage("Today's Expenses"),
-    "expenses_month": MessageLookupByLibrary.simpleMessage("Month's Expenses"),
-    "expenses_input_vat": MessageLookupByLibrary.simpleMessage("Input VAT (15%)"),
-    "expenses_vat_recoverable": MessageLookupByLibrary.simpleMessage("Recoverable on return"),
-    "expenses_recorded_ops": MessageLookupByLibrary.simpleMessage("recorded entries"),
-    "expenses_search_hint": MessageLookupByLibrary.simpleMessage("Search by item, description, or vendor..."),
-    "expense_category_operational": MessageLookupByLibrary.simpleMessage("Operational"),
-    "expense_category_utilities": MessageLookupByLibrary.simpleMessage("Bills & Utilities"),
-    "expense_category_hospitality": MessageLookupByLibrary.simpleMessage("Hospitality & Petty"),
-    "expense_payment_cash": MessageLookupByLibrary.simpleMessage("Cash"),
-    "expense_payment_card": MessageLookupByLibrary.simpleMessage("Card / POS"),
-    "expense_payment_bank": MessageLookupByLibrary.simpleMessage("Bank Transfer"),
-    "expense_item_label": MessageLookupByLibrary.simpleMessage("Expense Item / Title *"),
-    "expense_item_hint": MessageLookupByLibrary.simpleMessage("e.g. Lighting maintenance, cleaning supplies..."),
-    "expense_category_label": MessageLookupByLibrary.simpleMessage("Category"),
-    "expense_amount_label": MessageLookupByLibrary.simpleMessage("Amount *"),
-    "expense_payment_label": MessageLookupByLibrary.simpleMessage("Payment Method"),
-    "expense_vendor_label": MessageLookupByLibrary.simpleMessage("Vendor / Payee"),
-    "expense_vendor_hint": MessageLookupByLibrary.simpleMessage("Vendor or store name..."),
-    "expense_vat_checkbox": MessageLookupByLibrary.simpleMessage("Includes 15% VAT (Tax invoice)"),
-    "expense_tax_recovery_badge": MessageLookupByLibrary.simpleMessage("Tax Recovery"),
-    "expense_vat_included_badge": MessageLookupByLibrary.simpleMessage("Includes 15% VAT"),
-    "expense_petty_cash_badge": MessageLookupByLibrary.simpleMessage("Petty Cash"),
-    "expenses_empty": MessageLookupByLibrary.simpleMessage("No expenses recorded yet"),
-    "expense_title_required": MessageLookupByLibrary.simpleMessage("Please enter the expense title"),
-    "expense_amount_required": MessageLookupByLibrary.simpleMessage("Please enter a valid amount"),
-    "expense_saved": MessageLookupByLibrary.simpleMessage("Expense recorded successfully"),
-    "expense_deleted": MessageLookupByLibrary.simpleMessage("Expense deleted"),
-    "expense_delete_confirm": MessageLookupByLibrary.simpleMessage("Delete this expense entry?"),
-    "today": MessageLookupByLibrary.simpleMessage("Today"),
     "yesterday": MessageLookupByLibrary.simpleMessage("Yesterday"),
   };
 }

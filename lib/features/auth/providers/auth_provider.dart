@@ -42,9 +42,10 @@ class AuthProvider extends ChangeNotifier {
   /// True when the user chose to continue without signing in.
   bool get isSkipped => _skipped;
 
-  /// Whether the app may be opened, with an account or as a guest.
-  bool get canUseApp => isSignedIn || _skipped;
-
+  /// Whether the app may be opened: with a confirmed account, or as a guest.
+  /// A signed-in account must confirm its email address first.
+  bool get canUseApp => isSignedIn ? !needsEmailVerification : _skipped;
+  
   /// Whether the saved sign-in state has been reported yet. Until then it is
   /// not known whether a user is signed in, so the gate shows a loading
   /// screen instead of the login screen.

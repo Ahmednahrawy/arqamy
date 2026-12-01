@@ -2965,6 +2965,96 @@ class S {
     );
   }
 
+  /// `Verify your email`
+  String get auth_verify_email_title {
+    return Intl.message(
+      'Verify your email',
+      name: 'auth_verify_email_title',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `We sent a verification link to the address below. Open it, then come back and tap the button.`
+  String get auth_verify_email_intro {
+    return Intl.message(
+      'We sent a verification link to the address below. Open it, then come back and tap the button.',
+      name: 'auth_verify_email_intro',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Can't find it? Check your spam folder.`
+  String get auth_verify_email_spam_hint {
+    return Intl.message(
+      'Can\'t find it? Check your spam folder.',
+      name: 'auth_verify_email_spam_hint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `I've verified my email`
+  String get auth_verify_email_done {
+    return Intl.message(
+      'I\'ve verified my email',
+      name: 'auth_verify_email_done',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Resend email`
+  String get auth_verify_email_resend {
+    return Intl.message(
+      'Resend email',
+      name: 'auth_verify_email_resend',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Verification email sent.`
+  String get auth_verify_email_sent {
+    return Intl.message(
+      'Verification email sent.',
+      name: 'auth_verify_email_sent',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `You can resend in a minute.`
+  String get auth_verify_email_wait {
+    return Intl.message(
+      'You can resend in a minute.',
+      name: 'auth_verify_email_wait',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Your email is not verified yet. Open the link in the email, then try again.`
+  String get auth_verify_email_not_yet {
+    return Intl.message(
+      'Your email is not verified yet. Open the link in the email, then try again.',
+      name: 'auth_verify_email_not_yet',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Use a different account`
+  String get auth_verify_email_use_other {
+    return Intl.message(
+      'Use a different account',
+      name: 'auth_verify_email_use_other',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `If an account exists for this email, a reset link has been sent.`
   String get auth_reset_link_sent {
     return Intl.message(
@@ -3445,43 +3535,360 @@ class S {
     );
   }
 
-  String get expenses => Intl.message('Expenses', name: 'expenses', desc: '', args: []);
-  String get expenses_title => Intl.message('Expenses & Petty Cash Log', name: 'expenses_title', desc: '', args: []);
-  String get expenses_subtitle => Intl.message('Track operational and tax expenses', name: 'expenses_subtitle', desc: '', args: []);
-  String get record_expense => Intl.message('Record Expense', name: 'record_expense', desc: '', args: []);
-  String get new_expense_entry => Intl.message('New Expense Entry', name: 'new_expense_entry', desc: '', args: []);
-  String get save_expense_entry => Intl.message('Save Expense Entry', name: 'save_expense_entry', desc: '', args: []);
-  String get expenses_today => Intl.message("Today's Expenses", name: 'expenses_today', desc: '', args: []);
-  String get expenses_month => Intl.message("Month's Expenses", name: 'expenses_month', desc: '', args: []);
-  String get expenses_input_vat => Intl.message('Input VAT (15%)', name: 'expenses_input_vat', desc: '', args: []);
-  String get expenses_vat_recoverable => Intl.message('Recoverable on return', name: 'expenses_vat_recoverable', desc: '', args: []);
-  String get expenses_recorded_ops => Intl.message('recorded entries', name: 'expenses_recorded_ops', desc: '', args: []);
-  String get expenses_search_hint => Intl.message('Search by item, description, or vendor...', name: 'expenses_search_hint', desc: '', args: []);
-  String get expense_category_operational => Intl.message('Operational', name: 'expense_category_operational', desc: '', args: []);
-  String get expense_category_utilities => Intl.message('Bills & Utilities', name: 'expense_category_utilities', desc: '', args: []);
-  String get expense_category_hospitality => Intl.message('Hospitality & Petty', name: 'expense_category_hospitality', desc: '', args: []);
-  String get expense_payment_cash => Intl.message('Cash', name: 'expense_payment_cash', desc: '', args: []);
-  String get expense_payment_card => Intl.message('Card / POS', name: 'expense_payment_card', desc: '', args: []);
-  String get expense_payment_bank => Intl.message('Bank Transfer', name: 'expense_payment_bank', desc: '', args: []);
-  String get expense_item_label => Intl.message('Expense Item / Title *', name: 'expense_item_label', desc: '', args: []);
-  String get expense_item_hint => Intl.message('e.g. Lighting maintenance, cleaning supplies...', name: 'expense_item_hint', desc: '', args: []);
-  String get expense_category_label => Intl.message('Category', name: 'expense_category_label', desc: '', args: []);
-  String get expense_amount_label => Intl.message('Amount *', name: 'expense_amount_label', desc: '', args: []);
-  String get expense_payment_label => Intl.message('Payment Method', name: 'expense_payment_label', desc: '', args: []);
-  String get expense_vendor_label => Intl.message('Vendor / Payee', name: 'expense_vendor_label', desc: '', args: []);
-  String get expense_vendor_hint => Intl.message('Vendor or store name...', name: 'expense_vendor_hint', desc: '', args: []);
-  String get expense_vat_checkbox => Intl.message('Includes 15% VAT (Tax invoice)', name: 'expense_vat_checkbox', desc: '', args: []);
-  String get expense_tax_recovery_badge => Intl.message('Tax Recovery', name: 'expense_tax_recovery_badge', desc: '', args: []);
-  String get expense_vat_included_badge => Intl.message('Includes 15% VAT', name: 'expense_vat_included_badge', desc: '', args: []);
-  String get expense_petty_cash_badge => Intl.message('Petty Cash', name: 'expense_petty_cash_badge', desc: '', args: []);
-  String get expenses_empty => Intl.message('No expenses recorded yet', name: 'expenses_empty', desc: '', args: []);
-  String get expense_title_required => Intl.message('Please enter the expense title', name: 'expense_title_required', desc: '', args: []);
-  String get expense_amount_required => Intl.message('Please enter a valid amount', name: 'expense_amount_required', desc: '', args: []);
-  String get expense_saved => Intl.message('Expense recorded successfully', name: 'expense_saved', desc: '', args: []);
-  String get expense_deleted => Intl.message('Expense deleted', name: 'expense_deleted', desc: '', args: []);
-  String get expense_delete_confirm => Intl.message('Delete this expense entry?', name: 'expense_delete_confirm', desc: '', args: []);
-  String get today => Intl.message('Today', name: 'today', desc: '', args: []);
-  String get yesterday => Intl.message('Yesterday', name: 'yesterday', desc: '', args: []);
+  /// `Expenses`
+  String get expenses {
+    return Intl.message('Expenses', name: 'expenses', desc: '', args: []);
+  }
+
+  /// `Expenses & Petty Cash Log`
+  String get expenses_title {
+    return Intl.message(
+      'Expenses & Petty Cash Log',
+      name: 'expenses_title',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Track operational and tax expenses`
+  String get expenses_subtitle {
+    return Intl.message(
+      'Track operational and tax expenses',
+      name: 'expenses_subtitle',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Record Expense`
+  String get record_expense {
+    return Intl.message(
+      'Record Expense',
+      name: 'record_expense',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `New Expense Entry`
+  String get new_expense_entry {
+    return Intl.message(
+      'New Expense Entry',
+      name: 'new_expense_entry',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Save Expense Entry`
+  String get save_expense_entry {
+    return Intl.message(
+      'Save Expense Entry',
+      name: 'save_expense_entry',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Today's Expenses`
+  String get expenses_today {
+    return Intl.message(
+      'Today\'s Expenses',
+      name: 'expenses_today',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Month's Expenses`
+  String get expenses_month {
+    return Intl.message(
+      'Month\'s Expenses',
+      name: 'expenses_month',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Input VAT (15%)`
+  String get expenses_input_vat {
+    return Intl.message(
+      'Input VAT (15%)',
+      name: 'expenses_input_vat',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Recoverable on return`
+  String get expenses_vat_recoverable {
+    return Intl.message(
+      'Recoverable on return',
+      name: 'expenses_vat_recoverable',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `recorded entries`
+  String get expenses_recorded_ops {
+    return Intl.message(
+      'recorded entries',
+      name: 'expenses_recorded_ops',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Search by item, description, or vendor...`
+  String get expenses_search_hint {
+    return Intl.message(
+      'Search by item, description, or vendor...',
+      name: 'expenses_search_hint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Operational`
+  String get expense_category_operational {
+    return Intl.message(
+      'Operational',
+      name: 'expense_category_operational',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Bills & Utilities`
+  String get expense_category_utilities {
+    return Intl.message(
+      'Bills & Utilities',
+      name: 'expense_category_utilities',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Hospitality & Petty`
+  String get expense_category_hospitality {
+    return Intl.message(
+      'Hospitality & Petty',
+      name: 'expense_category_hospitality',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Cash`
+  String get expense_payment_cash {
+    return Intl.message(
+      'Cash',
+      name: 'expense_payment_cash',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Card / POS`
+  String get expense_payment_card {
+    return Intl.message(
+      'Card / POS',
+      name: 'expense_payment_card',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Bank Transfer`
+  String get expense_payment_bank {
+    return Intl.message(
+      'Bank Transfer',
+      name: 'expense_payment_bank',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Expense Item / Title *`
+  String get expense_item_label {
+    return Intl.message(
+      'Expense Item / Title *',
+      name: 'expense_item_label',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `e.g. Lighting maintenance, cleaning supplies...`
+  String get expense_item_hint {
+    return Intl.message(
+      'e.g. Lighting maintenance, cleaning supplies...',
+      name: 'expense_item_hint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Category`
+  String get expense_category_label {
+    return Intl.message(
+      'Category',
+      name: 'expense_category_label',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Amount *`
+  String get expense_amount_label {
+    return Intl.message(
+      'Amount *',
+      name: 'expense_amount_label',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Payment Method`
+  String get expense_payment_label {
+    return Intl.message(
+      'Payment Method',
+      name: 'expense_payment_label',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Vendor / Payee`
+  String get expense_vendor_label {
+    return Intl.message(
+      'Vendor / Payee',
+      name: 'expense_vendor_label',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Vendor or store name...`
+  String get expense_vendor_hint {
+    return Intl.message(
+      'Vendor or store name...',
+      name: 'expense_vendor_hint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Includes 15% VAT (Tax invoice)`
+  String get expense_vat_checkbox {
+    return Intl.message(
+      'Includes 15% VAT (Tax invoice)',
+      name: 'expense_vat_checkbox',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Tax Recovery`
+  String get expense_tax_recovery_badge {
+    return Intl.message(
+      'Tax Recovery',
+      name: 'expense_tax_recovery_badge',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Includes 15% VAT`
+  String get expense_vat_included_badge {
+    return Intl.message(
+      'Includes 15% VAT',
+      name: 'expense_vat_included_badge',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Petty Cash`
+  String get expense_petty_cash_badge {
+    return Intl.message(
+      'Petty Cash',
+      name: 'expense_petty_cash_badge',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No expenses recorded yet`
+  String get expenses_empty {
+    return Intl.message(
+      'No expenses recorded yet',
+      name: 'expenses_empty',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Please enter the expense title`
+  String get expense_title_required {
+    return Intl.message(
+      'Please enter the expense title',
+      name: 'expense_title_required',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Please enter a valid amount`
+  String get expense_amount_required {
+    return Intl.message(
+      'Please enter a valid amount',
+      name: 'expense_amount_required',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Expense recorded successfully`
+  String get expense_saved {
+    return Intl.message(
+      'Expense recorded successfully',
+      name: 'expense_saved',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Expense deleted`
+  String get expense_deleted {
+    return Intl.message(
+      'Expense deleted',
+      name: 'expense_deleted',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Delete this expense entry?`
+  String get expense_delete_confirm {
+    return Intl.message(
+      'Delete this expense entry?',
+      name: 'expense_delete_confirm',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Today`
+  String get today {
+    return Intl.message('Today', name: 'today', desc: '', args: []);
+  }
+
+  /// `Yesterday`
+  String get yesterday {
+    return Intl.message('Yesterday', name: 'yesterday', desc: '', args: []);
+  }
 }
 
 class AppLocalizationDelegate extends LocalizationsDelegate<S> {

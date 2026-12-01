@@ -1,3 +1,4 @@
+import 'package:arqamy/app/widgets/arqamy_app_bar.dart';
 import 'package:arqamy/core/helpers/invoice_action.dart';
 import 'package:arqamy/core/widgets/app_snack_bar.dart';
 import 'package:arqamy/features/data/models/inventory_item.dart';
@@ -59,7 +60,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
     final colors = theme.colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: Text(strings.inventory)),
+      appBar: ArqamyAppBar(title: strings.inventory),
       drawer: ModalRoute.of(context)?.canPop == true ? null : const SideNav(),
       body: SafeArea(
         child: Consumer<InvoiceProvider>(

@@ -1,3 +1,4 @@
+import 'package:arqamy/app/widgets/arqamy_app_bar.dart';
 import 'package:arqamy/core/widgets/language_picker_button.dart';
 import 'package:arqamy/features/auth/domain/auth_validators.dart';
 import 'package:arqamy/features/auth/providers/auth_provider.dart';
@@ -57,9 +58,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     final failure = auth.failure;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(strings.auth_reset_password_title),
+      appBar: ArqamyAppBar(
+        title: strings.auth_reset_password_title,
         actions: const [LanguagePickerButton()],
+        showDrawerButton: false,
       ),
       body: SafeArea(
         child: Center(

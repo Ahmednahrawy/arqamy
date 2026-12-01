@@ -1,3 +1,4 @@
+import 'package:arqamy/app/widgets/arqamy_app_bar.dart';
 import 'package:arqamy/core/helpers/invoice_backup.dart';
 import 'package:arqamy/features/auth/providers/auth_provider.dart';
 import 'package:arqamy/features/auth/ui/auth_flow.dart';
@@ -279,13 +280,15 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
-
   @override
   Widget build(BuildContext context) {
     final themeProvider = Provider.of<ThemeProvider>(context);
     final auth = context.watch<AuthProvider>();
     return Scaffold(
-      appBar: AppBar(title: Text(S.of(context).settings)),
+      appBar: ArqamyAppBar(
+        title: S.of(context).settings,
+        showDrawerButton: false,
+      ),
       body: ListView(
         children: [
           ListTile(
