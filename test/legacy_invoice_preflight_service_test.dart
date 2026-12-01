@@ -1002,4 +1002,44 @@ void main() {
       );
     },
   );
+
+  test(
+    'reconciles multiple lines with the same exact net-weight math as preflight',
+    () async {
+      final snapshot = await snapshotFor([
+        _invoice(
+          total: 0.76,
+          paid: 0,
+          rest: 0.76,
+          products: [
+            {
+              'name': 'Boundary line',
+              'weight': 0.31,
+              'packageWeight': 0.10,
+              'numberPackage': 3,
+              'price': 0.5,
+            },
+            {
+              'name': 'Second line',
+              'weight': 1,
+              'packageWeight': 0.20,
+              'numberPackage': 2,
+              'price': 1.25,
+            },
+          ],
+        ),
+      ]);
+
+      final occurrence = (await service.inspect(snapshot)).occurrences.single;
+
+      expect(
+        occurrence.classification,
+        LegacyInvoicePreflightClassification.ready,
+      );
+      expect(
+        occurrence.issues,
+        isNot(contains(LegacyInvoiceIssue.totalDiffersFromLines)),
+      );
+    },
+  );
 }
