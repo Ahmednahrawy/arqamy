@@ -50,6 +50,8 @@ const _labels = {
   LegacyInvoiceIssue.negativeProductLineTotal:
       'Negative calculated product line total',
   LegacyInvoiceIssue.zeroProductLineTotal: 'Zero calculated product line total',
+  LegacyInvoiceIssue.invalidInvoiceDate: 'Invalid or unrecognized invoice date',
+  LegacyInvoiceIssue.invalidInvoiceTime: 'Invalid or unrecognized invoice time',
 };
 
 void main(List<String> args) {
