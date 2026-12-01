@@ -2,6 +2,7 @@ import 'package:arqamy/core/helpers/invoice_action.dart';
 import 'package:arqamy/core/helpers/money.dart';
 import 'package:arqamy/features/orderscreen/data/models/invoice.dart';
 import 'package:arqamy/features/orderscreen/data/models/product_model.dart';
+import 'package:intl/intl.dart';
 
 /// Shared, deterministic product-weight arithmetic for audit and preflight.
 class LegacyInvoiceProductMath {
@@ -51,6 +52,37 @@ class LegacyInvoiceProductMath {
   }
 }
 
+/// Strict validation for the date and time formats written by the app.
+/// Parsing is read-only: callers retain the original strings and no timezone
+/// or instant is inferred from these date/time-only values.
+class LegacyInvoiceDateTimeValidation {
+  const LegacyInvoiceDateTimeValidation._();
+
+  static bool isValidDate(String value) {
+    if (_parsesStrictly(value, DateFormat('yyyy-MM-dd', 'en'))) return true;
+    for (final locale in const ['en', 'ar']) {
+      if (_parsesStrictly(value, DateFormat.yMMMd(locale))) return true;
+    }
+    return false;
+  }
+
+  static bool isValidTime(String value) {
+    for (final locale in const ['en', 'ar']) {
+      if (_parsesStrictly(value, DateFormat.Hm(locale))) return true;
+    }
+    return false;
+  }
+
+  static bool _parsesStrictly(String value, DateFormat format) {
+    try {
+      format.parseStrict(value);
+      return true;
+    } on FormatException {
+      return false;
+    }
+  }
+}
+
 /// Things worth a human look before a legacy invoice is imported into the
 /// ledger (Decisions 29 and 40). Nothing here is fixed automatically.
 enum LegacyInvoiceIssue {
@@ -86,6 +118,8 @@ enum LegacyInvoiceIssue {
   zeroProductNetWeight,
   negativeProductLineTotal,
   zeroProductLineTotal,
+  invalidInvoiceDate,
+  invalidInvoiceTime,
 }
 
 enum LegacyInvoiceProductField {
@@ -190,6 +224,12 @@ class LegacyInvoiceAudit {
       issues.add(LegacyInvoiceIssue.unknownAction);
     }
     if (invoice.customerId == null) issues.add(LegacyInvoiceIssue.noCustomerId);
+    if (!LegacyInvoiceDateTimeValidation.isValidDate(invoice.formattedDate)) {
+      issues.add(LegacyInvoiceIssue.invalidInvoiceDate);
+    }
+    if (!LegacyInvoiceDateTimeValidation.isValidTime(invoice.formattedTime)) {
+      issues.add(LegacyInvoiceIssue.invalidInvoiceTime);
+    }
     if (invoice.products.isEmpty) issues.add(LegacyInvoiceIssue.noProducts);
 
     final total = Money.tryFromDouble(invoice.totalCost);
