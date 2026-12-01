@@ -8,8 +8,7 @@ class LegacyInvoiceProductMath {
   const LegacyInvoiceProductMath._();
 
   static const double maximumMeasurementKg = 1000000000000.0;
-  static final BigInt maximumNetWeightHundredths =
-      BigInt.from(100000000000000);
+  static final BigInt maximumNetWeightHundredths = BigInt.from(100000000000000);
   static const double _doublePrecisionEpsilon = 1.1102230246251565e-16;
 
   /// Converts a kg measurement to integer hundredths without changing it.
@@ -197,8 +196,7 @@ class LegacyInvoiceAudit {
     final paid = Money.tryFromDouble(invoice.paid);
     final rest = Money.tryFromDouble(invoice.rest);
     final lineTotals = [
-      for (final product in invoice.products)
-        _lineTotalForProduct(product),
+      for (final product in invoice.products) _lineTotalForProduct(product),
     ];
     if (total == null ||
         paid == null ||

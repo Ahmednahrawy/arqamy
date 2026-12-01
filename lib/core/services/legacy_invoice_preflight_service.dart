@@ -217,12 +217,16 @@ class LegacyInvoicePreflightService {
             LegacyInvoiceIssue.negativeProductWeight,
             LegacyInvoiceProductField.weight,
           );
-        } else if (product.weight >= LegacyInvoiceProductMath.maximumMeasurementKg) {
+        } else if (product.weight >=
+            LegacyInvoiceProductMath.maximumMeasurementKg) {
           addProductIssue(
             LegacyInvoiceIssue.productWeightOutOfRange,
             LegacyInvoiceProductField.weight,
           );
-        } else if (LegacyInvoiceProductMath.measurementHundredths(product.weight) == null) {
+        } else if (LegacyInvoiceProductMath.measurementHundredths(
+              product.weight,
+            ) ==
+            null) {
           addProductIssue(
             LegacyInvoiceIssue.productWeightMoreThanTwoDecimals,
             LegacyInvoiceProductField.weight,
@@ -233,12 +237,16 @@ class LegacyInvoicePreflightService {
             LegacyInvoiceIssue.negativeProductPackageWeight,
             LegacyInvoiceProductField.packageWeight,
           );
-        } else if (product.packageWeight >= LegacyInvoiceProductMath.maximumMeasurementKg) {
+        } else if (product.packageWeight >=
+            LegacyInvoiceProductMath.maximumMeasurementKg) {
           addProductIssue(
             LegacyInvoiceIssue.productPackageWeightOutOfRange,
             LegacyInvoiceProductField.packageWeight,
           );
-        } else if (LegacyInvoiceProductMath.measurementHundredths(product.packageWeight) == null) {
+        } else if (LegacyInvoiceProductMath.measurementHundredths(
+              product.packageWeight,
+            ) ==
+            null) {
           addProductIssue(
             LegacyInvoiceIssue.productPackageWeightMoreThanTwoDecimals,
             LegacyInvoiceProductField.packageWeight,

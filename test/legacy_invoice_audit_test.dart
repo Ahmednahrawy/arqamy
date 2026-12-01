@@ -81,10 +81,7 @@ void main() {
   });
 
   test('negative payment', () {
-    expectOnly(
-      _invoice(paid: -5, rest: 55),
-      LegacyInvoiceIssue.negativePaid,
-    );
+    expectOnly(_invoice(paid: -5, rest: 55), LegacyInvoiceIssue.negativePaid);
   });
 
   test('negative total', () {
