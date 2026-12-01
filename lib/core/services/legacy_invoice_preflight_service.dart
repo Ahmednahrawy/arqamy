@@ -9,24 +9,6 @@ import 'package:arqamy/features/orderscreen/data/models/product_model.dart';
 import 'package:arqamy/features/payment_ledger/data/legacy_invoice_audit.dart';
 import 'package:crypto/crypto.dart';
 
-const _maximumMeasurementKg = 1000000000000.0;
-const _doublePrecisionEpsilon = 1.1102230246251565e-16;
-
-/// Converts a validated kg measurement to integer hundredths without
-/// changing the source value. Null means out of range or over-precision.
-BigInt? _measurementHundredths(double value) {
-  if (!value.isFinite || value >= _maximumMeasurementKg) {
-    return null;
-  }
-  final scaled = value * 100;
-  final rounded = scaled.round();
-  final tolerance = value.abs() * 100 * _doublePrecisionEpsilon;
-  if ((scaled - rounded).abs() > (tolerance > 1e-7 ? tolerance : 1e-7)) {
-    return null;
-  }
-  return BigInt.from(rounded);
-}
-
 enum LegacyInvoicePreflightClassification {
   ready,
   needsReview,
@@ -235,12 +217,12 @@ class LegacyInvoicePreflightService {
             LegacyInvoiceIssue.negativeProductWeight,
             LegacyInvoiceProductField.weight,
           );
-        } else if (product.weight >= _maximumMeasurementKg) {
+        } else if (product.weight >= LegacyInvoiceProductMath.maximumMeasurementKg) {
           addProductIssue(
             LegacyInvoiceIssue.productWeightOutOfRange,
             LegacyInvoiceProductField.weight,
           );
-        } else if (_measurementHundredths(product.weight) == null) {
+        } else if (LegacyInvoiceProductMath.measurementHundredths(product.weight) == null) {
           addProductIssue(
             LegacyInvoiceIssue.productWeightMoreThanTwoDecimals,
             LegacyInvoiceProductField.weight,
@@ -251,12 +233,12 @@ class LegacyInvoicePreflightService {
             LegacyInvoiceIssue.negativeProductPackageWeight,
             LegacyInvoiceProductField.packageWeight,
           );
-        } else if (product.packageWeight >= _maximumMeasurementKg) {
+        } else if (product.packageWeight >= LegacyInvoiceProductMath.maximumMeasurementKg) {
           addProductIssue(
             LegacyInvoiceIssue.productPackageWeightOutOfRange,
             LegacyInvoiceProductField.packageWeight,
           );
-        } else if (_measurementHundredths(product.packageWeight) == null) {
+        } else if (LegacyInvoiceProductMath.measurementHundredths(product.packageWeight) == null) {
           addProductIssue(
             LegacyInvoiceIssue.productPackageWeightMoreThanTwoDecimals,
             LegacyInvoiceProductField.packageWeight,
@@ -289,17 +271,15 @@ class LegacyInvoicePreflightService {
         // Use integer hundredths for deterministic kg arithmetic. In
         // particular, 0.30 - (0.10 * 3) must be exactly zero, not a tiny
         // negative floating-point residue.
-        final weightHundredths = _measurementHundredths(product.weight);
-        final packageHundredths = _measurementHundredths(product.packageWeight);
-        BigInt? netHundredths;
-        if (weightHundredths != null && packageHundredths != null) {
-          netHundredths =
-              weightHundredths -
-              (packageHundredths * BigInt.from(product.numberPackage));
-        }
+        final netHundredths = LegacyInvoiceProductMath.netWeightHundredths(
+          weight: product.weight,
+          packageWeight: product.packageWeight,
+          numberPackage: product.numberPackage,
+        );
         final netOutOfRange =
             netHundredths != null &&
-            netHundredths.abs() >= BigInt.from(100000000000000);
+            netHundredths.abs() >=
+                LegacyInvoiceProductMath.maximumNetWeightHundredths;
         if (netOutOfRange) {
           addProductIssue(
             LegacyInvoiceIssue.productNetWeightOutOfRange,
