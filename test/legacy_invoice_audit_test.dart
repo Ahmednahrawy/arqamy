@@ -112,6 +112,34 @@ void main() {
     );
   });
 
+  test('reconciles multiple lines using exact 0.01 kg net weights', () {
+    final report = LegacyInvoiceAudit.run([
+      _invoice(
+        total: 0.76,
+        paid: 0,
+        rest: 0.76,
+        products: [
+          Product(
+            name: 'Boundary line',
+            weight: 0.31,
+            packageWeight: 0.10,
+            numberPackage: 3,
+            price: 0.5,
+          ),
+          Product(
+            name: 'Second line',
+            weight: 1,
+            packageWeight: 0.20,
+            numberPackage: 2,
+            price: 1.25,
+          ),
+        ],
+      ),
+    ]);
+
+    expect(report.findings, isEmpty);
+  });
+
   test('total that differs from the product lines', () {
     expectOnly(
       _invoice(total: 60, rest: 40),
