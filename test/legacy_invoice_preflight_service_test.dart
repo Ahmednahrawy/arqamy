@@ -5,6 +5,7 @@ import 'package:arqamy/core/services/legacy_invoice_preflight_service.dart';
 import 'package:arqamy/core/services/legacy_invoice_snapshot_service.dart';
 import 'package:arqamy/features/payment_ledger/data/legacy_invoice_audit.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 
 Map<String, Object?> _invoice({
   String id = 'invoice-1',
@@ -15,6 +16,8 @@ Map<String, Object?> _invoice({
   double paid = 20,
   double rest = 30,
   String action = 'بيع',
+  String formattedDate = 'Nov 25, 2026',
+  String formattedTime = '10:30',
   List<Map<String, Object?>>? products,
 }) => {
   'id': id,
@@ -33,8 +36,8 @@ Map<String, Object?> _invoice({
   'totalCost': total,
   'paid': paid,
   'rest': rest,
-  'formattedDate': 'Nov 25, 2026',
-  'formattedTime': '10:30',
+  'formattedDate': formattedDate,
+  'formattedTime': formattedTime,
   'invoiceAction': action,
   'invoiceSerial': serial ?? 'S-$id',
   'customerId': 'customer-1',
@@ -63,6 +66,55 @@ void main() {
   }
 
   const service = LegacyInvoicePreflightService();
+
+  test('accepts English, Arabic, and ISO legacy date/time formats unchanged', () async {
+    final arabicDate = DateFormat.yMMMd('ar').format(DateTime(2026, 10, 28));
+    final arabicTime = DateFormat.Hm('ar').format(DateTime(1970, 1, 1, 12, 34));
+    final records = [
+      _invoice(),
+      _invoice(id: 'arabic', formattedDate: arabicDate, formattedTime: arabicTime),
+      _invoice(id: 'iso', formattedDate: '2026-10-28', formattedTime: '08:00'),
+    ];
+    final snapshot = await snapshotFor(records);
+
+    final report = await service.inspect(snapshot);
+
+    expect(report.count(LegacyInvoicePreflightClassification.ready), 3);
+    for (var i = 0; i < records.length; i++) {
+      expect(report.occurrences[i].invoice!.formattedDate, records[i]['formattedDate']);
+      expect(report.occurrences[i].invoice!.formattedTime, records[i]['formattedTime']);
+    }
+  });
+
+  test('holds invalid dates and times without changing their source strings', () async {
+    final records = [
+      _invoice(id: 'bad-date', formattedDate: 'Feb 30, 2026'),
+      _invoice(id: 'bad-time', formattedTime: '24:01'),
+      _invoice(id: 'both-bad', formattedDate: '2026-02-30', formattedTime: '12:60'),
+    ];
+    final snapshot = await snapshotFor(records);
+
+    final report = await service.inspect(snapshot);
+    final dateIssue = report.occurrences[0];
+    final timeIssue = report.occurrences[1];
+    final bothIssues = report.occurrences[2];
+
+    expect(dateIssue.classification, LegacyInvoicePreflightClassification.needsReview);
+    expect(dateIssue.issues, [LegacyInvoiceIssue.invalidInvoiceDate]);
+    expect(timeIssue.classification, LegacyInvoicePreflightClassification.needsReview);
+    expect(timeIssue.issues, [LegacyInvoiceIssue.invalidInvoiceTime]);
+    expect(
+      bothIssues.issues,
+      containsAll([
+        LegacyInvoiceIssue.invalidInvoiceDate,
+        LegacyInvoiceIssue.invalidInvoiceTime,
+      ]),
+    );
+    for (var i = 0; i < records.length; i++) {
+      expect(report.occurrences[i].invoice!.formattedDate, records[i]['formattedDate']);
+      expect(report.occurrences[i].invoice!.formattedTime, records[i]['formattedTime']);
+    }
+  });
 
   test(
     'classifies a structurally and financially valid invoice as ready',
