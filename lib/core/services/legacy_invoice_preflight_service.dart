@@ -15,7 +15,7 @@ const _doublePrecisionEpsilon = 1.1102230246251565e-16;
 /// Converts a validated kg measurement to integer hundredths without
 /// changing the source value. Null means out of range or over-precision.
 BigInt? _measurementHundredths(double value) {
-  if (!value.isFinite || value < 0 || value >= _maximumMeasurementKg) {
+  if (!value.isFinite || value >= _maximumMeasurementKg) {
     return null;
   }
   final scaled = value * 100;
