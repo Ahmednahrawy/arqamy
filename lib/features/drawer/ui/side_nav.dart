@@ -41,6 +41,15 @@ class _SideNavState extends State<SideNav> {
     _checkForUpdate();
   }
 
+  @override
+  void dispose() {
+    // Move focus off the drawer before its FocusScopeNode is disposed.
+    // Otherwise a pending focus-change microtask can notify a disposed node
+    // ("A FocusScopeNode was used after being disposed").
+    FocusManager.instance.primaryFocus?.unfocus();
+    super.dispose();
+  }
+
   Future<void> _checkForUpdate() async {
     if (defaultTargetPlatform != TargetPlatform.android) return;
     try {
@@ -107,11 +116,17 @@ class _SideNavState extends State<SideNav> {
     final auth = context.read<AuthProvider>();
     if (auth.isSignedIn) {
       final signedOut = await confirmAndSignOut(context);
-      if (signedOut && context.mounted) Navigator.of(context).pop();
+      if (signedOut && context.mounted) {
+        FocusScope.of(context).unfocus();
+        Navigator.of(context).pop();
+      }
       return;
     }
     final signedIn = await openAuthFlow(context);
-    if (!signedIn && context.mounted) Navigator.of(context).pop();
+    if (!signedIn && context.mounted) {
+      FocusScope.of(context).unfocus();
+      Navigator.of(context).pop();
+    }
   }
 
   @override
@@ -172,6 +187,7 @@ class _SideNavState extends State<SideNav> {
                             size.width,
                             size.height,
                           );
+                          FocusScope.of(context).unfocus();
                           Navigator.pop(context);
                           shareApp(
                             sharePositionOrigin,
@@ -179,7 +195,8 @@ class _SideNavState extends State<SideNav> {
                           );
                           return;
                         }
-                        Navigator.pop(context);
+                        FocusScope.of(context).unfocus();
+           Navigator.pop(context);
                         if (i == 5) {
                           await _openStoreListing();
                           return;
