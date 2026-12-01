@@ -8,7 +8,7 @@ class LegacyInvoiceProductMath {
   const LegacyInvoiceProductMath._();
 
   static const double maximumMeasurementKg = 1000000000000.0;
-  static const BigInt maximumNetWeightHundredths =
+  static final BigInt maximumNetWeightHundredths =
       BigInt.from(100000000000000);
   static const double _doublePrecisionEpsilon = 1.1102230246251565e-16;
 
