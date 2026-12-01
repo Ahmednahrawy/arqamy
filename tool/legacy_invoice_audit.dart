@@ -35,6 +35,15 @@ const _labels = {
   LegacyInvoiceIssue.productPriceOutOfRange: 'Product price out of range',
   LegacyInvoiceIssue.productPriceMoreThanTwoDecimals:
       'Product price has more than two decimals',
+  LegacyInvoiceIssue.productWeightOutOfRange: 'Product weight out of range',
+  LegacyInvoiceIssue.productWeightMoreThanTwoDecimals:
+      'Product weight has more than two decimals (kg precision is 0.01)',
+  LegacyInvoiceIssue.productPackageWeightOutOfRange:
+      'Product package weight out of range',
+  LegacyInvoiceIssue.productPackageWeightMoreThanTwoDecimals:
+      'Product package weight has more than two decimals (kg precision is 0.01)',
+  LegacyInvoiceIssue.productNetWeightOutOfRange:
+      'Calculated net product weight out of range',
   LegacyInvoiceIssue.negativeProductNetWeight:
       'Negative calculated net product weight',
   LegacyInvoiceIssue.zeroProductNetWeight: 'Zero calculated net product weight',
