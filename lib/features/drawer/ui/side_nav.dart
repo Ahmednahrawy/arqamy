@@ -3,6 +3,7 @@ import 'package:arqamy/app/widgets/arqamy_bottom_bar.dart';
 import 'package:arqamy/core/providers/language.dart';
 import 'package:arqamy/generated/l10n.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:arqamy/config/routes/routes.dart';
 import 'package:arqamy/config/theme/colors.dart';
@@ -49,6 +50,16 @@ class _SideNavState extends State<SideNav> {
         _hasUpdate =
             status.updateAvailability == UpdateAvailability.updateAvailable;
       });
+    } on PlatformException catch (error, stackTrace) {
+      if (_isAppNotOwnedError(error)) return;
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stackTrace,
+          library: 'side navigation',
+          context: ErrorDescription('while checking for app updates'),
+        ),
+      );
     } on Exception catch (error, stackTrace) {
       FlutterError.reportError(
         FlutterErrorDetails(
@@ -59,6 +70,13 @@ class _SideNavState extends State<SideNav> {
         ),
       );
     }
+  }
+
+  bool _isAppNotOwnedError(PlatformException error) {
+    final message = error.message ?? '';
+    return error.code == 'TASK_FAILURE' &&
+        (message.contains('ERROR_APP_NOT_OWNED') ||
+            message.contains('Install Error(-10)'));
   }
 
   Future<void> _openStoreListing() async {
