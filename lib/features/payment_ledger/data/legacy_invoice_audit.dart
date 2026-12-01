@@ -1,6 +1,56 @@
 import 'package:arqamy/core/helpers/invoice_action.dart';
 import 'package:arqamy/core/helpers/money.dart';
 import 'package:arqamy/features/orderscreen/data/models/invoice.dart';
+import 'package:arqamy/features/orderscreen/data/models/product_model.dart';
+
+/// Shared, deterministic product-weight arithmetic for audit and preflight.
+class LegacyInvoiceProductMath {
+  const LegacyInvoiceProductMath._();
+
+  static const double maximumMeasurementKg = 1000000000000.0;
+  static const BigInt maximumNetWeightHundredths =
+      BigInt.from(100000000000000);
+  static const double _doublePrecisionEpsilon = 1.1102230246251565e-16;
+
+  /// Converts a kg measurement to integer hundredths without changing it.
+  /// Null means non-finite, out of range, or more precise than 0.01 kg.
+  static BigInt? measurementHundredths(double value) {
+    if (!value.isFinite || value >= maximumMeasurementKg) return null;
+    final scaled = value * 100;
+    final rounded = scaled.round();
+    final tolerance = value.abs() * 100 * _doublePrecisionEpsilon;
+    if ((scaled - rounded).abs() > (tolerance > 1e-7 ? tolerance : 1e-7)) {
+      return null;
+    }
+    return BigInt.from(rounded);
+  }
+
+  /// Calculates net kg exactly in integer hundredths; null means either
+  /// measurement cannot be represented under the accepted 0.01 kg contract.
+  static BigInt? netWeightHundredths({
+    required double weight,
+    required double packageWeight,
+    required int numberPackage,
+  }) {
+    final weightValue = measurementHundredths(weight);
+    final packageValue = measurementHundredths(packageWeight);
+    if (weightValue == null || packageValue == null) return null;
+    return weightValue - packageValue * BigInt.from(numberPackage);
+  }
+
+  static double? netWeightKg({
+    required double weight,
+    required double packageWeight,
+    required int numberPackage,
+  }) {
+    final value = netWeightHundredths(
+      weight: weight,
+      packageWeight: packageWeight,
+      numberPackage: numberPackage,
+    );
+    return value == null ? null : value.toDouble() / 100;
+  }
+}
 
 /// Things worth a human look before a legacy invoice is imported into the
 /// ledger (Decisions 29 and 40). Nothing here is fixed automatically.
@@ -148,7 +198,7 @@ class LegacyInvoiceAudit {
     final rest = Money.tryFromDouble(invoice.rest);
     final lineTotals = [
       for (final product in invoice.products)
-        Money.tryFromDouble(product.netWeight * product.price),
+        _lineTotalForProduct(product),
     ];
     if (total == null ||
         paid == null ||
@@ -176,6 +226,16 @@ class LegacyInvoiceAudit {
       issues.add(LegacyInvoiceIssue.totalDiffersFromLines);
     }
     return issues;
+  }
+
+  static Money? _lineTotalForProduct(Product product) {
+    final netWeight = LegacyInvoiceProductMath.netWeightKg(
+      weight: product.weight,
+      packageWeight: product.packageWeight,
+      numberPackage: product.numberPackage,
+    );
+    if (netWeight == null) return null;
+    return Money.tryFromDouble(netWeight * product.price);
   }
 
   /// True when the stored number has more precision than 0.01 beyond
