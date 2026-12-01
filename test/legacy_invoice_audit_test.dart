@@ -3,6 +3,7 @@ import 'package:arqamy/features/orderscreen/data/models/product_model.dart';
 import 'package:arqamy/features/payment_ledger/data/legacy_invoice_audit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 Product _line(double weight, double price) => Product(
   name: 'قمح',
@@ -45,6 +46,8 @@ void expectOnly(Invoice invoice, LegacyInvoiceIssue issue) {
 }
 
 void main() {
+  setUpAll(initializeDateFormatting);
+
   TestWidgetsFlutterBinding.ensureInitialized();
   test('a consistent invoice has no findings', () {
     final report = LegacyInvoiceAudit.run([_invoice()]);

@@ -6,6 +6,7 @@ import 'package:arqamy/core/services/legacy_invoice_snapshot_service.dart';
 import 'package:arqamy/features/payment_ledger/data/legacy_invoice_audit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 Map<String, Object?> _invoice({
   String id = 'invoice-1',
@@ -44,6 +45,7 @@ Map<String, Object?> _invoice({
 };
 
 void main() {
+  setUpAll(initializeDateFormatting);
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory directory;
 
