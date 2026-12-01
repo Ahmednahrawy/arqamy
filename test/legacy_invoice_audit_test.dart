@@ -2,6 +2,7 @@ import 'package:arqamy/features/orderscreen/data/models/invoice.dart';
 import 'package:arqamy/features/orderscreen/data/models/product_model.dart';
 import 'package:arqamy/features/payment_ledger/data/legacy_invoice_audit.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 
 Product _line(double weight, double price) => Product(
   name: 'قمح',
@@ -19,6 +20,8 @@ Invoice _invoice({
   double total = 50,
   double paid = 20,
   double rest = 30,
+  String formattedDate = 'Nov 21, 2026',
+  String formattedTime = '10:30',
 }) {
   return Invoice(
     id: id,
@@ -27,8 +30,8 @@ Invoice _invoice({
     totalCost: total,
     paid: paid,
     rest: rest,
-    formattedDate: 'Nov 21, 2026',
-    formattedTime: '10:30',
+    formattedDate: formattedDate,
+    formattedTime: formattedTime,
     invoiceAction: action,
     invoiceSerial: 'S-$id',
     customerId: customerId,
@@ -48,6 +51,36 @@ void main() {
     expect(report.invoiceCount, 1);
     expect(report.findings, isEmpty);
     expect(report.cleanCount, 1);
+  });
+
+  test('accepts established English, Arabic, and ISO date formats', () {
+    final arabicDate = DateFormat.yMMMd('ar').format(DateTime(2026, 10, 28));
+    final arabicTime = DateFormat.Hm('ar').format(DateTime(1970, 1, 1, 12, 34));
+    final report = LegacyInvoiceAudit.run([
+      _invoice(),
+      _invoice(id: 'arabic', formattedDate: arabicDate, formattedTime: arabicTime),
+      _invoice(id: 'iso', formattedDate: '2026-10-28', formattedTime: '08:00'),
+    ]);
+
+    expect(report.findings, isEmpty);
+  });
+
+  test('flags impossible dates and invalid 24-hour times separately', () {
+    final report = LegacyInvoiceAudit.run([
+      _invoice(id: 'date', formattedDate: 'Feb 30, 2026'),
+      _invoice(id: 'time', formattedTime: '24:01'),
+      _invoice(id: 'both', formattedDate: '2026-02-30', formattedTime: '12:60'),
+    ]);
+
+    expect(report.findings[0].issues, [LegacyInvoiceIssue.invalidInvoiceDate]);
+    expect(report.findings[1].issues, [LegacyInvoiceIssue.invalidInvoiceTime]);
+    expect(
+      report.findings[2].issues,
+      containsAll([
+        LegacyInvoiceIssue.invalidInvoiceDate,
+        LegacyInvoiceIssue.invalidInvoiceTime,
+      ]),
+    );
   });
 
   test('an empty list gives an empty report', () {
