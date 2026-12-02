@@ -2,8 +2,8 @@
 
 **Repository:** `Ahmednahrawy/arqamy`  
 **Branch:** `main`  
-**Last updated:** 2026-11-26  
-**Current baseline:** `271d330` — merge of `stage-d3-2-persistent-party-review-repository`
+**Last updated:** 2026-12-02  
+**Current baseline:** `0801bb1` — I3.12 duplicate legacy invoice-ID preflight test; Drift schema version 8
 
 This file records completed engineering work removed from the active roadmap. Completion means the stated scope is implemented and merged; it does not imply that adjacent roadmap work or broader production rollout is complete.
 
