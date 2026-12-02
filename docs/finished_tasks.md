@@ -55,7 +55,18 @@ This file records completed engineering work removed from the active roadmap. Co
 
 **Known follow-up:** Payment-ledger concurrency tests emit Drift warnings about multiple `AppDatabase` instances sharing a `QueryExecutor`. The warnings did not fail the suite and must be investigated rather than globally suppressed.
 
-## 5. Other merged application updates
+## 5. D4 schema v8 and legacy invoice preflight — I3.1–I3.12
+
+- [x] Added the D4 migration execution-journal schema foundation in Drift schema v8, separate from the D3 party-review decision journal.
+- [x] Added strict semantic validation for supported legacy invoice date/time formats, including calendar/time range checks; invalid or unrecognized values remain held and original strings are preserved.
+- [x] Restricted migration actions to purchase (`شراء`), sale (`بيع`), and storage (`تخزين`); unsupported actions such as manufacture remain unknown/held rather than being mapped to storage.
+- [x] Added non-blocking duplicate legacy invoice-ID visibility to the D4 preflight service. Duplicate IDs do not merge or deduplicate source occurrences; independent blocking findings continue to hold affected occurrences.
+- [x] Preserved the distinction between the newer occurrence-aware D4 preflight path and the older ID-keyed `LedgerImportPlanner`.
+- [x] Owner reports GitHub CI green after the I3.12 changes.
+
+**Boundary:** These tasks complete validation and schema foundations only. They do not implement the production occurrence-aware mapper/planner/executor, atomic invoice-and-lines import, durable execution/recovery, reconciliation, independent snapshot export/restore, or cutover. The older `LedgerImportPlanner.legacyRecordKeyFor` still returns `saved_invoices/{invoice.id}` and must not be treated as safe for duplicate source occurrences.
+
+## 6. Other merged application updates
 
 - [x] Added Android WhatsApp PDF and Excel sharing support in the main-branch update preceding D3.2 integration.
 - [x] Updated Arabic and English localization resources in the main-branch update preceding D3.2 integration.
@@ -71,7 +82,7 @@ The following remain active roadmap items and must not be treated as finished:
 - Historical Git cleanup for exposed signing material.
 - Independently recoverable/exportable raw migration snapshot and restore.
 - Migration execution journal (separate from the party-review journal).
-- Occurrence-key-based import planner/executor and durable held-record quarantine.
+- Production occurrence-key-based mapper/planner/executor and durable held-record quarantine; the older `LedgerImportPlanner` remains ID-keyed and is not safe for duplicate source occurrences.
 - Transactional, resumable invoice/line import into Drift.
 - Executable source-to-destination reconciliation and formal acceptance.
 - Drift-backed operational invoice repository and production cutover.
