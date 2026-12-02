@@ -3,7 +3,7 @@
 **Repository:** `Ahmednahrawy/arqamy`  
 **Branch:** `main`  
 **Last updated:** 2026-12-02  
-**Current baseline:** `0801bb1` — I3.12 duplicate legacy invoice-ID preflight test; Drift schema version 8
+**Current baseline:** `ce849d2` — occurrence-aware legacy invoice import planner and integrity validation; Drift schema version 8
 
 This file records completed engineering work removed from the active roadmap. Completion means the stated scope is implemented and merged; it does not imply that adjacent roadmap work or broader production rollout is complete.
 
@@ -64,9 +64,22 @@ This file records completed engineering work removed from the active roadmap. Co
 - [x] Preserved the distinction between the newer occurrence-aware D4 preflight path and the older ID-keyed `LedgerImportPlanner`.
 - [x] Owner reports GitHub CI green after the I3.12 changes.
 
-**Boundary:** These tasks complete validation and schema foundations only. They do not implement the production occurrence-aware mapper/planner/executor, atomic invoice-and-lines import, durable execution/recovery, reconciliation, independent snapshot export/restore, or cutover. The older `LedgerImportPlanner.legacyRecordKeyFor` still returns `saved_invoices/{invoice.id}` and must not be treated as safe for duplicate source occurrences.
+**Boundary:** The occurrence-aware planner is read-only. It does not implement source-fragment-aware line mapping, execution-journal operations, atomic invoice-and-lines import, durable execution/recovery, reconciliation, independent snapshot export/restore, or cutover. The older `LedgerImportPlanner.legacyRecordKeyFor` still returns `saved_invoices/{invoice.id}` and must not be treated as safe for duplicate source occurrences.
 
-## 6. Other merged application updates
+## 6. Read-only occurrence-aware invoice import planner
+
+- [x] Added `LegacyInvoiceOccurrenceImportPlanner`, consuming the D4 preflight report and matching party-resolution report without persisting or mutating data.
+- [x] Validated that preflight and party decisions use the same snapshot and that every decision matches its source occurrence key and source index in source order.
+- [x] Validated occurrence snapshot digests and complete resolved party identity/role before producing a ready draft.
+- [x] Kept duplicate legacy invoice IDs as separate ready occurrences; each draft uses the immutable source-occurrence key as its `legacyRecordKey`.
+- [x] Preserved snapshot digest, source index, raw-record digest, occurrence identity version, migration version, preflight version, mapping-contract version, findings, party status, and hold reasons in each plan item.
+- [x] Preserved the exact raw invoice occurrence fragment in the draft-level `sourceJson` rather than re-serializing the decoded invoice model.
+- [x] Added focused tests for duplicate IDs, version/identity metadata, exact raw invoice JSON, preflight-held records, incomplete party decisions, mismatched occurrence order, and mismatched snapshots.
+- [x] Owner reports GitHub CI green for the occurrence-aware planner stage.
+
+**Boundary:** This is a read-only planning foundation, not a production importer. Product-line `sourceJson` still comes from the existing model-based mapper and is normalized/re-serialized; exact raw line-fragment preservation is the next mapping task. No execution-journal writes, invoice/line persistence, retry/recovery, reconciliation, source mutation, or cutover is included. The older ID-keyed planner/executor remains unsafe for duplicate source occurrences.
+
+## 7. Other merged application updates
 
 - [x] Added Android WhatsApp PDF and Excel sharing support in the main-branch update preceding D3.2 integration.
 - [x] Updated Arabic and English localization resources in the main-branch update preceding D3.2 integration.
@@ -82,7 +95,8 @@ The following remain active roadmap items and must not be treated as finished:
 - Historical Git cleanup for exposed signing material.
 - Independently recoverable/exportable raw migration snapshot and restore.
 - Migration execution journal (separate from the party-review journal).
-- Production occurrence-key-based mapper/planner/executor and durable held-record quarantine; the older `LedgerImportPlanner` remains ID-keyed and is not safe for duplicate source occurrences.
+- Source-fragment-aware mapper preserving exact raw product-line fragments.
+- Production occurrence-key-based execution path and durable held-record quarantine; the older `LedgerImportPlanner` remains ID-keyed and is not safe for duplicate source occurrences.
 - Transactional, resumable invoice/line import into Drift.
 - Executable source-to-destination reconciliation and formal acceptance.
 - Drift-backed operational invoice repository and production cutover.
