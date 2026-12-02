@@ -141,11 +141,17 @@ class LegacyInvoicePreflightService {
     }
 
     final serialCounts = <String, int>{};
+    final invoiceIdCounts = <String, int>{};
     for (final record in records) {
       final invoice = record.invoice;
-      if (invoice == null || invoice.invoiceSerial.trim().isEmpty) continue;
-      serialCounts[invoice.invoiceSerial] =
-          (serialCounts[invoice.invoiceSerial] ?? 0) + 1;
+      if (invoice == null) continue;
+      if (invoice.invoiceSerial.trim().isNotEmpty) {
+        serialCounts[invoice.invoiceSerial] =
+            (serialCounts[invoice.invoiceSerial] ?? 0) + 1;
+      }
+      if (invoice.id.trim().isNotEmpty) {
+        invoiceIdCounts[invoice.id] = (invoiceIdCounts[invoice.id] ?? 0) + 1;
+      }
     }
 
     final occurrences = <LegacyInvoicePreflightOccurrence>[];
@@ -341,9 +347,12 @@ class LegacyInvoicePreflightService {
           rawJson: record.rawJson,
           invoice: record.invoice,
           productIssueDetails: List.unmodifiable(productIssueDetails),
-          nonBlockingIssues: (serialCounts[invoice.invoiceSerial] ?? 0) > 1
-              ? const [LegacyInvoiceIssue.duplicateInvoiceSerial]
-              : const [],
+          nonBlockingIssues: [
+            if ((invoiceIdCounts[invoice.id] ?? 0) > 1)
+              LegacyInvoiceIssue.duplicateInvoiceId,
+            if ((serialCounts[invoice.invoiceSerial] ?? 0) > 1)
+              LegacyInvoiceIssue.duplicateInvoiceSerial,
+          ],
         ),
       );
     }
