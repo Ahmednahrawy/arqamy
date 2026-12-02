@@ -96,10 +96,7 @@ class LegacyInvoiceOccurrenceImportPlan {
 
   Set<({String partyId, LedgerPartyRole role})> get accountsNeeded => {
     for (final item in ready)
-      (
-        partyId: item.draft!.partyId!,
-        role: item.draft!.partyRole!,
-      ),
+      (partyId: item.draft!.partyId!, role: item.draft!.partyRole!),
   };
 }
 
@@ -131,10 +128,14 @@ class LegacyInvoiceOccurrenceImportPlanner {
     required LegacyPartyResolutionReport partyResolutions,
   }) {
     if (preflight.snapshotSha256 != partyResolutions.snapshotSha256) {
-      throw ArgumentError('Preflight and party decisions use different snapshots.');
+      throw ArgumentError(
+        'Preflight and party decisions use different snapshots.',
+      );
     }
     if (preflight.occurrences.length != partyResolutions.resolutions.length) {
-      throw ArgumentError('Every source occurrence must have one party decision.');
+      throw ArgumentError(
+        'Every source occurrence must have one party decision.',
+      );
     }
 
     final items = <LegacyInvoiceOccurrencePlanItem>[];

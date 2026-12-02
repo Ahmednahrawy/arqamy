@@ -87,12 +87,11 @@ LegacyPartyResolutionReport _resolutions(
         invoiceId: occurrence.invoiceId,
         status: status,
         expectedRole: LedgerPartyRole.customer,
-        partyId: status ==
-                LegacyPartyResolutionStatus.resolvedByExistingId
+        partyId: status == LegacyPartyResolutionStatus.resolvedByExistingId
             ? 'party-1'
             : null,
-        partyDisplayName: status ==
-                LegacyPartyResolutionStatus.resolvedByExistingId
+        partyDisplayName:
+            status == LegacyPartyResolutionStatus.resolvedByExistingId
             ? 'Customer'
             : null,
       ),
@@ -101,13 +100,8 @@ LegacyPartyResolutionReport _resolutions(
 
 void main() {
   test('keeps duplicate legacy IDs as separate ready source occurrences', () {
-    final occurrences = [
-      _occurrence(0),
-      _occurrence(1),
-    ];
-    final plan = LegacyInvoiceOccurrenceImportPlanner(
-      currency: _currency,
-    ).plan(
+    final occurrences = [_occurrence(0), _occurrence(1)];
+    final plan = LegacyInvoiceOccurrenceImportPlanner(currency: _currency).plan(
       preflight: _preflight(occurrences),
       partyResolutions: _resolutions(occurrences),
     );
@@ -118,44 +112,50 @@ void main() {
       plan.ready.map((item) => item.sourceOccurrenceKey).toSet(),
       hasLength(2),
     );
-    expect(plan.ready.map((item) => item.draft!.legacyRecordKey).toSet(),
-        hasLength(2));
+    expect(
+      plan.ready.map((item) => item.draft!.legacyRecordKey).toSet(),
+      hasLength(2),
+    );
     expect(plan.ready.map((item) => item.legacyInvoiceId), [
       'legacy-id',
       'legacy-id',
     ]);
   });
 
-  test('retains occurrence identity, processing versions and exact raw JSON', () {
-    final occurrence = _occurrence(4);
-    final plan = LegacyInvoiceOccurrenceImportPlanner(
-      currency: _currency,
-      versions: const LegacyInvoiceImportContractVersions(
-        migrationVersion: 2,
-        preflightVersion: 3,
-        mappingContractVersion: 4,
-      ),
-    ).plan(
-      preflight: _preflight([occurrence]),
-      partyResolutions: _resolutions([occurrence]),
-    );
+  test(
+    'retains occurrence identity, processing versions and exact raw JSON',
+    () {
+      final occurrence = _occurrence(4);
+      final plan =
+          LegacyInvoiceOccurrenceImportPlanner(
+            currency: _currency,
+            versions: const LegacyInvoiceImportContractVersions(
+              migrationVersion: 2,
+              preflightVersion: 3,
+              mappingContractVersion: 4,
+            ),
+          ).plan(
+            preflight: _preflight([occurrence]),
+            partyResolutions: _resolutions([occurrence]),
+          );
 
-    final item = plan.ready.single;
-    expect(item.sourceIndex, 4);
-    expect(item.snapshotSha256, _snapshotHash);
-    expect(
-      item.recordSha256,
-      occurrence.sourceOccurrenceIdentity.recordSha256,
-    );
-    expect(item.occurrenceIdentityVersion, 1);
-    expect(item.migrationVersion, 2);
-    expect(item.preflightVersion, 3);
-    expect(item.mappingContractVersion, 4);
-    expect(item.rawJson, contains('"unknownField":"preserve-me"'));
-    expect(item.draft!.sourceJson, item.rawJson);
-    expect(item.draft!.legacyRecordKey, item.sourceOccurrenceKey);
-    expect(item.draft!.sourceJson, isNot(contains('saved_invoices/')));
-  });
+      final item = plan.ready.single;
+      expect(item.sourceIndex, 4);
+      expect(item.snapshotSha256, _snapshotHash);
+      expect(
+        item.recordSha256,
+        occurrence.sourceOccurrenceIdentity.recordSha256,
+      );
+      expect(item.occurrenceIdentityVersion, 1);
+      expect(item.migrationVersion, 2);
+      expect(item.preflightVersion, 3);
+      expect(item.mappingContractVersion, 4);
+      expect(item.rawJson, contains('"unknownField":"preserve-me"'));
+      expect(item.draft!.sourceJson, item.rawJson);
+      expect(item.draft!.legacyRecordKey, item.sourceOccurrenceKey);
+      expect(item.draft!.sourceJson, isNot(contains('saved_invoices/')));
+    },
+  );
 
   test('holds a preflight occurrence and preserves its findings', () {
     final occurrence = _occurrence(
@@ -164,9 +164,7 @@ void main() {
       issues: [LegacyInvoiceIssue.overpaid],
       nonBlockingIssues: [LegacyInvoiceIssue.duplicateInvoiceId],
     );
-    final plan = LegacyInvoiceOccurrenceImportPlanner(
-      currency: _currency,
-    ).plan(
+    final plan = LegacyInvoiceOccurrenceImportPlanner(currency: _currency).plan(
       preflight: _preflight([occurrence]),
       partyResolutions: _resolutions([occurrence]),
     );
@@ -175,26 +173,26 @@ void main() {
     expect(plan.held, hasLength(1));
     expect(plan.held.single.draft, isNull);
     expect(plan.held.single.preflightIssues, [LegacyInvoiceIssue.overpaid]);
-    expect(plan.held.single.nonBlockingIssues,
-        [LegacyInvoiceIssue.duplicateInvoiceId]);
+    expect(plan.held.single.nonBlockingIssues, [
+      LegacyInvoiceIssue.duplicateInvoiceId,
+    ]);
     expect(plan.held.single.holdReasons, contains('preflight:needsReview'));
   });
 
   test('holds an occurrence without a resolved party decision', () {
     final occurrence = _occurrence(0);
-    final plan = LegacyInvoiceOccurrenceImportPlanner(
-      currency: _currency,
-    ).plan(
+    final plan = LegacyInvoiceOccurrenceImportPlanner(currency: _currency).plan(
       preflight: _preflight([occurrence]),
-      partyResolutions: _resolutions(
-        [occurrence],
-        status: LegacyPartyResolutionStatus.missingParty,
-      ),
+      partyResolutions: _resolutions([
+        occurrence,
+      ], status: LegacyPartyResolutionStatus.missingParty),
     );
 
     expect(plan.ready, isEmpty);
-    expect(plan.held.single.holdReasons,
-        contains('partyResolution:missingParty'));
+    expect(
+      plan.held.single.holdReasons,
+      contains('partyResolution:missingParty'),
+    );
     expect(plan.held.single.draft, isNull);
   });
 
@@ -209,10 +207,7 @@ void main() {
     expect(
       () => LegacyInvoiceOccurrenceImportPlanner(
         currency: _currency,
-      ).plan(
-        preflight: _preflight(occurrences),
-        partyResolutions: reversed,
-      ),
+      ).plan(preflight: _preflight(occurrences), partyResolutions: reversed),
       throwsArgumentError,
     );
   });
@@ -220,14 +215,13 @@ void main() {
   test('rejects party decisions from a different snapshot', () {
     final occurrence = _occurrence(0);
     final resolutions = LegacyPartyResolutionReport(
-      snapshotSha256: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      snapshotSha256:
+          'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
       resolutions: _resolutions([occurrence]).resolutions,
     );
 
     expect(
-      () => LegacyInvoiceOccurrenceImportPlanner(
-        currency: _currency,
-      ).plan(
+      () => LegacyInvoiceOccurrenceImportPlanner(currency: _currency).plan(
         preflight: _preflight([occurrence]),
         partyResolutions: resolutions,
       ),
