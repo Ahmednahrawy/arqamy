@@ -232,6 +232,18 @@ void main() {
       expect(second.invoiceId, 'duplicate');
       expect(first.issues, isEmpty);
       expect(second.issues, isEmpty);
+      expect(
+        first.nonBlockingIssues,
+        contains(LegacyInvoiceIssue.duplicateInvoiceId),
+      );
+      expect(
+        second.nonBlockingIssues,
+        contains(LegacyInvoiceIssue.duplicateInvoiceId),
+      );
+      expect(
+        report.occurrences[2].nonBlockingIssues,
+        isNot(contains(LegacyInvoiceIssue.duplicateInvoiceId)),
+      );
 
       expect(
         first.sourceOccurrenceIdentity.key,
@@ -241,6 +253,54 @@ void main() {
         first.sourceOccurrenceIdentity.recordSha256,
         second.sourceOccurrenceIdentity.recordSha256,
       );
+    },
+  );
+
+  test(
+    'reports duplicate invoice ids non-blockingly without masking other holds',
+    () async {
+      final snapshot = await snapshotFor([
+        _invoice(id: 'SHARED-ID'),
+        _invoice(
+          id: 'SHARED-ID',
+          total: 50,
+          paid: 60,
+          rest: -10,
+        ),
+        _invoice(id: 'UNIQUE-ID'),
+      ]);
+
+      final report = await service.inspect(snapshot);
+      final first = report.occurrences[0];
+      final second = report.occurrences[1];
+      final third = report.occurrences[2];
+
+      expect(first.classification, LegacyInvoicePreflightClassification.ready);
+      expect(
+        second.classification,
+        LegacyInvoicePreflightClassification.needsReview,
+      );
+      expect(third.classification, LegacyInvoicePreflightClassification.ready);
+      expect(
+        first.nonBlockingIssues,
+        contains(LegacyInvoiceIssue.duplicateInvoiceId),
+      );
+      expect(
+        second.nonBlockingIssues,
+        contains(LegacyInvoiceIssue.duplicateInvoiceId),
+      );
+      expect(
+        third.nonBlockingIssues,
+        isNot(contains(LegacyInvoiceIssue.duplicateInvoiceId)),
+      );
+      expect(first.issues, isEmpty);
+      expect(second.issues, contains(LegacyInvoiceIssue.overpaid));
+      expect(
+        first.sourceOccurrenceIdentity.key,
+        isNot(second.sourceOccurrenceIdentity.key),
+      );
+      expect(first.invoiceId, 'SHARED-ID');
+      expect(second.invoiceId, 'SHARED-ID');
     },
   );
 
