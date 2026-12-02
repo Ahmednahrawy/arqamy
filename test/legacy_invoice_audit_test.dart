@@ -98,9 +98,21 @@ void main() {
     expect(report.cleanCount, 0);
   });
 
-  test('unknown or missing type', () {
-    expectOnly(_invoice(action: null), LegacyInvoiceIssue.unknownAction);
+  test('only purchase, sale, and storage are supported for migration', () {
+    final report = LegacyInvoiceAudit.run([
+      _invoice(action: 'شراء'),
+      _invoice(id: 'sale', action: 'بيع'),
+      _invoice(id: 'storage', action: 'تخزين'),
+    ]);
+
+    expect(report.findings, isEmpty);
+  });
+
+  test('manufacture, unknown, empty, and missing actions are held', () {
+    expectOnly(_invoice(action: 'تصنيع'), LegacyInvoiceIssue.unknownAction);
     expectOnly(_invoice(action: 'other'), LegacyInvoiceIssue.unknownAction);
+    expectOnly(_invoice(action: ''), LegacyInvoiceIssue.unknownAction);
+    expectOnly(_invoice(action: null), LegacyInvoiceIssue.unknownAction);
   });
 
   test('a spelling variant of a known type is not flagged', () {
