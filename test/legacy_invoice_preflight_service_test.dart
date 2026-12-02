@@ -261,12 +261,7 @@ void main() {
     () async {
       final snapshot = await snapshotFor([
         _invoice(id: 'SHARED-ID'),
-        _invoice(
-          id: 'SHARED-ID',
-          total: 50,
-          paid: 60,
-          rest: -10,
-        ),
+        _invoice(id: 'SHARED-ID', total: 50, paid: 60, rest: -10),
         _invoice(id: 'UNIQUE-ID'),
       ]);
 
