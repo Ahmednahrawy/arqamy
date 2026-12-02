@@ -2,7 +2,7 @@
 
 **Repository:** `Ahmednahrawy/arqamy`  
 **Branch:** `main`  
-**Current main baseline:** `271d330` — D3.2 merge; local validation on 2026-11-26: `flutter analyze` clean and 362 tests passed.  
+**Current main baseline:** `0801bb1` — duplicate legacy invoice-ID preflight test; schema version **8**. Owner reports CI green after I3.12.  
 **Product direction:** Global, modular business management SaaS  
 **Status:** Approved roadmap — implementation remains phase-gated and requires separate approval for code/schema changes
 
@@ -45,7 +45,7 @@ iOS, Windows, and macOS remain future platform targets.
 
 ## 2. Current repository baseline
 
-**Verified baseline:** `main` at merge commit `271d330` (2026-11-26).
+**Verified baseline:** `main` at `0801bb1` (2026-12-02); Drift schema version **8**.
 
 The repository currently contains:
 
@@ -55,6 +55,7 @@ The repository currently contains:
 - Financial ledger domain, repositories, and invoice import planner/executor.
 - Customer/party registry and role model.
 - Legacy invoice raw-snapshot, record-level preflight, deterministic source-occurrence identity, party-resolution planning, and persistent party-review journal.
+- D4 schema v8 execution-journal foundation and I3 preflight validation for required text, product numeric safety/precision, financial reconciliation, party identity/role, date/time semantics, supported actions, and non-blocking duplicate invoice IDs/serials.
 - Invoice bootstrap/retry handling and regression coverage for storage-read failures.
 - Fixed-point `Money` implementation.
 - Arabic/English ARB localization.
@@ -66,7 +67,7 @@ The completed engineering work is recorded in [`finished_tasks.md`](finished_tas
 
 ### Current architecture boundary
 
-The legacy invoice store is **not yet migrated**. Drift currently supports the ledger/customer foundation and migration-review journal, but ordinary invoice reads and writes still use SharedPreferences. The migration import planner/executor is not yet safe for duplicate source occurrences because its existing key is based on `saved_invoices/{invoice.id}`; it must be adapted to the immutable occurrence identity before production migration.
+The legacy invoice store is **not yet migrated**. Drift currently supports the ledger/customer foundation and migration-review journal, but ordinary invoice reads and writes still use SharedPreferences. The newer D4 preflight service reports duplicate invoice IDs and serials as non-blocking findings while preserving distinct source occurrences. The older `LedgerImportPlanner` remains unsafe for production migration: it still uses `saved_invoices/{invoice.id}` as its source key and holds duplicate IDs. Do not remove that hold or enable this legacy planner as a workaround. The production D4 mapper/planner/executor must use the complete immutable source-occurrence identity and migration version.
 
 ### Open high-priority risks
 
@@ -239,7 +240,7 @@ Remaining tasks:
 Completed foundations are tracked in [`finished_tasks.md`](finished_tasks.md):
 
 - Verified raw snapshot capture and manifest.
-- Record-level legacy invoice preflight.
+- Record-level legacy invoice preflight, including I3.10 date/time validation, I3.11 strict action whitelist, and I3.12 non-blocking duplicate-ID visibility.
 - Deterministic source-occurrence identities.
 - Party-resolution planning and human review.
 - Persistent party-review journal (D3.2).
@@ -249,8 +250,8 @@ Remaining tasks, in dependency order:
 1. Review and approve the updated [`DRIFT_MIGRATION_DESIGN.md`](DRIFT_MIGRATION_DESIGN.md) as the current design baseline.
 2. Add an independently recoverable/exportable snapshot path and a tested restore procedure.
 3. Design the **migration execution journal** separately from the already implemented party-review decision journal.
-4. Adapt invoice mapping and import idempotency to the complete source-occurrence key and immutable snapshot/migration version. Retire `saved_invoices/{invoice.id}` as the sole migration identity.
-5. Define handling for duplicate legacy IDs, malformed records, unknown actions, unsupported numeric precision, invalid totals, and unresolved party roles. Held records must remain traceable and recoverable.
+4. Implement the D4 occurrence-aware mapper/planner and import idempotency against the complete source-occurrence key and immutable snapshot/migration version. Retire `saved_invoices/{invoice.id}` as the sole migration identity; do not relax the old planner's duplicate-ID hold until the replacement is proven safe.
+5. Carry the approved I3 findings and dispositions through mapping and execution so held records remain traceable and recoverable; do not re-infer or auto-correct source values.
 6. Implement invoice-plus-lines-plus-occurrence-mapping as one atomic transaction, with retry-safe execution and failure-injection tests.
 7. Reconcile every source occurrence, invoice, line, historical amount, party link, and database integrity result.
 8. Define and test post-cutover rollback/recovery for writes created after cutover.
@@ -550,12 +551,11 @@ Do not create speculative infrastructure for future modules before a concrete de
 
 The D4 execution-journal/import design has been approved by the owner. The repository audit is documented in [LEGACY_INVOICE_MIGRATION_EXECUTION_AUDIT.md](LEGACY_INVOICE_MIGRATION_EXECUTION_AUDIT.md). The next work is to complete mapping/schema design; implementation remains separately gated.
 
-1. Review the [legacy invoice/product field-mapping matrix](LEGACY_INVOICE_FIELD_MAPPING_MATRIX.md) and resolve its open business rules (date/time semantics, measurement sign/precision/range, blank text, and party-role behavior).
-2. Review the proposed [D4 execution-journal schema](LEGACY_INVOICE_MIGRATION_EXECUTION_SCHEMA_PROPOSAL.md), which defines the run, occurrence, attempt, operator-event, and global occurrence-mapping tables against schema v7.
-3. Resolve the schema proposal's open dependencies: field-mapping business rules, final state transitions, actor metadata, export/restore manifest, and old-importer collision inventory. Then approve or revise the v7-to-v8 migration plan.
-4. Review the independent snapshot export/restore design and the post-cutover forward-recovery/replay design.
-5. Submit the schema proposal for explicit approval before changing `app_database.dart`, generated Drift files, or importer code.
-6. After schema approval, implement one small foundation step at a time on a feature branch, with tests and separate approval for importer and cutover behavior.
+1. Continue from the implemented schema v8 and completed I3 preflight rules; reconcile any stale statements in the field-mapping matrix with the approved decisions and actual tests.
+2. Complete the occurrence-aware mapper/planner design, including how each planned item carries its immutable source-occurrence key and migration-version binding.
+3. Define the mapper/planner acceptance tests for duplicate legacy IDs, repeated identical records at different source positions, retries, and distinct snapshots/versions.
+4. Keep the migration execution journal, atomic invoice-plus-lines-plus-occurrence-mapping transaction, durable recovery, independent snapshot export/restore, and reconciliation as separate gated work.
+5. Implement one small step at a time only after its focused proposal is approved; no cutover or change to the operational SharedPreferences source is authorized.
 
 Security-key remediation remains a parallel open risk and must not be represented as complete.
 
