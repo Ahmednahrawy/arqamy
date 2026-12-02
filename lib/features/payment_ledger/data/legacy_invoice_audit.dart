@@ -220,7 +220,7 @@ class LegacyInvoiceAudit {
   }) {
     final issues = <LegacyInvoiceIssue>[];
     if (duplicate) issues.add(LegacyInvoiceIssue.duplicateInvoiceId);
-    if (InvoiceAction.tryParse(invoice.invoiceAction) == null) {
+    if (!InvoiceAction.isSupportedForLegacyMigration(invoice.invoiceAction)) {
       issues.add(LegacyInvoiceIssue.unknownAction);
     }
     if (invoice.customerId == null) issues.add(LegacyInvoiceIssue.noCustomerId);
