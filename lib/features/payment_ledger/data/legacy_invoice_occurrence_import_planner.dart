@@ -142,6 +142,11 @@ class LegacyInvoiceOccurrenceImportPlanner {
       final occurrence = preflight.occurrences[index];
       final resolution = partyResolutions.resolutions[index];
       final identity = occurrence.sourceOccurrenceIdentity;
+      if (identity.snapshotSha256 != preflight.snapshotSha256) {
+        throw ArgumentError(
+          'Occurrence at position $index belongs to a different snapshot.',
+        );
+      }
       if (resolution.sourceOccurrenceKey != identity.key ||
           resolution.sourceIndex != occurrence.sourceIndex) {
         throw ArgumentError(
@@ -149,6 +154,11 @@ class LegacyInvoiceOccurrenceImportPlanner {
         );
       }
 
+      final hasCompletePartyDecision =
+          resolution.isResolved &&
+          resolution.partyId != null &&
+          resolution.partyId!.trim().isNotEmpty &&
+          resolution.expectedRole != null;
       final holdReasons = <String>[
         if (preflight.fatalIssue != null)
           'fatalPreflight:${preflight.fatalIssue!.name}',
@@ -156,7 +166,8 @@ class LegacyInvoiceOccurrenceImportPlanner {
             LegacyInvoicePreflightClassification.ready)
           'preflight:${occurrence.classification.name}',
         if (occurrence.invoice == null) ...occurrence.malformedReasons,
-        if (!resolution.isResolved) 'partyResolution:${resolution.status.name}',
+        if (!hasCompletePartyDecision)
+          'partyResolution:${resolution.isResolved ? 'incompleteDecision' : resolution.status.name}',
       ];
 
       LedgerInvoiceDraft? draft;
