@@ -272,6 +272,7 @@ void main() {
   });
 
   test('signing in clears the saved skip preference', () async {
+    repository.confirmEmail('a@b.co');
     await repository.signUp(email: 'a@b.co', password: 'password1');
     await repository.signOut();
     await provider.skipSignIn();
@@ -378,7 +379,7 @@ void main() {
     expect(failingProvider.isSignedIn, isFalse);
   });
 
-    group('email verification', () {
+  group('email verification', () {
     test('sign-up sends a verification email and needs verification', () async {
       await provider.signUp(email: 'a@b.co', password: 'password1');
 

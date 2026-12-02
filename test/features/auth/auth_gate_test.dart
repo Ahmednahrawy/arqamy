@@ -110,6 +110,7 @@ void main() {
   });
 
   testWidgets('an existing session skips the login screen', (tester) async {
+    repository.confirmEmail('a@b.co');
     await repository.signUp(email: 'a@b.co', password: 'password1');
     await pumpGate(tester);
 

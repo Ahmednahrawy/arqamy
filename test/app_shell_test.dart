@@ -27,6 +27,7 @@ void main() {
       SharedPreferences.setMockInitialValues({'languageCode': 'en'});
       final repository = FakeAuthRepository();
       addTearDown(repository.dispose);
+      repository.confirmEmail('a@b.co');
       await repository.signUp(email: 'a@b.co', password: 'password1');
       await repository.signOut();
 

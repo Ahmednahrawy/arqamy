@@ -4,6 +4,7 @@ import 'package:arqamy/features/payment_ledger/data/ledger_foundation.dart';
 import 'package:arqamy/features/payment_ledger/data/ledger_import_planner.dart';
 import 'package:arqamy/features/payment_ledger/data/legacy_invoice_audit.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 const _egp = LedgerCurrency(
   code: 'EGP',
@@ -46,6 +47,7 @@ legacy.Invoice _invoice({
 LedgerImportPlanner _planner() => LedgerImportPlanner(currency: _egp);
 
 void main() {
+  setUpAll(initializeDateFormatting);
   TestWidgetsFlutterBinding.ensureInitialized();
   test('a clean sale resolves party, role, currency and exact amounts', () {
     final plan = _planner().plan([_invoice()]);
@@ -120,10 +122,7 @@ void main() {
 
     expect(plan.ready, isEmpty);
     expect(plan.held.map((held) => held.invoiceId), ['u', 'o', 'z']);
-    expect(
-      plan.held[0].issues,
-      contains(LegacyInvoiceIssue.unknownAction),
-    );
+    expect(plan.held[0].issues, contains(LegacyInvoiceIssue.unknownAction));
     expect(plan.held[1].issues, contains(LegacyInvoiceIssue.overpaid));
     expect(plan.held[2].issues, contains(LegacyInvoiceIssue.zeroTotal));
   });

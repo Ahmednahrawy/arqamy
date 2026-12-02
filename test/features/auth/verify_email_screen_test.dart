@@ -3,6 +3,7 @@ import 'package:arqamy/features/auth/domain/auth_failure.dart';
 import 'package:arqamy/features/auth/providers/auth_provider.dart';
 import 'package:arqamy/features/auth/ui/pages/verify_email_screen.dart';
 import 'package:arqamy/generated/l10n.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' as cupertino;
 import 'package:flutter_localizations/flutter_localizations.dart'
     hide GlobalMaterialLocalizations, GlobalCupertinoLocalizations;
 import 'package:flutter_test/flutter_test.dart';
@@ -46,6 +47,7 @@ void main() {
             S.delegate,
             GlobalMaterialLocalizations.delegate,
             GlobalWidgetsLocalizations.delegate,
+            cupertino.GlobalCupertinoLocalizations.delegate,
           ],
           supportedLocales: S.delegate.supportedLocales,
           home: VerifyEmailScreen(resendCooldown: cooldown),
@@ -55,9 +57,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  bool resendEnabled(WidgetTester tester) => tester
-      .widget<OutlinedButton>(find.byKey(const ValueKey('verify-resend')))
-      .onPressed != null;
+  bool resendEnabled(WidgetTester tester) =>
+      tester
+          .widget<OutlinedButton>(find.byKey(const ValueKey('verify-resend')))
+          .onPressed !=
+      null;
 
   testWidgets('shows the address and the actions', (tester) async {
     await pumpVerify(tester);

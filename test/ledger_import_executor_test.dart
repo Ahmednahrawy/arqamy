@@ -9,6 +9,7 @@ import 'package:arqamy/features/payment_ledger/data/ledger_foundation_repository
 import 'package:arqamy/features/payment_ledger/data/ledger_import_executor.dart';
 import 'package:arqamy/features/payment_ledger/data/ledger_import_planner.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 const _egp = LedgerCurrency(
   code: 'EGP',
@@ -16,7 +17,11 @@ const _egp = LedgerCurrency(
   displayName: 'Egyptian pound',
 );
 
-legacy.Invoice _invoice(String id, String? customerId, {String action = 'بيع'}) {
+legacy.Invoice _invoice(
+  String id,
+  String? customerId, {
+  String action = 'بيع',
+}) {
   return legacy.Invoice(
     id: id,
     customerName: 'منى',
@@ -41,6 +46,7 @@ legacy.Invoice _invoice(String id, String? customerId, {String action = 'بيع'
 }
 
 void main() {
+  setUpAll(initializeDateFormatting);
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory temporaryDirectory;
   late AppDatabase database;
@@ -74,9 +80,8 @@ void main() {
     repository: repository,
     backup: () async {
       backupCalls++;
-      currencyRowsAtBackup = (await database.select(
-        database.currencies,
-      ).get()).length;
+      currencyRowsAtBackup =
+          (await database.select(database.currencies).get()).length;
       if (backupFails) throw StateError('disk full');
     },
   );
@@ -104,10 +109,10 @@ void main() {
     final invoices = await database.select(database.invoices).get();
     expect(invoices, hasLength(2));
     expect(invoices.every((row) => row.financialAccountId != null), isTrue);
-    expect(
-      invoices.map((row) => row.partyRole).toSet(),
-      {'customer', 'supplier'},
-    );
+    expect(invoices.map((row) => row.partyRole).toSet(), {
+      'customer',
+      'supplier',
+    });
     expect(invoices.every((row) => row.currencyCode == 'EGP'), isTrue);
     expect(invoices.every((row) => row.totalMinor == 5000), isTrue);
     expect(await database.select(database.invoiceLines).get(), hasLength(2));
