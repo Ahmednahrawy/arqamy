@@ -113,6 +113,21 @@ void main() {
     );
   });
 
+  test('manufacture is held and never mapped to storage', () {
+    final plan = _planner().plan([_invoice(action: 'تصنيع')]);
+
+    expect(plan.ready, isEmpty);
+    expect(plan.held.single.issues, contains(LegacyInvoiceIssue.unknownAction));
+
+    // The mapper is also safe when called independently of the planner.
+    final draft = const LedgerInvoiceMapper().fromExistingInvoice(
+      _invoice(action: 'تصنيع'),
+      sourceRecordKey: 'saved_invoices/manufacture',
+    );
+    expect(draft.action, LedgerInvoiceAction.unknown);
+    expect(draft.legacyAction, 'تصنيع');
+  });
+
   test('unknown type, overpayment and zero total are held', () {
     final plan = _planner().plan([
       _invoice(id: 'u', action: 'other'),
