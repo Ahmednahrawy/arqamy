@@ -220,7 +220,7 @@ void main() {
   test('rejects party decisions from a different snapshot', () {
     final occurrence = _occurrence(0);
     final resolutions = LegacyPartyResolutionReport(
-      snapshotSha256: 'b' * 64,
+      snapshotSha256: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
       resolutions: _resolutions([occurrence]).resolutions,
     );
 
