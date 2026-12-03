@@ -128,8 +128,6 @@ class LedgerInvoiceDraft {
       issuedAt: issuedAt,
     );
   }
-
-
 }
 
 class LedgerInvoiceMapper {
