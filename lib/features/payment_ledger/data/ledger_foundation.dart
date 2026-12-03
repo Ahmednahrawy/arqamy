@@ -129,6 +129,95 @@ class LedgerInvoiceDraft {
     );
   }
 
+
+}
+
+class LedgerInvoiceMapper {
+  const LedgerInvoiceMapper({Uuid uuid = const Uuid()}) : _uuid = uuid;
+
+  final Uuid _uuid;
+
+  /// Creates an in-memory ledger draft; it does not persist or migrate data.
+  ///
+  /// When [rawInvoiceJson] is supplied, it is authoritative source evidence:
+  /// each product line retains its exact JSON fragment, including unknown
+  /// fields and original number formatting. The fragments are checked against
+  /// the already-preflighted model before a draft is created.
+  ///
+  /// Without [rawInvoiceJson], this remains the compatibility mapper and
+  /// serializes the decoded model. Legacy amounts stay in decimal text fields
+  /// and are not converted to minor units without an explicitly resolved
+  /// currency.
+  LedgerInvoiceDraft fromExistingInvoice(
+    legacy.Invoice invoice, {
+    required String sourceRecordKey,
+    String? rawInvoiceJson,
+  }) {
+    if (sourceRecordKey.trim().isEmpty) {
+      throw ArgumentError.value(
+        sourceRecordKey,
+        'sourceRecordKey',
+        'Must identify a specific legacy collection occurrence.',
+      );
+    }
+
+    final rawProductFragments = rawInvoiceJson == null
+        ? null
+        : _extractAndValidateProductFragments(rawInvoiceJson, invoice);
+
+    final legacyAction = invoice.invoiceAction;
+    final action = switch (InvoiceAction.tryParse(legacyAction)) {
+      InvoiceAction.sale => LedgerInvoiceAction.sale,
+      InvoiceAction.purchase => LedgerInvoiceAction.purchase,
+      InvoiceAction.storage => LedgerInvoiceAction.storage,
+      InvoiceAction.manufacture => LedgerInvoiceAction.unknown,
+      null => LedgerInvoiceAction.unknown,
+    };
+
+    return LedgerInvoiceDraft(
+      id: _uuid.v4(),
+      serial: invoice.invoiceSerial,
+      legacyRecordKey: sourceRecordKey,
+      legacyInvoiceId: invoice.id,
+      sourceJson: rawInvoiceJson ?? jsonEncode(invoice.toJson()),
+      action: action,
+      legacyAction: legacyAction,
+      legacyTotalValue: invoice.totalCost.toString(),
+      legacyPaidValue: invoice.paid.toString(),
+      legacyRemainingValue: invoice.rest.toString(),
+      lines: [
+        for (var index = 0; index < invoice.products.length; index++)
+          _mapLine(invoice, index, rawProductFragments?[index]),
+      ],
+    );
+  }
+
+  LedgerInvoiceLineDraft _mapLine(
+    legacy.Invoice invoice,
+    int index,
+    String? rawSourceJson,
+  ) {
+    final product = invoice.products[index];
+    return LedgerInvoiceLineDraft(
+      id: _uuid.v4(),
+      lineIndex: index,
+      productName: product.name,
+      quantityDecimal: product.weight.toString(),
+      packageWeightDecimal: product.packageWeight.toString(),
+      packageCount: product.numberPackage,
+      unitPriceDecimal: product.price.toString(),
+      sourceJson:
+          rawSourceJson ??
+          jsonEncode({
+            'name': product.name,
+            'weight': product.weight,
+            'packageWeight': product.packageWeight,
+            'numberPackage': product.numberPackage,
+            'price': product.price,
+          }),
+    );
+  }
+
   List<String> _extractAndValidateProductFragments(
     String rawInvoiceJson,
     legacy.Invoice invoice,
@@ -333,91 +422,4 @@ class LedgerInvoiceDraft {
       codeUnit == 0x0A ||
       codeUnit == 0x0D ||
       codeUnit == 0x09;
-}
-
-class LedgerInvoiceMapper {
-  const LedgerInvoiceMapper({Uuid uuid = const Uuid()}) : _uuid = uuid;
-
-  final Uuid _uuid;
-
-  /// Creates an in-memory ledger draft; it does not persist or migrate data.
-  ///
-  /// When [rawInvoiceJson] is supplied, it is authoritative source evidence:
-  /// each product line retains its exact JSON fragment, including unknown
-  /// fields and original number formatting. The fragments are checked against
-  /// the already-preflighted model before a draft is created.
-  ///
-  /// Without [rawInvoiceJson], this remains the compatibility mapper and
-  /// serializes the decoded model. Legacy amounts stay in decimal text fields
-  /// and are not converted to minor units without an explicitly resolved
-  /// currency.
-  LedgerInvoiceDraft fromExistingInvoice(
-    legacy.Invoice invoice, {
-    required String sourceRecordKey,
-    String? rawInvoiceJson,
-  }) {
-    if (sourceRecordKey.trim().isEmpty) {
-      throw ArgumentError.value(
-        sourceRecordKey,
-        'sourceRecordKey',
-        'Must identify a specific legacy collection occurrence.',
-      );
-    }
-
-    final rawProductFragments = rawInvoiceJson == null
-        ? null
-        : _extractAndValidateProductFragments(rawInvoiceJson, invoice);
-
-    final legacyAction = invoice.invoiceAction;
-    final action = switch (InvoiceAction.tryParse(legacyAction)) {
-      InvoiceAction.sale => LedgerInvoiceAction.sale,
-      InvoiceAction.purchase => LedgerInvoiceAction.purchase,
-      InvoiceAction.storage => LedgerInvoiceAction.storage,
-      InvoiceAction.manufacture => LedgerInvoiceAction.unknown,
-      null => LedgerInvoiceAction.unknown,
-    };
-
-    return LedgerInvoiceDraft(
-      id: _uuid.v4(),
-      serial: invoice.invoiceSerial,
-      legacyRecordKey: sourceRecordKey,
-      legacyInvoiceId: invoice.id,
-      sourceJson: rawInvoiceJson ?? jsonEncode(invoice.toJson()),
-      action: action,
-      legacyAction: legacyAction,
-      legacyTotalValue: invoice.totalCost.toString(),
-      legacyPaidValue: invoice.paid.toString(),
-      legacyRemainingValue: invoice.rest.toString(),
-      lines: [
-        for (var index = 0; index < invoice.products.length; index++)
-          _mapLine(invoice, index, rawProductFragments?[index]),
-      ],
-    );
-  }
-
-  LedgerInvoiceLineDraft _mapLine(
-    legacy.Invoice invoice,
-    int index,
-    String? rawSourceJson,
-  ) {
-    final product = invoice.products[index];
-    return LedgerInvoiceLineDraft(
-      id: _uuid.v4(),
-      lineIndex: index,
-      productName: product.name,
-      quantityDecimal: product.weight.toString(),
-      packageWeightDecimal: product.packageWeight.toString(),
-      packageCount: product.numberPackage,
-      unitPriceDecimal: product.price.toString(),
-      sourceJson:
-          rawSourceJson ??
-          jsonEncode({
-            'name': product.name,
-            'weight': product.weight,
-            'packageWeight': product.packageWeight,
-            'numberPackage': product.numberPackage,
-            'price': product.price,
-          }),
-    );
-  }
 }
