@@ -61,7 +61,7 @@ LegacyInvoicePreflightOccurrence _occurrence(
     )
       () {
         final product = invoice.products[productIndex];
-        return '{"name" : "${product.name}", "weight" : ${product.weight.toStringAsFixed(2)}, "packageWeight" : ${product.packageWeight.toStringAsFixed(2)}, "numberPackage" : ${product.numberPackage}, "price" : ${product.price.toStringAsFixed(1)}, "legacyLineIndex" : $productIndex, "legacyExtra" : {"keep" : true}}';
+        return '{"name" : "${product.name}", "weight" : ${product.weight.toStringAsFixed(2)}, "packageWeight" : ${product.packageWeight.toStringAsFixed(2)}, "numberPackage" : ${product.numberPackage}, "price" : ${product.price.toStringAsFixed(2)}, "legacyLineIndex" : $productIndex, "legacyExtra" : {"keep" : true}}';
       }(),
   ];
   final raw =
