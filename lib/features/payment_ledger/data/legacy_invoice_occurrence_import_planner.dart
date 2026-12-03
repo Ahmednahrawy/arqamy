@@ -12,7 +12,7 @@ class LegacyInvoiceImportContractVersions {
   const LegacyInvoiceImportContractVersions({
     this.migrationVersion = 1,
     this.preflightVersion = 1,
-    this.mappingContractVersion = 1,
+    this.mappingContractVersion = 2,
   });
 
   final int migrationVersion;
