@@ -16,18 +16,23 @@ const _currency = LedgerCurrency(
   displayName: 'Egyptian pound',
 );
 
-Invoice _invoice({String id = 'legacy-id'}) => Invoice(
+Invoice _invoice({
+  String id = 'legacy-id',
+  List<Product>? products,
+}) => Invoice(
   id: id,
   customerName: 'Customer',
-  products: [
-    Product(
-      name: 'Product',
-      weight: 10,
-      packageWeight: 0,
-      numberPackage: 0,
-      price: 5,
-    ),
-  ],
+  products:
+      products ??
+      [
+        Product(
+          name: 'Product',
+          weight: 10,
+          packageWeight: 0,
+          numberPackage: 0,
+          price: 5,
+        ),
+      ],
   totalCost: 50,
   paid: 20,
   rest: 30,
@@ -45,8 +50,21 @@ LegacyInvoicePreflightOccurrence _occurrence(
       LegacyInvoicePreflightClassification.ready,
   List<LegacyInvoiceIssue> issues = const [],
   List<LegacyInvoiceIssue> nonBlockingIssues = const [],
+  List<Product>? products,
+  String? rawJson,
 }) {
-  final raw = '{"id":"$id","sourceIndex":$index,"unknownField":"preserve-me"}';
+  final invoice = _invoice(id: id, products: products);
+  final productFragments = [
+    for (var productIndex = 0;
+        productIndex < invoice.products.length;
+        productIndex++)
+      () {
+        final product = invoice.products[productIndex];
+        return '{"name" : "${product.name}", "weight" : ${product.weight.toStringAsFixed(2)}, "packageWeight" : ${product.packageWeight.toStringAsFixed(2)}, "numberPackage" : ${product.numberPackage}, "price" : ${product.price.toStringAsFixed(1)}, "legacyLineIndex" : $productIndex, "legacyExtra" : {"keep" : true}}';
+      }(),
+  ];
+  final raw = rawJson ??
+      '{"id":"$id","customerName":"Customer","products":[${productFragments.join(',')}],"totalCost":50,"paid":20,"rest":30,"formattedDate":"Nov 21, 2026","formattedTime":"10:30","invoiceAction":"بيع","invoiceSerial":"S-$id","customerId":"party-1","sourceIndex":$index,"unknownField":"preserve-me"}';
   return LegacyInvoicePreflightOccurrence(
     sourceIndex: index,
     sourceOccurrenceIdentity: LegacyInvoiceSourceOccurrenceIdentity.create(
@@ -60,7 +78,7 @@ LegacyInvoicePreflightOccurrence _occurrence(
     issues: issues,
     malformedReasons: const [],
     rawJson: raw,
-    invoice: _invoice(id: id),
+    invoice: invoice,
     nonBlockingIssues: nonBlockingIssues,
   );
 }
@@ -156,6 +174,70 @@ void main() {
       expect(item.draft!.sourceJson, isNot(contains('saved_invoices/')));
     },
   );
+
+  test(
+    'preserves exact product JSON, unknown fields, numeric spelling and order',
+    () {
+      final products = [
+        Product(
+          name: 'First',
+          weight: 10,
+          packageWeight: 0,
+          numberPackage: 0,
+          price: 5,
+        ),
+        Product(
+          name: 'Second',
+          weight: 2.5,
+          packageWeight: 0.5,
+          numberPackage: 1,
+          price: 7.25,
+        ),
+      ];
+      final occurrence = _occurrence(2, products: products);
+      final plan = LegacyInvoiceOccurrenceImportPlanner(currency: _currency)
+          .plan(
+            preflight: _preflight([occurrence]),
+            partyResolutions: _resolutions([occurrence]),
+          );
+      final lines = plan.ready.single.draft!.lines;
+
+      expect(lines.map((line) => line.productName), ['First', 'Second']);
+      expect(lines.map((line) => line.lineIndex), [0, 1]);
+      expect(lines[0].sourceJson, contains('"weight" : 10.00'));
+      expect(lines[0].sourceJson, contains('"price" : 5.0'));
+      expect(lines[0].sourceJson, contains('"legacyExtra" : {"keep" : true}'));
+      expect(
+        (jsonDecode(lines[0].sourceJson!) as Map)['legacyLineIndex'],
+        0,
+      );
+      expect(
+        (jsonDecode(lines[1].sourceJson!) as Map)['legacyLineIndex'],
+        1,
+      );
+    },
+  );
+
+  test('rejects malformed, missing, or model-mismatched raw product fragments', () {
+    final invoice = _invoice();
+    final rawVariants = [
+      '{"id":"legacy-id","products":[{broken}]}',
+      '{"id":"legacy-id","products":[]}',
+      '{"id":"legacy-id","products":[{"name":"Different","weight":10,"packageWeight":0,"numberPackage":0,"price":5}]}',
+    ];
+
+    for (final raw in rawVariants) {
+      final occurrence = _occurrence(0, rawJson: raw);
+      expect(
+        () => LegacyInvoiceOccurrenceImportPlanner(currency: _currency).plan(
+          preflight: _preflight([occurrence]),
+          partyResolutions: _resolutions([occurrence]),
+        ),
+        throwsArgumentError,
+      );
+    }
+    expect(invoice.products, hasLength(1));
+  });
 
   test('holds a preflight occurrence and preserves its findings', () {
     final occurrence = _occurrence(
