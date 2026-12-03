@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:arqamy/core/services/legacy_invoice_party_resolution_planner.dart';
 import 'package:arqamy/core/services/legacy_invoice_preflight_service.dart';
 import 'package:arqamy/core/services/legacy_invoice_source_occurrence_identity.dart';
@@ -219,7 +221,6 @@ void main() {
   );
 
   test('rejects malformed, missing, or model-mismatched raw product fragments', () {
-    final invoice = _invoice();
     final rawVariants = [
       '{"id":"legacy-id","products":[{broken}]}',
       '{"id":"legacy-id","products":[]}',
@@ -236,7 +237,6 @@ void main() {
         throwsArgumentError,
       );
     }
-    expect(invoice.products, hasLength(1));
   });
 
   test('holds a preflight occurrence and preserves its findings', () {
