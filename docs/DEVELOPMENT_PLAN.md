@@ -2,7 +2,7 @@
 
 **Repository:** `Ahmednahrawy/arqamy`  
 **Branch:** `main`  
-**Current main baseline:** `ce849d2` — occurrence-aware legacy invoice import planner and integrity validation; Drift schema version **8**. Owner reports CI green after the occurrence-aware planner tests.  
+**Current main baseline:** `1fe16c6` — occurrence-aware invoice mapper preserves exact raw product-line fragments; Drift schema version **8**. Owner reports focused tests and `flutter analyze` green.  
 **Product direction:** Global, modular business management SaaS  
 **Status:** Approved roadmap — implementation remains phase-gated and requires separate approval for code/schema changes
 
@@ -45,7 +45,7 @@ iOS, Windows, and macOS remain future platform targets.
 
 ## 2. Current repository baseline
 
-**Verified baseline:** `main` at `ce849d2` (2026-12-02); Drift schema version **8**.
+**Verified baseline:** `main` at `1fe16c6` (2026-12-04); Drift schema version **8**.
 
 The repository currently contains:
 
@@ -67,7 +67,7 @@ The completed engineering work is recorded in [`finished_tasks.md`](finished_tas
 
 ### Current architecture boundary
 
-The legacy invoice store is **not yet migrated**. Drift currently supports the ledger/customer foundation and migration-review journal, but ordinary invoice reads and writes still use SharedPreferences. The newer D4 preflight service reports duplicate invoice IDs and serials as non-blocking findings while preserving distinct source occurrences. The older `LedgerImportPlanner` remains unsafe for production migration: it still uses `saved_invoices/{invoice.id}` as its source key and holds duplicate IDs. Do not remove that hold or enable this legacy planner as a workaround. The new read-only `LegacyInvoiceOccurrenceImportPlanner` uses the complete immutable source-occurrence identity and records migration/preflight/mapping-contract versions. It is not an executor. Its invoice-level `sourceJson` preserves the exact raw occurrence fragment, but line-level `sourceJson` still comes from the older model-based mapper and is re-serialized; a source-fragment-aware mapper is the next bounded step. Do not connect the old planner/executor to production migration.
+The legacy invoice store is **not yet migrated**. Drift currently supports the ledger/customer foundation and migration-review journal, but ordinary invoice reads and writes still use SharedPreferences. The newer D4 preflight service reports duplicate invoice IDs and serials as non-blocking findings while preserving distinct source occurrences. The older `LedgerImportPlanner` remains unsafe for production migration: it still uses `saved_invoices/{invoice.id}` as its source key and holds duplicate IDs. Do not remove that hold or enable this legacy planner as a workaround. The new read-only `LegacyInvoiceOccurrenceImportPlanner` uses the complete immutable source-occurrence identity and records migration/preflight/mapping-contract versions. It is not an executor. Its invoice-level `sourceJson` preserves the exact raw occurrence fragment, and its line-level `sourceJson` now preserves each exact raw product fragment, including unknown fields, numeric representation, nested values, whitespace, and source order. The mapper validates fragment count and required values against the preflighted model. Mapping contract version is 2. Do not connect the old planner/executor to production migration.
 
 ### Open high-priority risks
 
@@ -250,7 +250,7 @@ Remaining tasks, in dependency order:
 1. Review and approve the updated [`DRIFT_MIGRATION_DESIGN.md`](DRIFT_MIGRATION_DESIGN.md) as the current design baseline.
 2. Add an independently recoverable/exportable snapshot path and a tested restore procedure.
 3. Design the **migration execution journal** separately from the already implemented party-review decision journal.
-4. Implement the D4 occurrence-aware mapper/planner and import idempotency against the complete source-occurrence key and immutable snapshot/migration version. Retire `saved_invoices/{invoice.id}` as the sole migration identity; do not relax the old planner's duplicate-ID hold until the replacement is proven safe.
+4. Implement occurrence-key import idempotency against the complete source-occurrence key and immutable snapshot/migration version. The read-only occurrence-aware mapper/planner is implemented; execution remains separate. Retire `saved_invoices/{invoice.id}` as the sole migration identity; do not relax the old planner's duplicate-ID hold until the replacement is proven safe.
 5. Carry the approved I3 findings and dispositions through mapping and execution so held records remain traceable and recoverable; do not re-infer or auto-correct source values.
 6. Implement invoice-plus-lines-plus-occurrence-mapping as one atomic transaction, with retry-safe execution and failure-injection tests.
 7. Reconcile every source occurrence, invoice, line, historical amount, party link, and database integrity result.
@@ -549,11 +549,10 @@ Do not create speculative infrastructure for future modules before a concrete de
 
 ## 8. Immediate next sequence
 
-The D4 schema v8 foundation, I3 preflight rules, and first read-only occurrence-aware planner are implemented. The planner validates snapshot consistency and occurrence/party-decision alignment, preserves exact invoice raw JSON and processing-version metadata, and keeps duplicate legacy IDs as separate occurrences. The owner reports CI green for this planner stage.
+The D4 schema v8 foundation, I3 preflight rules, occurrence-aware planner, and source-fragment-aware mapper are implemented. The mapper preserves exact invoice and product-line JSON, validates line fragments against the preflighted model, and keeps duplicate legacy IDs as separate occurrences. The owner reports 8 focused planner tests passed, formatting unchanged, and `flutter analyze` clean for the mapper stage.
 
-1. Implement the next bounded step: source-fragment-aware mapping, including exact raw JSON preservation for each product-line fragment rather than serializing decoded model objects.
-2. Add focused tests for raw line evidence, unknown line fields, line ordering, malformed/missing line fragments, and consistency between raw fragments and the already-preflighted model.
-3. Keep execution-journal writes, idempotent import execution, atomic invoice-plus-lines-plus-occurrence-mapping transactions, durable recovery, independent snapshot export/restore, and reconciliation as separate stages.
+1. Define occurrence-aware import idempotency and the execution-journal state model without connecting the production executor.
+2. Keep execution-journal writes, atomic invoice-plus-lines-plus-occurrence-mapping transactions, durable recovery, independent snapshot export/restore, and reconciliation as separate stages.
 4. Do not alter the operational SharedPreferences source, connect the old ID-keyed executor, or perform cutover without separate explicit approval.
 
 Security-key remediation remains a parallel open risk and must not be represented as complete.
