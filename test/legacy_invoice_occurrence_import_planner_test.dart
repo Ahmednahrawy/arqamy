@@ -204,8 +204,8 @@ void main() {
           );
       final lines = plan.ready.single.draft!.lines;
 
-      expect(lines.map((line) => line.productName), ['First', 'Second']);
-      expect(lines.map((line) => line.lineIndex), [0, 1]);
+      expect(lines.map((line) => line.productName).toList(), ['First', 'Second']);
+      expect(lines.map((line) => line.lineIndex).toList(), [0, 1]);
       expect(lines[0].sourceJson, contains('"weight" : 10.00'));
       expect(lines[0].sourceJson, contains('"price" : 5.0'));
       expect(lines[0].sourceJson, contains('"legacyExtra" : {"keep" : true}'));
