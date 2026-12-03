@@ -64,7 +64,7 @@ This file records completed engineering work removed from the active roadmap. Co
 - [x] Preserved the distinction between the newer occurrence-aware D4 preflight path and the older ID-keyed `LedgerImportPlanner`.
 - [x] Owner reports GitHub CI green after the I3.12 changes.
 
-**Boundary:** The occurrence-aware planner is read-only. It does not implement source-fragment-aware line mapping, execution-journal operations, atomic invoice-and-lines import, durable execution/recovery, reconciliation, independent snapshot export/restore, or cutover. The older `LedgerImportPlanner.legacyRecordKeyFor` still returns `saved_invoices/{invoice.id}` and must not be treated as safe for duplicate source occurrences.
+**Boundary:** The occurrence-aware planner and mapper are read-only. They do not implement execution-journal operations, atomic invoice-and-lines import, durable execution/recovery, reconciliation, independent snapshot export/restore, or cutover. The older `LedgerImportPlanner.legacyRecordKeyFor` still returns `saved_invoices/{invoice.id}` and must not be treated as safe for duplicate source occurrences.
 
 ## 6. Read-only occurrence-aware invoice import planner
 
@@ -107,7 +107,6 @@ The following remain active roadmap items and must not be treated as finished:
 - Historical Git cleanup for exposed signing material.
 - Independently recoverable/exportable raw migration snapshot and restore.
 - Migration execution journal (separate from the party-review journal).
-- Source-fragment-aware mapper preserving exact raw product-line fragments.
 - Production occurrence-key-based execution path and durable held-record quarantine; the older `LedgerImportPlanner` remains ID-keyed and is not safe for duplicate source occurrences.
 - Transactional, resumable invoice/line import into Drift.
 - Executable source-to-destination reconciliation and formal acceptance.
