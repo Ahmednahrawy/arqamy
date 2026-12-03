@@ -128,6 +128,211 @@ class LedgerInvoiceDraft {
       issuedAt: issuedAt,
     );
   }
+
+  List<String> _extractAndValidateProductFragments(
+    String rawInvoiceJson,
+    legacy.Invoice invoice,
+  ) {
+    late final Object? decoded;
+    try {
+      decoded = jsonDecode(rawInvoiceJson);
+    } on FormatException {
+      throw ArgumentError('Raw invoice source is not valid JSON.');
+    }
+    if (decoded is! Map || decoded['products'] is! List) {
+      throw ArgumentError('Raw invoice source must contain a products array.');
+    }
+
+    final productsStart = _findTopLevelFieldValueStart(
+      rawInvoiceJson,
+      'products',
+    );
+    if (productsStart < 0 || rawInvoiceJson[productsStart] != '[') {
+      throw ArgumentError('Raw invoice source is missing its products array.');
+    }
+
+    final fragments = _arrayElementFragments(rawInvoiceJson, productsStart);
+    final decodedProducts = decoded['products'] as List;
+    if (fragments.length != invoice.products.length ||
+        decodedProducts.length != invoice.products.length) {
+      throw ArgumentError(
+        'Raw product fragment count does not match the preflighted invoice.',
+      );
+    }
+
+    for (var index = 0; index < fragments.length; index++) {
+      final rawProduct = decodedProducts[index];
+      final expected = invoice.products[index];
+      if (rawProduct is! Map ||
+          rawProduct['name'] != expected.name ||
+          rawProduct['weight'] is! num ||
+          !(rawProduct['weight'] as num).isFinite ||
+          (rawProduct['weight'] as num).toDouble() != expected.weight ||
+          rawProduct['packageWeight'] is! num ||
+          !(rawProduct['packageWeight'] as num).isFinite ||
+          (rawProduct['packageWeight'] as num).toDouble() !=
+              expected.packageWeight ||
+          rawProduct['numberPackage'] is! int ||
+          rawProduct['numberPackage'] != expected.numberPackage ||
+          rawProduct['price'] is! num ||
+          !(rawProduct['price'] as num).isFinite ||
+          (rawProduct['price'] as num).toDouble() != expected.price) {
+        throw ArgumentError(
+          'Raw product fragment at index $index does not match the preflighted model.',
+        );
+      }
+    }
+
+    return List.unmodifiable(fragments);
+  }
+
+  int _findTopLevelFieldValueStart(String raw, String fieldName) {
+    var index = _skipWhitespace(raw, 0);
+    if (index >= raw.length || raw[index] != '{') return -1;
+    index++;
+
+    while (index < raw.length) {
+      index = _skipWhitespace(raw, index);
+      if (index >= raw.length || raw[index] == '}') return -1;
+      if (raw[index] != '"') return -1;
+
+      final keyEnd = _scanStringEnd(raw, index);
+      final key = jsonDecode(raw.substring(index, keyEnd));
+      index = _skipWhitespace(raw, keyEnd);
+      if (index >= raw.length || raw[index] != ':') return -1;
+      final valueStart = _skipWhitespace(raw, index + 1);
+      final valueEnd = _scanValueEnd(raw, valueStart);
+      if (key == fieldName) return valueStart;
+
+      index = _skipWhitespace(raw, valueEnd);
+      if (index < raw.length && raw[index] == ',') {
+        index++;
+      } else {
+        return -1;
+      }
+    }
+    return -1;
+  }
+
+  List<String> _arrayElementFragments(String raw, int arrayStart) {
+    final arrayEnd = _scanCompositeEnd(raw, arrayStart);
+    if (arrayEnd < 0) {
+      throw ArgumentError('Raw products array is malformed.');
+    }
+
+    final fragments = <String>[];
+    var index = arrayStart + 1;
+    while (index < arrayEnd - 1) {
+      index = _skipWhitespace(raw, index);
+      if (index >= arrayEnd - 1) break;
+
+      final valueEnd = _scanValueEnd(raw, index);
+      var fragmentEnd = valueEnd;
+      while (fragmentEnd > index &&
+          _isWhitespace(raw.codeUnitAt(fragmentEnd - 1))) {
+        fragmentEnd--;
+      }
+      if (fragmentEnd <= index) {
+        throw ArgumentError('Raw product fragment is empty.');
+      }
+      fragments.add(raw.substring(index, fragmentEnd));
+
+      index = _skipWhitespace(raw, valueEnd);
+      if (index < arrayEnd - 1 && raw[index] == ',') {
+        index++;
+      } else if (index < arrayEnd - 1) {
+        throw ArgumentError('Raw products array has invalid separators.');
+      }
+    }
+    return fragments;
+  }
+
+  int _scanValueEnd(String raw, int start) {
+    if (start >= raw.length) {
+      throw ArgumentError('Unexpected end of raw JSON.');
+    }
+    if (raw[start] == '"') return _scanStringEnd(raw, start);
+    if (raw[start] == '{' || raw[start] == '[') {
+      final end = _scanCompositeEnd(raw, start);
+      if (end < 0) throw ArgumentError('Raw JSON value is malformed.');
+      return end;
+    }
+
+    var index = start;
+    while (index < raw.length &&
+        raw[index] != ',' &&
+        raw[index] != ']' &&
+        raw[index] != '}' &&
+        !_isWhitespace(raw.codeUnitAt(index))) {
+      index++;
+    }
+    return index;
+  }
+
+  int _scanStringEnd(String raw, int start) {
+    var index = start + 1;
+    var escaped = false;
+    while (index < raw.length) {
+      final character = raw[index];
+      if (escaped) {
+        escaped = false;
+      } else if (character == r'\\') {
+        escaped = true;
+      } else if (character == '"') {
+        return index + 1;
+      }
+      index++;
+    }
+    throw ArgumentError('Raw JSON string is unterminated.');
+  }
+
+  int _scanCompositeEnd(String raw, int start) {
+    final stack = <String>[];
+    var inString = false;
+    var escaped = false;
+    for (var index = start; index < raw.length; index++) {
+      final character = raw[index];
+      if (inString) {
+        if (escaped) {
+          escaped = false;
+        } else if (character == r'\\') {
+          escaped = true;
+        } else if (character == '"') {
+          inString = false;
+        }
+        continue;
+      }
+
+      if (character == '"') {
+        inString = true;
+      } else if (character == '{' || character == '[') {
+        stack.add(character);
+      } else if (character == '}' || character == ']') {
+        if (stack.isEmpty) return -1;
+        final opening = stack.removeLast();
+        if ((opening == '{' && character != '}') ||
+            (opening == '[' && character != ']')) {
+          return -1;
+        }
+        if (stack.isEmpty) return index + 1;
+      }
+    }
+    return -1;
+  }
+
+  int _skipWhitespace(String raw, int start) {
+    var index = start;
+    while (index < raw.length && _isWhitespace(raw.codeUnitAt(index))) {
+      index++;
+    }
+    return index;
+  }
+
+  bool _isWhitespace(int codeUnit) =>
+      codeUnit == 0x20 ||
+      codeUnit == 0x0A ||
+      codeUnit == 0x0D ||
+      codeUnit == 0x09;
 }
 
 class LedgerInvoiceMapper {
@@ -137,13 +342,19 @@ class LedgerInvoiceMapper {
 
   /// Creates an in-memory ledger draft; it does not persist or migrate data.
   ///
-  /// The existing model has already decoded the stored JSON, so [sourceJson]
-  /// is a snapshot from its serializer rather than the original JSON bytes.
-  /// Legacy amounts stay in decimal text fields and are not converted to minor
-  /// units without an explicitly resolved currency.
+  /// When [rawInvoiceJson] is supplied, it is authoritative source evidence:
+  /// each product line retains its exact JSON fragment, including unknown
+  /// fields and original number formatting. The fragments are checked against
+  /// the already-preflighted model before a draft is created.
+  ///
+  /// Without [rawInvoiceJson], this remains the compatibility mapper and
+  /// serializes the decoded model. Legacy amounts stay in decimal text fields
+  /// and are not converted to minor units without an explicitly resolved
+  /// currency.
   LedgerInvoiceDraft fromExistingInvoice(
     legacy.Invoice invoice, {
     required String sourceRecordKey,
+    String? rawInvoiceJson,
   }) {
     if (sourceRecordKey.trim().isEmpty) {
       throw ArgumentError.value(
@@ -152,6 +363,10 @@ class LedgerInvoiceMapper {
         'Must identify a specific legacy collection occurrence.',
       );
     }
+
+    final rawProductFragments = rawInvoiceJson == null
+        ? null
+        : _extractAndValidateProductFragments(rawInvoiceJson, invoice);
 
     final legacyAction = invoice.invoiceAction;
     final action = switch (InvoiceAction.tryParse(legacyAction)) {
@@ -167,7 +382,7 @@ class LedgerInvoiceMapper {
       serial: invoice.invoiceSerial,
       legacyRecordKey: sourceRecordKey,
       legacyInvoiceId: invoice.id,
-      sourceJson: jsonEncode(invoice.toJson()),
+      sourceJson: rawInvoiceJson ?? jsonEncode(invoice.toJson()),
       action: action,
       legacyAction: legacyAction,
       legacyTotalValue: invoice.totalCost.toString(),
@@ -175,12 +390,16 @@ class LedgerInvoiceMapper {
       legacyRemainingValue: invoice.rest.toString(),
       lines: [
         for (var index = 0; index < invoice.products.length; index++)
-          _mapLine(invoice, index),
+          _mapLine(invoice, index, rawProductFragments?[index]),
       ],
     );
   }
 
-  LedgerInvoiceLineDraft _mapLine(legacy.Invoice invoice, int index) {
+  LedgerInvoiceLineDraft _mapLine(
+    legacy.Invoice invoice,
+    int index,
+    String? rawSourceJson,
+  ) {
     final product = invoice.products[index];
     return LedgerInvoiceLineDraft(
       id: _uuid.v4(),
@@ -190,13 +409,15 @@ class LedgerInvoiceMapper {
       packageWeightDecimal: product.packageWeight.toString(),
       packageCount: product.numberPackage,
       unitPriceDecimal: product.price.toString(),
-      sourceJson: jsonEncode({
-        'name': product.name,
-        'weight': product.weight,
-        'packageWeight': product.packageWeight,
-        'numberPackage': product.numberPackage,
-        'price': product.price,
-      }),
+      sourceJson:
+          rawSourceJson ??
+          jsonEncode({
+            'name': product.name,
+            'weight': product.weight,
+            'packageWeight': product.packageWeight,
+            'numberPackage': product.numberPackage,
+            'price': product.price,
+          }),
     );
   }
 }
