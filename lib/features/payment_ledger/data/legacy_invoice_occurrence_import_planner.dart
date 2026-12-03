@@ -177,6 +177,7 @@ class LegacyInvoiceOccurrenceImportPlanner {
         final base = _mapper.fromExistingInvoice(
           invoice,
           sourceRecordKey: identity.key,
+          rawInvoiceJson: occurrence.rawJson,
         );
         final lines = [
           for (var lineIndex = 0; lineIndex < base.lines.length; lineIndex++)
