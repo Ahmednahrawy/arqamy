@@ -1,6 +1,5 @@
 import 'package:arqamy/app/widgets/arqamy_bottom_bar.dart';
 import 'package:arqamy/generated/l10n.dart';
-import 'package:flutter/widgets.dart' show FontWeight;
 import 'package:flutter_localizations/flutter_localizations.dart'
     hide GlobalMaterialLocalizations, GlobalCupertinoLocalizations;
 import 'package:flutter_test/flutter_test.dart';
