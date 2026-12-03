@@ -2,8 +2,8 @@
 
 **Repository:** `Ahmednahrawy/arqamy`  
 **Branch:** `main`  
-**Last updated:** 2026-12-02  
-**Current baseline:** `ce849d2` — occurrence-aware legacy invoice import planner and integrity validation; Drift schema version 8
+**Last updated:** 2026-12-04  
+**Current baseline:** `1fe16c6` — occurrence-aware mapper preserves exact raw product-line fragments; Drift schema version 8
 
 This file records completed engineering work removed from the active roadmap. Completion means the stated scope is implemented and merged; it does not imply that adjacent roadmap work or broader production rollout is complete.
 
@@ -77,9 +77,21 @@ This file records completed engineering work removed from the active roadmap. Co
 - [x] Added focused tests for duplicate IDs, version/identity metadata, exact raw invoice JSON, preflight-held records, incomplete party decisions, mismatched occurrence order, and mismatched snapshots.
 - [x] Owner reports GitHub CI green for the occurrence-aware planner stage.
 
-**Boundary:** This is a read-only planning foundation, not a production importer. Product-line `sourceJson` still comes from the existing model-based mapper and is normalized/re-serialized; exact raw line-fragment preservation is the next mapping task. No execution-journal writes, invoice/line persistence, retry/recovery, reconciliation, source mutation, or cutover is included. The older ID-keyed planner/executor remains unsafe for duplicate source occurrences.
+**Boundary:** This is a read-only planning and mapping foundation, not a production importer. No execution-journal writes, invoice/line persistence, retry/recovery, reconciliation, source mutation, or cutover is included. The older ID-keyed planner/executor remains unsafe for duplicate source occurrences.
 
-## 7. Other merged application updates
+## 7. Source-fragment-aware occurrence mapper
+
+- [x] Extended `LedgerInvoiceMapper.fromExistingInvoice` to accept the exact raw invoice occurrence JSON while preserving the existing model-only compatibility path.
+- [x] Added bounded JSON-fragment scanning to extract each original product object without decoding and re-serializing it, preserving whitespace, numeric spelling, unknown fields, nested values, and source order.
+- [x] Validated raw product-fragment count and required product values (`name`, `weight`, `packageWeight`, `numberPackage`, and `price`) against the already-preflighted invoice model; malformed/missing arrays and model mismatches are rejected.
+- [x] Updated the occurrence-aware planner to pass the exact raw occurrence JSON into the mapper and preserve each line fragment in `sourceJson`.
+- [x] Bumped the mapping-contract version to 2.
+- [x] Added focused tests for exact raw line fragments, unknown nested fields, numeric representation, source order/line indexes, malformed or missing product arrays, and raw/model mismatch.
+- [x] Owner reports `dart format` unchanged, focused planner tests **8 passed**, and `flutter analyze` with no issues.
+
+**Boundary:** Mapping remains read-only. It does not persist invoices or lines, write the execution journal, implement import idempotency/recovery, reconcile destination data, mutate SharedPreferences, or perform cutover.
+
+## 8. Other merged application updates
 
 - [x] Added Android WhatsApp PDF and Excel sharing support in the main-branch update preceding D3.2 integration.
 - [x] Updated Arabic and English localization resources in the main-branch update preceding D3.2 integration.
