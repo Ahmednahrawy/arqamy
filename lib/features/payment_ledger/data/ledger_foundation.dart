@@ -365,7 +365,7 @@ class LedgerInvoiceMapper {
       final character = raw[index];
       if (escaped) {
         escaped = false;
-      } else if (character == r'\\') {
+      } else if (character.codeUnitAt(0) == 0x5C) {
         escaped = true;
       } else if (character == '"') {
         return index + 1;
@@ -384,7 +384,7 @@ class LedgerInvoiceMapper {
       if (inString) {
         if (escaped) {
           escaped = false;
-        } else if (character == r'\\') {
+        } else if (character.codeUnitAt(0) == 0x5C) {
           escaped = true;
         } else if (character == '"') {
           inString = false;
