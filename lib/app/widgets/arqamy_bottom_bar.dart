@@ -2,13 +2,7 @@ import 'package:arqamy/generated/l10n.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Top-level destinations for the main bottom navigation bar.
-enum MainNavTab {
-  invoices,
-  expenses,
-  inventory,
-  customers,
-  reports,
-}
+enum MainNavTab { invoices, expenses, inventory, customers, reports }
 
 /// Bottom navigation bar matching the Arqamy 5-tab layout.
 class ArqamyBottomBar extends StatelessWidget {
@@ -164,7 +158,7 @@ class _BottomBarButton extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 12,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                   color: color,
                   height: 1.1,
                 ),
