@@ -2,7 +2,7 @@
 
 **Repository:** `Ahmednahrawy/arqamy`  
 **Branch:** `main`  
-**Current main baseline:** D4 occurrence-aware mapper, schema-v8 execution journal, occurrence-level atomic invoice importer, verified raw-snapshot export/staging restore, and read-only source-to-destination occurrence reconciliation are implemented. Owner reports CI green for the reconciliation stage; Drift schema version **8**.  
+**Current main baseline:** D4 occurrence-aware mapper, schema-v8 execution journal, occurrence-level atomic invoice importer, verified raw-snapshot export/staging restore, read-only source-to-destination occurrence reconciliation, and immutable migration evidence-bundle export/staging restore are implemented. Owner reports CI green for the evidence-bundle stage; Drift schema version **8**.  
 **Product direction:** Global, modular business management SaaS  
 **Status:** Approved roadmap — implementation remains phase-gated and requires separate approval for code/schema changes
 
@@ -73,7 +73,7 @@ The legacy invoice store is **not yet migrated**. Drift currently supports the l
 
 - The exposed Android upload-key incident is not closed: Google Play confirmation of the replacement upload key, replacement-key release verification, and historical Git cleanup remain pending. See [`SECURITY_REMEDIATION_STATUS.md`](SECURITY_REMEDIATION_STATUS.md).
 - The current SharedPreferences invoice format remains a single serialized value and is not yet the authoritative-data migration target.
-- The snapshot service supports an independently exported package containing the exact raw snapshot and its manifest, with digest/length verification and restore into a separate staging directory. The package does not yet bundle preflight reports, party-review decisions, occurrence indexes, or execution-journal checkpoints; those evidence exports remain required in the complete migration runbook before cutover.
+- The snapshot service exports the exact raw snapshot and manifest. The evidence-bundle service now packages that snapshot with preflight findings, source-occurrence index, linked D3 party-review run/occurrences/decisions, D4 execution run/occurrences/attempts/events/mappings, and reconciliation report. Each component is verified by SHA-256 and byte length; restore validates package metadata and occurrence coverage before staging into a separate directory. Formal owner acceptance remains outstanding.
 - Invoice-level historical `paid` and `rest` aggregates must not be converted into cash events or allocations without separate evidence and authorization.
 - The read-only reconciliation service checks source occurrence identity and coverage, journal and attempt state, destination invoice/line content and fingerprints, party/account references, unexpected allocations, and SQLite/foreign-key integrity. It produces an auditable report but does not constitute formal owner acceptance or authorize cutover.
 - The Drift import path still needs a production invoice repository, lifecycle integration, a complete evidence bundle, formal owner acceptance, and a post-cutover rollback strategy.
@@ -258,7 +258,7 @@ Remaining tasks, in dependency order:
 8. Define and test post-cutover rollback/recovery for writes created after cutover.
 9. Implement a Drift-backed invoice repository behind an application-facing interface.
 10. Integrate all invoice lifecycle operations with one authoritative repository.
-11. Complete export of the preflight report, occurrence index, D3 party-review evidence, and D4 execution-journal checkpoint as a recoverable evidence bundle.
+11. [x] Complete export of the preflight report, occurrence index, D3 party-review evidence, D4 execution-journal checkpoint, and reconciliation report as a verifiable evidence bundle with separate staging restore.
 12. Obtain explicit owner acceptance of reconciliation before a separately approved cutover.
 13. Retain the raw source snapshot and migration evidence for the agreed recovery period.
 
@@ -553,14 +553,13 @@ Do not create speculative infrastructure for future modules before a concrete de
 
 The D4 schema v8 foundation, I3 preflight rules, occurrence-aware planner, source-fragment-aware mapper, occurrence-aware execution-journal repository, atomic importer, and raw-snapshot export/staging-restore path are implemented. The mapper preserves exact invoice and product-line JSON; the importer verifies the actual snapshot bytes and source occurrence, revalidates the active claim and effective party decision, and commits the invoice, ordered lines, successful attempt, imported occurrence projection, and unique mapping in one Drift transaction. The snapshot package preserves the exact raw source bytes and manifest and verifies the exported/restored bytes by digest and length. The owner reports CI green for the snapshot export/restore stage.
 
-1. Implement complete occurrence-based reconciliation and explicit owner-acceptance evidence.
-2. Export and verify the remaining migration evidence bundle (preflight report, occurrence index, party-review decisions, and execution-journal checkpoint) as required by the approved recovery runbook.
-3. Integrate a Drift-backed operational invoice repository and define post-cutover rollback/recovery.
-4. Keep SharedPreferences unchanged, do not connect the old ID-keyed executor, and do not perform cutover without separate explicit approval.
+1. Review the exported evidence bundle and reconciliation report; record formal owner acceptance only after reviewing a real migration run.
+2. Integrate a Drift-backed operational invoice repository and define post-cutover rollback/recovery.
+3. Keep SharedPreferences unchanged, do not connect the old ID-keyed executor, and do not perform cutover without separate explicit approval.
 
 Security-key remediation remains a parallel open risk and must not be represented as complete.
 
-**Current migration milestone:** A testable atomic occurrence import primitive and independently recoverable raw-snapshot package are implemented. This is not production migration authorization: complete evidence export, reconciliation, operational repository integration, formal acceptance, and separately approved cutover remain outstanding.
+**Current migration milestone:** The atomic occurrence import primitive, independently recoverable raw-snapshot package, read-only reconciliation, and complete verifiable evidence-bundle export/staging restore are implemented. This is not production migration authorization: formal owner acceptance, operational repository integration, post-cutover recovery, and separately approved cutover remain outstanding.
 
 ---
 
