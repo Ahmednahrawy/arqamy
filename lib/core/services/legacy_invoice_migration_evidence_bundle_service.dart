@@ -55,10 +55,17 @@ class LegacyInvoiceMigrationEvidenceBundleService {
         preflight.snapshotSha256 != digest ||
         reconciliation.runId != runId ||
         reconciliation.snapshotSha256 != digest) {
-      throw StateError('Snapshot, preflight, and reconciliation evidence do not match.');
+      throw StateError(
+        'Snapshot, preflight, and reconciliation evidence do not match.',
+      );
     }
     final snapshotManifest = await snapshot.manifestFile.readAsBytes();
-    _validateSnapshot(snapshotManifest, raw, p.basename(snapshot.rawFile.path), digest);
+    _validateSnapshot(
+      snapshotManifest,
+      raw,
+      p.basename(snapshot.rawFile.path),
+      digest,
+    );
 
     final evidence = await _readJournal(runId);
     final d4 = evidence.d4Run;
@@ -72,7 +79,8 @@ class LegacyInvoiceMigrationEvidenceBundleService {
         evidence.d3Run['run_id'] != d3RunId ||
         evidence.d3Run['snapshot_sha256'] != digest ||
         evidence.d3Run['migration_version'] != d4['migration_version'] ||
-        evidence.d3Run['occurrence_identity_version'] != d4['occurrence_identity_version'] ||
+        evidence.d3Run['occurrence_identity_version'] !=
+            d4['occurrence_identity_version'] ||
         evidence.d3Run['preflight_version'] != d4['preflight_version']) {
       throw StateError('Linked D3 party-review run is missing or mismatched.');
     }
@@ -81,19 +89,30 @@ class LegacyInvoiceMigrationEvidenceBundleService {
       throw StateError('Preflight, D3, and D4 occurrence counts differ.');
     }
 
-    final d3 = {for (final row in evidence.d3Occurrences) row['source_occurrence_key']: row};
-    final d4Rows = {for (final row in evidence.d4Occurrences) row['source_occurrence_key']: row};
+    final d3 = {
+      for (final row in evidence.d3Occurrences)
+        row['source_occurrence_key']: row,
+    };
+    final d4Rows = {
+      for (final row in evidence.d4Occurrences)
+        row['source_occurrence_key']: row,
+    };
     for (final item in preflight.occurrences) {
       final key = item.sourceOccurrenceIdentity.key;
       final partyRow = d3[key];
       final importRow = d4Rows[key];
-      if (partyRow == null || importRow == null ||
+      if (partyRow == null ||
+          importRow == null ||
           partyRow['source_index'] != item.sourceIndex ||
           importRow['source_index'] != item.sourceIndex ||
-          partyRow['record_sha256'] != item.sourceOccurrenceIdentity.recordSha256 ||
-          importRow['record_sha256'] != item.sourceOccurrenceIdentity.recordSha256 ||
+          partyRow['record_sha256'] !=
+              item.sourceOccurrenceIdentity.recordSha256 ||
+          importRow['record_sha256'] !=
+              item.sourceOccurrenceIdentity.recordSha256 ||
           importRow['preflight_classification'] != item.classification.name) {
-        throw StateError('Occurrence identity differs between preflight, D3, and D4.');
+        throw StateError(
+          'Occurrence identity differs between preflight, D3, and D4.',
+        );
       }
     }
 
@@ -135,11 +154,17 @@ class LegacyInvoiceMigrationEvidenceBundleService {
     ];
 
     await destinationDirectory.create(recursive: true);
-    final safeRunId = sha256.convert(utf8.encode(runId)).toString().substring(0, 16);
+    final safeRunId = sha256
+        .convert(utf8.encode(runId))
+        .toString()
+        .substring(0, 16);
     final name = 'legacy-invoice-evidence-' + safeRunId + '-' + digest;
     final destination = Directory(p.join(destinationDirectory.path, name));
-    if (await destination.exists()) throw StateError('Evidence bundle already exists.');
-    final temporary = await destinationDirectory.createTemp('.evidence-bundle-');
+    if (await destination.exists())
+      throw StateError('Evidence bundle already exists.');
+    final temporary = await destinationDirectory.createTemp(
+      '.evidence-bundle-',
+    );
     try {
       for (final entry in components.entries) {
         final file = File(p.join(temporary.path, entry.key));
@@ -147,7 +172,8 @@ class LegacyInvoiceMigrationEvidenceBundleService {
         await file.writeAsBytes(entry.value, flush: true);
         final written = await file.readAsBytes();
         if (written.length != entry.value.length ||
-            sha256.convert(written).toString() != sha256.convert(entry.value).toString()) {
+            sha256.convert(written).toString() !=
+                sha256.convert(entry.value).toString()) {
           throw StateError('Evidence component write verification failed.');
         }
       }
@@ -168,7 +194,9 @@ class LegacyInvoiceMigrationEvidenceBundleService {
         'components': entries,
       };
       final manifestBytes = _json(manifest);
-      await File(p.join(temporary.path, _manifestName)).writeAsBytes(manifestBytes, flush: true);
+      await File(
+        p.join(temporary.path, _manifestName),
+      ).writeAsBytes(manifestBytes, flush: true);
       final completed = await temporary.rename(destination.path);
       final manifestFile = File(p.join(completed.path, _manifestName));
       return LegacyInvoiceMigrationEvidenceBundle(
@@ -176,7 +204,9 @@ class LegacyInvoiceMigrationEvidenceBundleService {
         snapshotSha256: digest,
         bundleDirectory: completed,
         manifestFile: manifestFile,
-        manifestSha256: sha256.convert(await manifestFile.readAsBytes()).toString(),
+        manifestSha256: sha256
+            .convert(await manifestFile.readAsBytes())
+            .toString(),
         componentCount: entries.length,
       );
     } finally {
@@ -189,8 +219,10 @@ class LegacyInvoiceMigrationEvidenceBundleService {
     required Directory stagingDirectory,
   }) async {
     if (p.basename(manifestFile.path) != _manifestName ||
-        p.equals(p.normalize(manifestFile.parent.absolute.path),
-            p.normalize(stagingDirectory.absolute.path))) {
+        p.equals(
+          p.normalize(manifestFile.parent.absolute.path),
+          p.normalize(stagingDirectory.absolute.path),
+        )) {
       throw ArgumentError('Restore requires a separate staging directory.');
     }
     final manifestBytes = await manifestFile.readAsBytes();
@@ -212,12 +244,18 @@ class LegacyInvoiceMigrationEvidenceBundleService {
       final path = item['path'];
       final digest = item['sha256'];
       final length = item['byteLength'];
-      if (path is! String || path.isEmpty || p.posix.isAbsolute(path) ||
-          p.posix.normalize(path) != path || path.startsWith('..') ||
+      if (path is! String ||
+          path.isEmpty ||
+          p.posix.isAbsolute(path) ||
+          p.posix.normalize(path) != path ||
+          path.startsWith('..') ||
           RegExp(r'^[A-Za-z]:').hasMatch(path) ||
           path.contains(String.fromCharCode(92)) ||
-          digest is! String || !RegExp(r'^[a-f0-9]{64}$').hasMatch(digest) ||
-          length is! int || length < 0 || entries.containsKey(path)) {
+          digest is! String ||
+          !RegExp(r'^[a-f0-9]{64}$').hasMatch(digest) ||
+          length is! int ||
+          length < 0 ||
+          entries.containsKey(path)) {
         throw StateError('Invalid component metadata.');
       }
       entries[path] = item;
@@ -235,15 +273,19 @@ class LegacyInvoiceMigrationEvidenceBundleService {
       'execution/mappings.json',
       'reconciliation/report.json',
     };
-    final snapshotPaths = entries.keys.where((path) => path.startsWith('snapshot/')).toList();
-    if (!entries.keys.toSet().containsAll(required) || snapshotPaths.length != 2) {
+    final snapshotPaths = entries.keys
+        .where((path) => path.startsWith('snapshot/'))
+        .toList();
+    if (!entries.keys.toSet().containsAll(required) ||
+        snapshotPaths.length != 2) {
       throw StateError('Evidence bundle is missing required components.');
     }
 
     final verified = <String, List<int>>{};
     for (final entry in entries.entries) {
       final file = File(p.join(manifestFile.parent.path, entry.key));
-      if (!await file.exists()) throw StateError('Evidence component is missing.');
+      if (!await file.exists())
+        throw StateError('Evidence component is missing.');
       final bytes = await file.readAsBytes();
       if (bytes.length != entry.value['byteLength'] ||
           sha256.convert(bytes).toString() != entry.value['sha256']) {
@@ -252,7 +294,9 @@ class LegacyInvoiceMigrationEvidenceBundleService {
       verified[entry.key] = bytes;
     }
     final rawPath = snapshotPaths.singleWhere((path) => path.endsWith('.raw'));
-    final snapshotManifestPath = snapshotPaths.singleWhere((path) => path.endsWith('.json'));
+    final snapshotManifestPath = snapshotPaths.singleWhere(
+      (path) => path.endsWith('.json'),
+    );
     _validateSnapshot(
       verified[snapshotManifestPath]!,
       verified[rawPath]!,
@@ -260,12 +304,20 @@ class LegacyInvoiceMigrationEvidenceBundleService {
       manifest['snapshotSha256'] as String,
     );
     if (verified[rawPath]!.length != manifest['snapshotByteLength']) {
-      throw StateError('Snapshot byte length differs from the bundle manifest.');
+      throw StateError(
+        'Snapshot byte length differs from the bundle manifest.',
+      );
     }
     final run = _map(verified['execution/run.json']!, 'D4 run');
     final preflight = _map(verified['preflight/report.json']!, 'preflight');
-    final index = _map(verified['source/occurrence-index.json']!, 'occurrence index');
-    final reconciliation = _map(verified['reconciliation/report.json']!, 'reconciliation');
+    final index = _map(
+      verified['source/occurrence-index.json']!,
+      'occurrence index',
+    );
+    final reconciliation = _map(
+      verified['reconciliation/report.json']!,
+      'reconciliation',
+    );
     final partyRun = _map(verified['party-review/run.json']!, 'D3 run');
     if (run['run_id'] != manifest['runId'] ||
         run['party_review_run_id'] != manifest['partyReviewRunId'] ||
@@ -273,14 +325,17 @@ class LegacyInvoiceMigrationEvidenceBundleService {
         partyRun['snapshot_sha256'] != manifest['snapshotSha256'] ||
         run['snapshot_sha256'] != manifest['snapshotSha256'] ||
         run['migration_version'] != manifest['migrationVersion'] ||
-        run['occurrence_identity_version'] != manifest['occurrenceIdentityVersion'] ||
+        run['occurrence_identity_version'] !=
+            manifest['occurrenceIdentityVersion'] ||
         run['preflight_version'] != manifest['preflightVersion'] ||
         run['mapping_contract_version'] != manifest['mappingContractVersion'] ||
         preflight['snapshotSha256'] != manifest['snapshotSha256'] ||
         index['snapshotSha256'] != manifest['snapshotSha256'] ||
         reconciliation['runId'] != manifest['runId'] ||
         reconciliation['snapshotSha256'] != manifest['snapshotSha256']) {
-      throw StateError('Evidence component identifiers do not match the manifest.');
+      throw StateError(
+        'Evidence component identifiers do not match the manifest.',
+      );
     }
 
     final preflightOccurrences = preflight['occurrences'];
@@ -305,7 +360,9 @@ class LegacyInvoiceMigrationEvidenceBundleService {
       final preflightItem = preflightOccurrences[i];
       final indexItem = indexOccurrences[i];
       if (preflightItem is! Map || indexItem is! Map) {
-        throw StateError('Restored occurrence index contains an invalid entry.');
+        throw StateError(
+          'Restored occurrence index contains an invalid entry.',
+        );
       }
       final key = preflightItem['sourceOccurrenceKey'];
       final sourceIndex = preflightItem['sourceIndex'];
@@ -321,15 +378,25 @@ class LegacyInvoiceMigrationEvidenceBundleService {
           d4Occurrences[i]['record_sha256'] != recordDigest ||
           d4Occurrences[i]['preflight_classification'] !=
               preflightItem['classification']) {
-        throw StateError('Restored source occurrence identity is inconsistent.');
+        throw StateError(
+          'Restored source occurrence identity is inconsistent.',
+        );
       }
     }
 
     await stagingDirectory.create(recursive: true);
-    final safeRunId = sha256.convert(utf8.encode(manifest['runId'] as String)).toString().substring(0, 16);
-    final name = 'restored-evidence-' + safeRunId + '-' + (manifest['snapshotSha256'] as String);
+    final safeRunId = sha256
+        .convert(utf8.encode(manifest['runId'] as String))
+        .toString()
+        .substring(0, 16);
+    final name =
+        'restored-evidence-' +
+        safeRunId +
+        '-' +
+        (manifest['snapshotSha256'] as String);
     final destination = Directory(p.join(stagingDirectory.path, name));
-    if (await destination.exists()) throw StateError('Staging destination already exists.');
+    if (await destination.exists())
+      throw StateError('Staging destination already exists.');
     final temporary = await stagingDirectory.createTemp('.restored-evidence-');
     try {
       for (final entry in verified.entries) {
@@ -337,7 +404,9 @@ class LegacyInvoiceMigrationEvidenceBundleService {
         await file.parent.create(recursive: true);
         await file.writeAsBytes(entry.value, flush: true);
       }
-      await File(p.join(temporary.path, _manifestName)).writeAsBytes(manifestBytes, flush: true);
+      await File(
+        p.join(temporary.path, _manifestName),
+      ).writeAsBytes(manifestBytes, flush: true);
       final completed = await temporary.rename(destination.path);
       final resultManifest = File(p.join(completed.path, _manifestName));
       return LegacyInvoiceMigrationEvidenceBundle(
@@ -345,7 +414,9 @@ class LegacyInvoiceMigrationEvidenceBundleService {
         snapshotSha256: manifest['snapshotSha256'] as String,
         bundleDirectory: completed,
         manifestFile: resultManifest,
-        manifestSha256: sha256.convert(await resultManifest.readAsBytes()).toString(),
+        manifestSha256: sha256
+            .convert(await resultManifest.readAsBytes())
+            .toString(),
         componentCount: entries.length,
       );
     } finally {
@@ -353,40 +424,66 @@ class LegacyInvoiceMigrationEvidenceBundleService {
     }
   }
 
-  Future<_EvidenceRows> _readJournal(String runId) => _database.transaction(() async {
-    final runRow = await _database.customSelect(
-      'SELECT * FROM legacy_invoice_import_runs WHERE run_id = ?',
-      variables: [Variable.withString(runId)],
-    ).getSingleOrNull();
+  Future<_EvidenceRows> _readJournal(
+    String runId,
+  ) => _database.transaction(() async {
+    final runRow = await _database
+        .customSelect(
+          'SELECT * FROM legacy_invoice_import_runs WHERE run_id = ?',
+          variables: [Variable.withString(runId)],
+        )
+        .getSingleOrNull();
     if (runRow == null) throw StateError('D4 run does not exist.');
     final d4 = runRow.data;
     final d3RunId = d4['party_review_run_id'];
     if (d3RunId is! String) throw StateError('D4 run has no D3 review run.');
-    final d3Row = await _database.customSelect(
-      'SELECT * FROM legacy_migration_runs WHERE run_id = ?',
-      variables: [Variable.withString(d3RunId)],
-    ).getSingleOrNull();
+    final d3Row = await _database
+        .customSelect(
+          'SELECT * FROM legacy_migration_runs WHERE run_id = ?',
+          variables: [Variable.withString(d3RunId)],
+        )
+        .getSingleOrNull();
     if (d3Row == null) throw StateError('D3 run does not exist.');
     Future<List<Map<String, Object?>>> rows(String sql, String id) async {
-      final result = await _database.customSelect(
-        sql,
-        variables: [Variable.withString(id)],
-      ).get();
+      final result = await _database
+          .customSelect(sql, variables: [Variable.withString(id)])
+          .get();
       return [for (final row in result) row.data];
     }
+
     return _EvidenceRows(
       d3Run: d3Row.data,
-      d3Occurrences: await rows('SELECT * FROM legacy_migration_occurrences WHERE run_id = ? ORDER BY source_index', d3RunId),
-      d3Decisions: await rows('SELECT * FROM legacy_party_review_decisions WHERE run_id = ? ORDER BY source_occurrence_key, sequence', d3RunId),
+      d3Occurrences: await rows(
+        'SELECT * FROM legacy_migration_occurrences WHERE run_id = ? ORDER BY source_index',
+        d3RunId,
+      ),
+      d3Decisions: await rows(
+        'SELECT * FROM legacy_party_review_decisions WHERE run_id = ? ORDER BY source_occurrence_key, sequence',
+        d3RunId,
+      ),
       d4Run: d4,
-      d4Occurrences: await rows('SELECT * FROM legacy_invoice_import_occurrences WHERE run_id = ? ORDER BY source_index', runId),
-      attempts: await rows('SELECT * FROM legacy_invoice_import_attempts WHERE run_id = ? ORDER BY source_occurrence_key, attempt_number', runId),
-      events: await rows('SELECT * FROM legacy_invoice_import_events WHERE run_id = ? ORDER BY occurred_at, event_id', runId),
-      mappings: await rows('SELECT * FROM legacy_invoice_occurrence_mappings WHERE import_run_id = ? ORDER BY source_occurrence_key', runId),
+      d4Occurrences: await rows(
+        'SELECT * FROM legacy_invoice_import_occurrences WHERE run_id = ? ORDER BY source_index',
+        runId,
+      ),
+      attempts: await rows(
+        'SELECT * FROM legacy_invoice_import_attempts WHERE run_id = ? ORDER BY source_occurrence_key, attempt_number',
+        runId,
+      ),
+      events: await rows(
+        'SELECT * FROM legacy_invoice_import_events WHERE run_id = ? ORDER BY occurred_at, event_id',
+        runId,
+      ),
+      mappings: await rows(
+        'SELECT * FROM legacy_invoice_occurrence_mappings WHERE import_run_id = ? ORDER BY source_occurrence_key',
+        runId,
+      ),
     );
   });
 
-  static Map<String, Object?> _preflightJson(LegacyInvoicePreflightReport report) => {
+  static Map<String, Object?> _preflightJson(
+    LegacyInvoicePreflightReport report,
+  ) => {
     'snapshotSha256': report.snapshotSha256,
     'sourceExists': report.sourceExists,
     'fatalIssue': report.fatalIssue?.name,
@@ -408,14 +505,22 @@ class LegacyInvoiceMigrationEvidenceBundleService {
           'malformedReasons': item.malformedReasons,
           'productIssueDetails': [
             for (final detail in item.productIssueDetails)
-              {'issue': detail.issue.name, 'productIndex': detail.productIndex, 'field': detail.field.name},
+              {
+                'issue': detail.issue.name,
+                'productIndex': detail.productIndex,
+                'field': detail.field.name,
+              },
           ],
-          'nonBlockingIssues': item.nonBlockingIssues.map((issue) => issue.name).toList(),
+          'nonBlockingIssues': item.nonBlockingIssues
+              .map((issue) => issue.name)
+              .toList(),
         },
     ],
   };
 
-  static Map<String, Object?> _reconciliationJson(LegacyInvoiceOccurrenceReconciliationReport report) => {
+  static Map<String, Object?> _reconciliationJson(
+    LegacyInvoiceOccurrenceReconciliationReport report,
+  ) => {
     'runId': report.runId,
     'snapshotSha256': report.snapshotSha256,
     'sourceOccurrenceCount': report.sourceOccurrenceCount,
@@ -440,7 +545,8 @@ class LegacyInvoiceMigrationEvidenceBundleService {
     ],
   };
 
-  static List<int> _json(Object value) => utf8.encode(const JsonEncoder.withIndent('  ').convert(value));
+  static List<int> _json(Object value) =>
+      utf8.encode(const JsonEncoder.withIndent('  ').convert(value));
 
   static List<Map<String, Object?>> _mapList(List<int> bytes, String label) {
     final Object? value;
@@ -452,9 +558,7 @@ class LegacyInvoiceMigrationEvidenceBundleService {
     if (value is! List || value.any((item) => item is! Map)) {
       throw StateError('Invalid list structure in ' + label + '.');
     }
-    return [
-      for (final item in value) item.cast<String, Object?>(),
-    ];
+    return [for (final item in value) item.cast<String, Object?>()];
   }
 
   static Map<String, Object?> _map(List<int> bytes, String label) {
@@ -468,7 +572,12 @@ class LegacyInvoiceMigrationEvidenceBundleService {
     return value.cast<String, Object?>();
   }
 
-  static void _validateSnapshot(List<int> manifestBytes, List<int> raw, String rawName, String digest) {
+  static void _validateSnapshot(
+    List<int> manifestBytes,
+    List<int> raw,
+    String rawName,
+    String digest,
+  ) {
     final manifest = _map(manifestBytes, 'snapshot manifest');
     if (manifest['formatVersion'] != 1 ||
         manifest['sourceKey'] != LegacyInvoiceSnapshotService.sourceKey ||
@@ -477,7 +586,9 @@ class LegacyInvoiceMigrationEvidenceBundleService {
         manifest['byteLength'] != raw.length ||
         manifest['rawFileName'] != rawName ||
         sha256.convert(raw).toString() != digest) {
-      throw StateError('Snapshot package integrity or identity validation failed.');
+      throw StateError(
+        'Snapshot package integrity or identity validation failed.',
+      );
     }
   }
 }
