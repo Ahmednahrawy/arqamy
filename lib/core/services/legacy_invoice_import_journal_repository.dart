@@ -178,6 +178,19 @@ class LegacyInvoiceImportJournalRepository {
 
       final decisions = <String, Map<String, Object?>>{};
       for (final item in plan.occurrences) {
+        final reviewOccurrence = await _database.customSelect(
+          'SELECT source_index, record_sha256 FROM legacy_migration_occurrences '
+          'WHERE run_id = ? AND source_occurrence_key = ?',
+          variables: [
+            Variable.withString(partyReviewRunId),
+            Variable.withString(item.sourceOccurrenceKey),
+          ],
+        ).getSingleOrNull();
+        if (reviewOccurrence == null ||
+            reviewOccurrence.read<int>('source_index') != item.sourceIndex ||
+            reviewOccurrence.read<String>('record_sha256') != item.recordSha256) {
+          throw ArgumentError('D3 party-review occurrence identity does not match the import plan.');
+        }
         final decisionId = partyReviewDecisionIds[item.sourceOccurrenceKey];
         if (decisionId == null) continue;
         final decision = await _database.customSelect(
