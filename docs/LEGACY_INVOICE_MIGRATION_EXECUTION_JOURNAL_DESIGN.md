@@ -648,7 +648,7 @@ This implementation is an atomic import primitive only. It does not:
 - change or delete SharedPreferences source data;
 - connect or reuse the old ID-keyed `LedgerImportExecutor`;
 - synthesize cash events, payment allocations, refunds, reversals, suspense entries, or accounting postings from historical invoice aggregates;
-- implement independent snapshot export/restore;
+- export the complete migration evidence bundle (preflight report, occurrence index, D3 party-review evidence, and D4 execution-journal checkpoint);
 - reconcile all source occurrences and destination records;
 - switch operational invoice reads/writes to Drift;
 - perform production migration or cutover.
