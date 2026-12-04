@@ -372,7 +372,7 @@ class LegacyInvoiceImportJournalRepository {
     required String workerId,
     required String errorCode,
     String? diagnostic,
-  }) {
+  }) async {
     _validateText(runId, 'runId');
     _validateText(sourceOccurrenceKey, 'sourceOccurrenceKey');
     _validateText(claimToken, 'claimToken');

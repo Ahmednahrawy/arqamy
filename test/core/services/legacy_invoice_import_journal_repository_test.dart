@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:arqamy/core/database/app_database.dart';
+import 'package:arqamy/core/database/app_database.dart' hide Invoice;
 import 'package:arqamy/core/services/legacy_invoice_party_resolution_planner.dart';
 import 'package:arqamy/core/services/legacy_invoice_preflight_service.dart';
 import 'package:arqamy/core/services/legacy_invoice_source_occurrence_identity.dart';
@@ -9,6 +9,7 @@ import 'package:arqamy/features/orderscreen/data/models/invoice.dart';
 import 'package:arqamy/features/orderscreen/data/models/product_model.dart';
 import 'package:arqamy/features/payment_ledger/data/ledger_foundation.dart';
 import 'package:arqamy/features/payment_ledger/data/legacy_invoice_occurrence_import_planner.dart';
+import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_test/flutter_test.dart';
 
 const _snapshotHash =
