@@ -2,7 +2,7 @@
 
 **Repository:** `Ahmednahrawy/arqamy`  
 **Branch:** `main`  
-**Current main baseline:** D4 occurrence-aware mapper and schema-v8 execution journal are implemented. Owner reports CI green for the journal repository; Drift schema version **8**.  
+**Current main baseline:** D4 occurrence-aware mapper, schema-v8 execution journal, and occurrence-level atomic invoice importer are implemented. Owner reports CI green for the atomic-importer stage; Drift schema version **8**.  
 **Product direction:** Global, modular business management SaaS  
 **Status:** Approved roadmap — implementation remains phase-gated and requires separate approval for code/schema changes
 
@@ -54,8 +54,8 @@ The repository currently contains:
 - Drift/SQLite database at schema version **8**.
 - Financial ledger domain, repositories, and invoice import planner/executor.
 - Customer/party registry and role model.
-- Legacy invoice raw-snapshot, record-level preflight, deterministic source-occurrence identity, party-resolution planning, persistent party-review journal, and a read-only occurrence-aware import planner with focused integrity tests.
-- D4 schema v8 execution-journal foundation and I3 preflight validation for required text, product numeric safety/precision, financial reconciliation, party identity/role, date/time semantics, supported actions, and non-blocking duplicate invoice IDs/serials.
+- Legacy invoice raw-snapshot, record-level preflight, deterministic source-occurrence identity, party-resolution planning, persistent party-review journal, occurrence-aware import planner, and atomic importer with focused integrity tests.
+- D4 schema v8 execution journal, claim/recovery repository, atomic invoice/line/attempt/occurrence/mapping transaction, and I3 preflight validation for required text, product numeric safety/precision, financial reconciliation, party identity/role, date/time semantics, supported actions, and non-blocking duplicate invoice IDs/serials.
 - Invoice bootstrap/retry handling and regression coverage for storage-read failures.
 - Fixed-point `Money` implementation.
 - Arabic/English ARB localization.
@@ -67,7 +67,7 @@ The completed engineering work is recorded in [`finished_tasks.md`](finished_tas
 
 ### Current architecture boundary
 
-The legacy invoice store is **not yet migrated**. Drift currently supports the ledger/customer foundation and migration-review journal, but ordinary invoice reads and writes still use SharedPreferences. The newer D4 preflight service reports duplicate invoice IDs and serials as non-blocking findings while preserving distinct source occurrences. The older `LedgerImportPlanner` remains unsafe for production migration: it still uses `saved_invoices/{invoice.id}` as its source key and holds duplicate IDs. Do not remove that hold or enable this legacy planner as a workaround. The new read-only `LegacyInvoiceOccurrenceImportPlanner` uses the complete immutable source-occurrence identity and records migration/preflight/mapping-contract versions. It is not an executor. Its invoice-level `sourceJson` preserves the exact raw occurrence fragment, and its line-level `sourceJson` now preserves each exact raw product fragment, including unknown fields, numeric representation, nested values, whitespace, and source order. The mapper validates fragment count and required values against the preflighted model. Mapping contract version is 2. Do not connect the old planner/executor to production migration.
+The legacy invoice store is **not yet migrated**. Drift currently supports the ledger/customer foundation and migration-review journal, but ordinary invoice reads and writes still use SharedPreferences. The newer D4 preflight service reports duplicate invoice IDs and serials as non-blocking findings while preserving distinct source occurrences. The older `LedgerImportPlanner` remains unsafe for production migration: it still uses `saved_invoices/{invoice.id}` as its source key and holds duplicate IDs. Do not remove that hold or enable this legacy planner as a workaround. The `LegacyInvoiceOccurrenceImportPlanner` uses the complete immutable source-occurrence identity and records migration/preflight/mapping-contract versions. The separate `LegacyInvoiceAtomicImporter` now executes a claimed occurrence transactionally. Its invoice-level `sourceJson` preserves the exact raw occurrence fragment, and its line-level `sourceJson` now preserves each exact raw product fragment, including unknown fields, numeric representation, nested values, whitespace, and source order. The mapper validates fragment count and required values against the preflighted model. Mapping contract version is 2. Do not connect the old planner/executor to production migration.
 
 ### Open high-priority risks
 
@@ -252,7 +252,7 @@ Remaining tasks, in dependency order:
 3. Design the **migration execution journal** separately from the already implemented party-review decision journal.
 4. Implement occurrence-key import idempotency against the complete source-occurrence key and immutable snapshot/migration version. The read-only occurrence-aware mapper/planner is implemented; execution remains separate. Retire `saved_invoices/{invoice.id}` as the sole migration identity; do not relax the old planner's duplicate-ID hold until the replacement is proven safe.
 5. Carry the approved I3 findings and dispositions through mapping and execution so held records remain traceable and recoverable; do not re-infer or auto-correct source values.
-6. Implement invoice-plus-lines-plus-occurrence-mapping as one atomic transaction, with retry-safe execution and failure-injection tests.
+6. [x] Implement invoice-plus-lines-plus-successful-attempt-plus-occurrence-state-plus-mapping as one atomic transaction, with retry-safe execution and failure-injection tests.
 7. Reconcile every source occurrence, invoice, line, historical amount, party link, and database integrity result.
 8. Define and test post-cutover rollback/recovery for writes created after cutover.
 9. Implement a Drift-backed invoice repository behind an application-facing interface.
@@ -549,16 +549,16 @@ Do not create speculative infrastructure for future modules before a concrete de
 
 ## 8. Immediate next sequence
 
-The D4 schema v8 foundation, I3 preflight rules, occurrence-aware planner, source-fragment-aware mapper, and occurrence-aware execution-journal repository are implemented. The mapper preserves exact invoice and product-line JSON, validates line fragments against the preflighted model, and keeps duplicate legacy IDs as separate occurrences. The owner reports CI green for the journal repository stage.
+The D4 schema v8 foundation, I3 preflight rules, occurrence-aware planner, source-fragment-aware mapper, occurrence-aware execution-journal repository, and atomic importer are implemented. The mapper preserves exact invoice and product-line JSON; the importer verifies the actual snapshot bytes and source occurrence, revalidates the active claim and effective party decision, and commits the invoice, ordered lines, successful attempt, imported occurrence projection, and unique mapping in one Drift transaction. The owner reports CI green for the atomic-importer stage.
 
-1. Implement the occurrence-level atomic importer: invoice, lines, successful attempt, imported occurrence projection, and unique mapping must commit in one Drift transaction, with failure-injection and retry tests.
-2. Implement independently verifiable snapshot export and staging restore before any production migration run.
-3. Implement occurrence-based reconciliation and explicit acceptance evidence.
+1. Implement independently verifiable snapshot export and staging restore before any production migration run.
+2. Implement occurrence-based reconciliation and explicit acceptance evidence.
+3. Integrate a Drift-backed operational invoice repository and define post-cutover rollback/recovery.
 4. Keep SharedPreferences unchanged, do not connect the old ID-keyed executor, and do not perform cutover without separate explicit approval.
 
 Security-key remediation remains a parallel open risk and must not be represented as complete.
 
-**First migration milestone:** An owner-approved, fully specified, testable, recoverable import process that accounts for every legacy invoice occurrence without altering the source. The current planner is a read-only planning foundation, not production migration authorization.
+**First migration milestone:** A testable atomic occurrence import primitive is implemented. This is not production migration authorization: snapshot export/restore, reconciliation, operational repository integration, formal acceptance, and separately approved cutover remain outstanding.
 
 ---
 
