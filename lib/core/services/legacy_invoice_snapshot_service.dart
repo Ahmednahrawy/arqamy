@@ -76,7 +76,9 @@ class LegacyInvoiceSnapshotService {
       if (existing.sha256 != digest ||
           existing.byteLength != bytes.length ||
           existing.sourceExists != (raw != null)) {
-        throw StateError('An existing snapshot manifest failed integrity checks.');
+        throw StateError(
+          'An existing snapshot manifest failed integrity checks.',
+        );
       }
       return existing;
     }
@@ -120,7 +122,9 @@ class LegacyInvoiceSnapshotService {
         source.byteLength != snapshot.byteLength ||
         source.sourceExists != snapshot.sourceExists ||
         source.capturedAt != snapshot.capturedAt) {
-      throw StateError('The supplied snapshot metadata does not match its files.');
+      throw StateError(
+        'The supplied snapshot metadata does not match its files.',
+      );
     }
 
     return _copyPackage(
@@ -144,10 +148,7 @@ class LegacyInvoiceSnapshotService {
     )) {
       throw ArgumentError('Restore requires a separate staging directory.');
     }
-    return _copyPackage(
-      source: source,
-      destinationDirectory: stagingDirectory,
-    );
+    return _copyPackage(source: source, destinationDirectory: stagingDirectory);
   }
 
   Future<LegacyInvoiceSnapshot> _copyPackage({
@@ -169,13 +170,15 @@ class LegacyInvoiceSnapshotService {
           existing.byteLength != source.byteLength ||
           existing.sourceExists != source.sourceExists ||
           existing.capturedAt != source.capturedAt) {
-        throw StateError('An existing snapshot package failed integrity checks.');
+        throw StateError(
+          'An existing snapshot package failed integrity checks.',
+        );
       }
       return existing;
     }
 
     final temporary = await destinationDirectory.createTemp(
-      '.${packageName}.tmp-',
+      '.$packageName.tmp-',
     );
     try {
       final rawBytes = await source.rawFile.readAsBytes();
@@ -202,7 +205,7 @@ class LegacyInvoiceSnapshotService {
         throw StateError('The snapshot destination already exists.');
       }
       await temporary.rename(destination.path);
-      return _readPackage(
+      return await _readPackage(
         File(p.join(destination.path, p.basename(source.manifestFile.path))),
       );
     } finally {
