@@ -125,7 +125,12 @@ class LegacyInvoiceAtomicImporter {
       if (occurrence == null ||
           occurrence.read<int>('source_index') != sourceIndex ||
           occurrence.read<String>('record_sha256') != recordSha256 ||
-          occurrence.read<String>('preflight_classification') != 'ready') {
+          occurrence.read<String>('preflight_classification') != 'ready' ||
+          occurrence.read<String?>('legacy_invoice_id') != draft.legacyInvoiceId ||
+          occurrence.read<String?>('legacy_invoice_serial') != draft.serial ||
+          occurrence.read<String?>('party_review_run_id') !=
+              run.read<String?>('party_review_run_id') ||
+          draft.sourceJson != rawOccurrenceJson) {
         throw StateError('Registered occurrence metadata does not match.');
       }
 
