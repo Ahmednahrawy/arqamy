@@ -2,7 +2,7 @@
 
 **Repository:** `Ahmednahrawy/arqamy`  
 **Branch:** `main`  
-**Current main baseline:** D4 occurrence-aware mapper, schema-v8 execution journal, and occurrence-level atomic invoice importer are implemented. Owner reports CI green for the atomic-importer stage; Drift schema version **8**.  
+**Current main baseline:** D4 occurrence-aware mapper, schema-v8 execution journal, occurrence-level atomic invoice importer, and verified raw-snapshot export/staging restore are implemented. Owner reports CI green for the snapshot export/restore stage; Drift schema version **8**.  
 **Product direction:** Global, modular business management SaaS  
 **Status:** Approved roadmap — implementation remains phase-gated and requires separate approval for code/schema changes
 
@@ -73,7 +73,7 @@ The legacy invoice store is **not yet migrated**. Drift currently supports the l
 
 - The exposed Android upload-key incident is not closed: Google Play confirmation of the replacement upload key, replacement-key release verification, and historical Git cleanup remain pending. See [`SECURITY_REMEDIATION_STATUS.md`](SECURITY_REMEDIATION_STATUS.md).
 - The current SharedPreferences invoice format remains a single serialized value and is not yet the authoritative-data migration target.
-- The snapshot service currently stores a verified raw snapshot and manifest in app-private storage; an independently recoverable/user-exportable copy must be included in the approved migration runbook before cutover.
+- The snapshot service now supports an independently exported package containing the exact raw snapshot and its manifest, with digest/length verification and restore into a separate staging directory. The package does not yet bundle preflight reports, party-review decisions, occurrence indexes, or execution-journal checkpoints; those evidence exports remain required in the complete migration runbook before cutover.
 - Invoice-level historical `paid` and `rest` aggregates must not be converted into cash events or allocations without separate evidence and authorization.
 - The Drift import path still needs occurrence-key idempotency, durable execution/recovery states, reconciliation, and a post-cutover rollback strategy.
 - The latest local full test run passed 362 tests, but Drift emits multiple-database warnings in payment-ledger concurrency tests. These warnings remain an investigation item; they were not suppressed.
@@ -248,7 +248,7 @@ Completed foundations are tracked in [`finished_tasks.md`](finished_tasks.md):
 Remaining tasks, in dependency order:
 
 1. Review and approve the updated [`DRIFT_MIGRATION_DESIGN.md`](DRIFT_MIGRATION_DESIGN.md) as the current design baseline.
-2. Add an independently recoverable/exportable snapshot path and a tested restore procedure.
+2. [x] Add verified raw-snapshot export and staging restore. The export package preserves the exact raw bytes and manifest, distinguishes a missing key from an empty value, verifies SHA-256/length, and restores only to a separate staging directory. Export/restore does not mutate SharedPreferences or Drift.
 3. [x] Implement the **migration execution journal** separately from the D3 party-review decision journal, including occurrence registration, claims, leases, attempt history, operator dispositions, and audit events.
 4. [x] Implement occurrence-key import idempotency against the complete source-occurrence key and immutable snapshot/processing contract. The atomic importer verifies the source occurrence and destination mapping; keep the older `saved_invoices/{invoice.id}` ID-keyed planner/executor out of the production path and retain its duplicate-ID safeguards.
 5. [x] Carry approved I3 findings and dispositions through the occurrence-aware planner and execution journal so held records remain traceable; the importer accepts only registered ready occurrences and does not re-infer or auto-correct source values.
@@ -549,16 +549,16 @@ Do not create speculative infrastructure for future modules before a concrete de
 
 ## 8. Immediate next sequence
 
-The D4 schema v8 foundation, I3 preflight rules, occurrence-aware planner, source-fragment-aware mapper, occurrence-aware execution-journal repository, and atomic importer are implemented. The mapper preserves exact invoice and product-line JSON; the importer verifies the actual snapshot bytes and source occurrence, revalidates the active claim and effective party decision, and commits the invoice, ordered lines, successful attempt, imported occurrence projection, and unique mapping in one Drift transaction. The owner reports CI green for the atomic-importer stage.
+The D4 schema v8 foundation, I3 preflight rules, occurrence-aware planner, source-fragment-aware mapper, occurrence-aware execution-journal repository, atomic importer, and raw-snapshot export/staging-restore path are implemented. The mapper preserves exact invoice and product-line JSON; the importer verifies the actual snapshot bytes and source occurrence, revalidates the active claim and effective party decision, and commits the invoice, ordered lines, successful attempt, imported occurrence projection, and unique mapping in one Drift transaction. The snapshot package preserves the exact raw source bytes and manifest and verifies the exported/restored bytes by digest and length. The owner reports CI green for the snapshot export/restore stage.
 
-1. Implement independently verifiable snapshot export and staging restore before any production migration run.
-2. Implement occurrence-based reconciliation and explicit acceptance evidence.
+1. Implement complete occurrence-based reconciliation and explicit owner-acceptance evidence.
+2. Export and verify the remaining migration evidence bundle (preflight report, occurrence index, party-review decisions, and execution-journal checkpoint) as required by the approved recovery runbook.
 3. Integrate a Drift-backed operational invoice repository and define post-cutover rollback/recovery.
 4. Keep SharedPreferences unchanged, do not connect the old ID-keyed executor, and do not perform cutover without separate explicit approval.
 
 Security-key remediation remains a parallel open risk and must not be represented as complete.
 
-**First migration milestone:** A testable atomic occurrence import primitive is implemented. This is not production migration authorization: snapshot export/restore, reconciliation, operational repository integration, formal acceptance, and separately approved cutover remain outstanding.
+**Current migration milestone:** A testable atomic occurrence import primitive and independently recoverable raw-snapshot package are implemented. This is not production migration authorization: complete evidence export, reconciliation, operational repository integration, formal acceptance, and separately approved cutover remain outstanding.
 
 ---
 
