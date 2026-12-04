@@ -249,9 +249,9 @@ Remaining tasks, in dependency order:
 
 1. Review and approve the updated [`DRIFT_MIGRATION_DESIGN.md`](DRIFT_MIGRATION_DESIGN.md) as the current design baseline.
 2. Add an independently recoverable/exportable snapshot path and a tested restore procedure.
-3. Design the **migration execution journal** separately from the already implemented party-review decision journal.
-4. Implement occurrence-key import idempotency against the complete source-occurrence key and immutable snapshot/migration version. The read-only occurrence-aware mapper/planner is implemented; execution remains separate. Retire `saved_invoices/{invoice.id}` as the sole migration identity; do not relax the old planner's duplicate-ID hold until the replacement is proven safe.
-5. Carry the approved I3 findings and dispositions through mapping and execution so held records remain traceable and recoverable; do not re-infer or auto-correct source values.
+3. [x] Implement the **migration execution journal** separately from the D3 party-review decision journal, including occurrence registration, claims, leases, attempt history, operator dispositions, and audit events.
+4. [x] Implement occurrence-key import idempotency against the complete source-occurrence key and immutable snapshot/processing contract. The atomic importer verifies the source occurrence and destination mapping; keep the older `saved_invoices/{invoice.id}` ID-keyed planner/executor out of the production path and retain its duplicate-ID safeguards.
+5. [x] Carry approved I3 findings and dispositions through the occurrence-aware planner and execution journal so held records remain traceable; the importer accepts only registered ready occurrences and does not re-infer or auto-correct source values.
 6. [x] Implement invoice-plus-lines-plus-successful-attempt-plus-occurrence-state-plus-mapping as one atomic transaction, with retry-safe execution and failure-injection tests.
 7. Reconcile every source occurrence, invoice, line, historical amount, party link, and database integrity result.
 8. Define and test post-cutover rollback/recovery for writes created after cutover.
