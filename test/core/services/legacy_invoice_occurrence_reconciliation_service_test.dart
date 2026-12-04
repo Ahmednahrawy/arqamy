@@ -363,7 +363,7 @@ void main() {
     final tampered = File(
       '${bundle.bundleDirectory.path}${Platform.pathSeparator}execution${Platform.pathSeparator}events.json',
     );
-    await tampered.writeAsString('[]');
+    await tampered.writeAsString('[{"tampered":true}]');
     await expectLater(
       service.restoreBundle(
         manifestFile: bundle.manifestFile,

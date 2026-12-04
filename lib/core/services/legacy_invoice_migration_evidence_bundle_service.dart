@@ -160,8 +160,9 @@ class LegacyInvoiceMigrationEvidenceBundleService {
         .substring(0, 16);
     final name = 'legacy-invoice-evidence-$safeRunId-$digest';
     final destination = Directory(p.join(destinationDirectory.path, name));
-    if (await destination.exists())
+    if (await destination.exists()) {
       throw StateError('Evidence bundle already exists.');
+    }
     final temporary = await destinationDirectory.createTemp(
       '.evidence-bundle-',
     );
@@ -284,8 +285,9 @@ class LegacyInvoiceMigrationEvidenceBundleService {
     final verified = <String, List<int>>{};
     for (final entry in entries.entries) {
       final file = File(p.join(manifestFile.parent.path, entry.key));
-      if (!await file.exists())
+      if (!await file.exists()) {
         throw StateError('Evidence component is missing.');
+      }
       final bytes = await file.readAsBytes();
       if (bytes.length != entry.value['byteLength'] ||
           sha256.convert(bytes).toString() != entry.value['sha256']) {
@@ -392,8 +394,9 @@ class LegacyInvoiceMigrationEvidenceBundleService {
     final name =
         'restored-evidence-$safeRunId-${manifest['snapshotSha256'] as String}';
     final destination = Directory(p.join(stagingDirectory.path, name));
-    if (await destination.exists())
+    if (await destination.exists()) {
       throw StateError('Staging destination already exists.');
+    }
     final temporary = await stagingDirectory.createTemp('.restored-evidence-');
     try {
       for (final entry in verified.entries) {
