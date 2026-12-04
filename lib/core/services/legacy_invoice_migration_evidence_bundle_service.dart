@@ -70,7 +70,10 @@ class LegacyInvoiceMigrationEvidenceBundleService {
     final d3RunId = d4['party_review_run_id'];
     if (d3RunId is! String ||
         evidence.d3Run['run_id'] != d3RunId ||
-        evidence.d3Run['snapshot_sha256'] != digest) {
+        evidence.d3Run['snapshot_sha256'] != digest ||
+        evidence.d3Run['migration_version'] != d4['migration_version'] ||
+        evidence.d3Run['occurrence_identity_version'] != d4['occurrence_identity_version'] ||
+        evidence.d3Run['preflight_version'] != d4['preflight_version']) {
       throw StateError('Linked D3 party-review run is missing or mismatched.');
     }
     if (preflight.occurrences.length != evidence.d4Occurrences.length ||
@@ -209,8 +212,10 @@ class LegacyInvoiceMigrationEvidenceBundleService {
       final path = item['path'];
       final digest = item['sha256'];
       final length = item['byteLength'];
-      if (path is! String || path.isEmpty || p.isAbsolute(path) ||
-          p.normalize(path) != path || path.startsWith('..') ||
+      if (path is! String || path.isEmpty || p.posix.isAbsolute(path) ||
+          p.posix.normalize(path) != path || path.startsWith('..') ||
+          RegExp(r'^[A-Za-z]:').hasMatch(path) ||
+          path.contains(String.fromCharCode(92)) ||
           digest is! String || !RegExp(r'^[a-f0-9]{64}$').hasMatch(digest) ||
           length is! int || length < 0 || entries.containsKey(path)) {
         throw StateError('Invalid component metadata.');
@@ -254,12 +259,23 @@ class LegacyInvoiceMigrationEvidenceBundleService {
       p.basename(rawPath),
       manifest['snapshotSha256'] as String,
     );
+    if (verified[rawPath]!.length != manifest['snapshotByteLength']) {
+      throw StateError('Snapshot byte length differs from the bundle manifest.');
+    }
     final run = _map(verified['execution/run.json']!, 'D4 run');
     final preflight = _map(verified['preflight/report.json']!, 'preflight');
     final index = _map(verified['source/occurrence-index.json']!, 'occurrence index');
     final reconciliation = _map(verified['reconciliation/report.json']!, 'reconciliation');
+    final partyRun = _map(verified['party-review/run.json']!, 'D3 run');
     if (run['run_id'] != manifest['runId'] ||
+        run['party_review_run_id'] != manifest['partyReviewRunId'] ||
+        partyRun['run_id'] != manifest['partyReviewRunId'] ||
+        partyRun['snapshot_sha256'] != manifest['snapshotSha256'] ||
         run['snapshot_sha256'] != manifest['snapshotSha256'] ||
+        run['migration_version'] != manifest['migrationVersion'] ||
+        run['occurrence_identity_version'] != manifest['occurrenceIdentityVersion'] ||
+        run['preflight_version'] != manifest['preflightVersion'] ||
+        run['mapping_contract_version'] != manifest['mappingContractVersion'] ||
         preflight['snapshotSha256'] != manifest['snapshotSha256'] ||
         index['snapshotSha256'] != manifest['snapshotSha256'] ||
         reconciliation['runId'] != manifest['runId'] ||
