@@ -3,7 +3,7 @@
 **Repository:** `Ahmednahrawy/arqamy`  
 **Branch:** `main`  
 **Last updated:** 2026-12-04  
-**Current baseline:** `1fe16c6` — occurrence-aware mapper preserves exact raw product-line fragments; Drift schema version 8
+**Current baseline:** D4 occurrence-aware mapper and execution-journal repository implemented; Drift schema version 8. Owner reports CI green.
 
 This file records completed engineering work removed from the active roadmap. Completion means the stated scope is implemented and merged; it does not imply that adjacent roadmap work or broader production rollout is complete.
 
@@ -91,7 +91,20 @@ This file records completed engineering work removed from the active roadmap. Co
 
 **Boundary:** Mapping remains read-only. It does not persist invoices or lines, write the execution journal, implement import idempotency/recovery, reconcile destination data, mutate SharedPreferences, or perform cutover.
 
-## 8. Other merged application updates
+## 8. D4 occurrence-aware execution journal repository
+
+- [x] Added run registration bound to the immutable snapshot digest/length, processing contract versions, and matching D3 party-review run/occurrence identities.
+- [x] Registered every source occurrence, retaining ready and held classifications and effective party-decision references.
+- [x] Added serialized, transactional occurrence claims with hashed one-time tokens, lease expiry, abandoned-attempt recovery, and monotonically increasing attempt numbers.
+- [x] Added append-only attempt outcomes for retryable failures, permanent failures, conflicts, and abandoned claims; attempt idempotency is scoped to run, occurrence, and attempt number.
+- [x] Added audited operator hold, release, and exclusion transitions plus append-only idempotent audit-event recording.
+- [x] Added run/occurrence lifecycle guards, party-role revalidation, and rejection of stale effective party decisions.
+- [x] Added focused repository tests for registration, active duplicate claims, retry idempotency, expired leases, stale party decisions, failed-attempt provenance, state transitions, and audit events.
+- [x] Owner reports CI green for this stage.
+
+**Boundary:** The repository does not write invoices or invoice lines, create successful import attempts or occurrence mappings, export/restore the snapshot, reconcile destination data, mutate SharedPreferences, or perform cutover. Successful import must be implemented as one atomic invoice-plus-lines-plus-attempt-plus-occurrence-plus-mapping transaction.
+
+## 9. Other merged application updates
 
 - [x] Added Android WhatsApp PDF and Excel sharing support in the main-branch update preceding D3.2 integration.
 - [x] Updated Arabic and English localization resources in the main-branch update preceding D3.2 integration.
@@ -106,7 +119,7 @@ The following remain active roadmap items and must not be treated as finished:
 - Release verification using the replacement upload key.
 - Historical Git cleanup for exposed signing material.
 - Independently recoverable/exportable raw migration snapshot and restore.
-- Migration execution journal (separate from the party-review journal).
+- Atomic occurrence-level invoice/line import and mapping transaction; the journal repository is implemented, but production execution is not.
 - Production occurrence-key-based execution path and durable held-record quarantine; the older `LedgerImportPlanner` remains ID-keyed and is not safe for duplicate source occurrences.
 - Transactional, resumable invoice/line import into Drift.
 - Executable source-to-destination reconciliation and formal acceptance.
