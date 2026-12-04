@@ -672,3 +672,21 @@ The report distinguishes **consistency** from **completeness**. Held and exclude
 Focused tests cover a ready occurrence reported as unresolved without mutating journal state, a successful import reconciling cleanly, and detection of snapshot and destination-line tampering. The owner reports CI green for this stage.
 
 This milestone is read-only and does not change the Drift schema, SharedPreferences, invoice source of truth, or production workflow. It does not synthesize historical cash events, allocations, refunds, reversals, suspense entries, or accounting postings. Formal owner acceptance, complete evidence-bundle export, operational Drift invoice repository integration, post-cutover recovery, and separately approved cutover remain outstanding.
+
+
+## 18. Implementation status update — complete migration evidence bundle
+
+The immutable evidence-bundle exporter and staging restore are implemented on `main`. The owner reports `flutter analyze` and `flutter test` green for this stage.
+
+The exporter combines the exact raw snapshot and its manifest with:
+
+- the record-level preflight report and deterministic source-occurrence index;
+- the linked D3 party-review run, occurrence registrations, and decision history;
+- the D4 execution run, occurrence states, attempt history, append-only audit events, and occurrence mappings;
+- the read-only source-to-destination reconciliation report.
+
+The bundle manifest records its format version, D3/D4 run identifiers, snapshot digest and byte length, migration/occurrence/preflight/mapping contract versions, Drift schema version, and every component's relative path, SHA-256 digest, and byte length. Export verifies component writes and refuses to overwrite an existing destination.
+
+Restore validates required component coverage, relative-path safety, every component digest and length, raw-snapshot identity, D3/D4 run and contract linkage, and matching occurrence identities/counts across preflight, occurrence index, D3 registrations, and D4 registrations. It then copies the verified package into a separate staging directory. The restore operation does not write to Drift, SharedPreferences, journal state, or the live source package.
+
+This is evidence packaging and staging restore only. It does not import restored journal records, change the operational invoice repository, create historical cash events/allocations/refunds/reversals/suspense/accounting postings, or authorize production migration or cutover. The remaining migration gates are generation and review of the bundle for the actual migration run, formal owner acceptance, Drift-backed operational invoice repository/lifecycle integration, post-cutover recovery, and separately approved cutover.
