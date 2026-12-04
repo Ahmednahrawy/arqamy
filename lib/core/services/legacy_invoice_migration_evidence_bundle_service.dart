@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:arqamy/core/database/app_database.dart';
 import 'package:arqamy/core/services/legacy_invoice_preflight_service.dart';
+import 'package:arqamy/core/services/legacy_invoice_occurrence_reconciliation_service.dart';
 import 'package:arqamy/core/services/legacy_invoice_snapshot_service.dart';
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
