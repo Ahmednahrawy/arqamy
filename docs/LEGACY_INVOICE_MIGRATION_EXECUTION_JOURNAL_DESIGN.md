@@ -3,7 +3,7 @@
 **Repository:** Ahmednahrawy/arqamy  
 **Branch:** main  
 **Design status:** D4 execution contract approved; schema v8 design approved  
-**Implementation status:** Schema v8 and occurrence-aware journal repository implemented; atomic importer, export/restore, reconciliation, and production migration remain excluded  
+**Implementation status:** Schema v8, occurrence-aware journal repository, and occurrence-level atomic importer implemented; export/restore, reconciliation, and production migration remain excluded  
 **Scope:** Durable execution, occurrence-key idempotency, retry/recovery, and import-state accounting for migration from SharedPreferences saved_invoices to Drift.
 
 ---
@@ -610,11 +610,42 @@ On 2026-11-26, the owner approved and froze these database-enforced values:
 - Occurrence execution status: `preflighted, ready, held, excluded, claimed, imported, retryable_failure, permanent_failure, conflict, reconciled, reconciliation_failed`.
 - Attempt outcome: `imported, already_imported, retryable_failure, permanent_failure, conflict, abandoned`.
 
-These lists define allowed values only. Repository-level state-transition validation remains separate and must enforce the transition table before execution workflows are implemented. This approval authorizes schema v8, generated Drift code, and schema-focused tests only; it does not authorize the importer or production migration.
+These lists define allowed values only. Repository-level state-transition validation is implemented in the D4 journal repository. The original schema approval was limited to schema v8, generated Drift code, and schema-focused tests; importer implementation was authorized separately afterward and is recorded below. Production migration remains unauthorized.
 
 
 ## 15. Implementation status update — D4 journal repository
 
 The schema-v8 occurrence-aware journal repository is implemented on `main`. It registers source occurrences against the matching D3 party-review run and effective decisions; manages claims, lease expiry, and append-only failed/abandoned attempts; validates supported run and operator occurrence transitions; and records audit events. The owner reports CI green for the repository stage.
 
-The repository deliberately does not record successful import outcomes or create occurrence mappings. Those writes must be performed by the future atomic importer in the same transaction as the destination invoice and all invoice lines. No SharedPreferences mutation, export/restore, reconciliation, or cutover is included.
+The journal repository deliberately separates claim/attempt lifecycle management from destination invoice persistence. Successful import outcomes and occurrence mappings are now written by the separate atomic importer in the same transaction as the destination invoice and all invoice lines. No SharedPreferences mutation, export/restore, reconciliation, or cutover is included.
+
+
+## 16. Implementation status update — D4 atomic importer
+
+The occurrence-level atomic importer is implemented on `main`. The owner reports CI green for this stage.
+
+### Import contract implemented
+
+1. The importer reads the snapshot file bytes itself and verifies the SHA-256 digest and byte length against the registered run. It extracts the exact top-level source occurrence fragment and verifies its source index, record digest, occurrence identity, and exact draft source JSON. A caller-supplied snapshot-verification boolean is not accepted as proof.
+2. Inside the Drift transaction, it validates the run's immutable processing contract, registered ready occurrence, active claim-token hash, unexpired lease, attempt metadata, and current effective D3 party-review decision. It also revalidates that the selected party still has the required role.
+3. It reuses a compatible currency and matching financial account or creates the required currency/account transactionally. It does not create parties, add roles, or change roles.
+4. It rejects an invoice already present by source occurrence key or destination invoice ID when no verifiable mapping exists. Existing mappings are accepted only when their run/snapshot/occurrence/version metadata, occurrence state, destination invoice, and destination content fingerprint all match the requested import.
+5. One transaction writes the invoice, ordered invoice lines, successful attempt record, imported occurrence state, and unique occurrence mapping. Any failure rolls back the complete set of writes.
+6. A successful replay verifies the mapped destination and its content fingerprint, then returns the existing invoice without duplicating business or journal records.
+7. Failure-injection coverage verifies rollback after a line insert failure; additional tests cover successful import, replay, snapshot mismatch, and expired claims.
+
+The deterministic attempt idempotency key remains scoped to run, source occurrence, and attempt number:
+`legacy-invoice-import:{run_id}:{source_occurrence_key}:{attempt_number}`.
+
+### Explicit exclusions
+
+This implementation is an atomic import primitive only. It does not:
+- change or delete SharedPreferences source data;
+- connect or reuse the old ID-keyed `LedgerImportExecutor`;
+- synthesize cash events, payment allocations, refunds, reversals, suspense entries, or accounting postings from historical invoice aggregates;
+- implement independent snapshot export/restore;
+- reconcile all source occurrences and destination records;
+- switch operational invoice reads/writes to Drift;
+- perform production migration or cutover.
+
+Those remain separate, gated work items. The owner must review reconciliation evidence and explicitly approve any future cutover.
