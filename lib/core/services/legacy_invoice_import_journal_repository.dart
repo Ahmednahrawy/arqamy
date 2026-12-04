@@ -98,6 +98,7 @@ class LegacyInvoiceImportJournalRepository {
     required String runId,
     required LegacyInvoiceOccurrenceImportPlan plan,
     required int snapshotByteLength,
+    required bool snapshotVerified,
     required String partyReviewRunId,
     required Map<String, String> partyReviewDecisionIds,
     String? parentRunId,
@@ -109,11 +110,17 @@ class LegacyInvoiceImportJournalRepository {
     _validateText(partyReviewRunId, 'partyReviewRunId');
     _validatePositive(snapshotFormatVersion, 'snapshotFormatVersion');
     _validateNonNegative(snapshotByteLength, 'snapshotByteLength');
+    if (!snapshotVerified) {
+      throw ArgumentError('The immutable source snapshot must be verified before registration.');
+    }
     if (!{'authenticated', 'local_operator', 'system'}
         .contains(createdByActorSource)) {
       throw ArgumentError.value(createdByActorSource, 'createdByActorSource');
     }
     if (createdByActorId != null) _validateText(createdByActorId, 'createdByActorId');
+    if (createdByActorSource != 'system' && createdByActorId == null) {
+      throw ArgumentError('Operator-created runs require an actor ID.');
+    }
     if (parentRunId != null) _validateText(parentRunId, 'parentRunId');
     if (!_isSha256(plan.snapshotSha256) || !plan.versions.isValid) {
       throw ArgumentError('Plan snapshot digest or contract versions are invalid.');
@@ -149,12 +156,16 @@ class LegacyInvoiceImportJournalRepository {
 
     return _serialize(() => _transaction(() async {
       final reviewRun = await _database.customSelect(
-        'SELECT snapshot_sha256 FROM legacy_migration_runs WHERE run_id = ?',
+        'SELECT snapshot_sha256, migration_version, occurrence_identity_version, '
+        'preflight_version FROM legacy_migration_runs WHERE run_id = ?',
         variables: [Variable.withString(partyReviewRunId)],
       ).getSingleOrNull();
       if (reviewRun == null ||
-          reviewRun.read<String>('snapshot_sha256') != plan.snapshotSha256) {
-        throw ArgumentError('D3 party-review run is missing or uses another snapshot.');
+          reviewRun.read<String>('snapshot_sha256') != plan.snapshotSha256 ||
+          reviewRun.read<int>('migration_version') != plan.versions.migrationVersion ||
+          reviewRun.read<int>('occurrence_identity_version') != identityVersion ||
+          reviewRun.read<int>('preflight_version') != plan.versions.preflightVersion) {
+        throw ArgumentError('D3 party-review run is missing or its snapshot/contract does not match the plan.');
       }
       final existing = await _database.customSelect(
         'SELECT run_id FROM legacy_invoice_import_runs WHERE run_id = ?',
@@ -460,6 +471,9 @@ class LegacyInvoiceImportJournalRepository {
     }
     if (actorId != null) _validateText(actorId, 'actorId');
     if (reason != null) _validateText(reason, 'reason');
+    if ({'hold', 'release_hold', 'exclude', 'conflict_resolution', 'reconciliation_failed', 'rejected', 'aborted'}.contains(eventType) && reason == null) {
+      throw ArgumentError('This audit event requires a reason.');
+    }
     if (sourceOccurrenceKey != null) _validateText(sourceOccurrenceKey, 'sourceOccurrenceKey');
     if (requestIdempotencyKey != null) _validateText(requestIdempotencyKey, 'requestIdempotencyKey');
     final encoded = jsonEncode(details);
