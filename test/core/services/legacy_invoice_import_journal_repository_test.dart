@@ -175,6 +175,7 @@ void main() {
     runId: 'import-run',
     plan: plan,
     snapshotByteLength: 1024,
+    snapshotVerified: true,
     partyReviewRunId: 'party-review-run',
     partyReviewDecisionIds: {occurrenceKey: 'decision-1'},
     createdByActorId: 'operator-1',
