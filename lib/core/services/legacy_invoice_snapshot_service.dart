@@ -71,6 +71,16 @@ class LegacyInvoiceSnapshotService {
 
     await _writeAndVerifyRawFile(rawFile, bytes, digest);
 
+    if (await manifestFile.exists()) {
+      final existing = await _readPackage(manifestFile);
+      if (existing.sha256 != digest ||
+          existing.byteLength != bytes.length ||
+          existing.sourceExists != (raw != null)) {
+        throw StateError('An existing snapshot manifest failed integrity checks.');
+      }
+      return existing;
+    }
+
     final manifest = <String, Object>{
       'formatVersion': _manifestFormatVersion,
       'sourceKey': sourceKey,
@@ -271,7 +281,7 @@ class LegacyInvoiceSnapshotService {
   Future<void> _writeImmutableFile(File file, List<int> bytes) async {
     if (await file.exists()) {
       final existing = await file.readAsBytes();
-      if (listEquals(existing, bytes)) return;
+      if (_bytesEqual(existing, bytes)) return;
       throw StateError('An existing snapshot manifest cannot be overwritten.');
     }
 
@@ -282,7 +292,7 @@ class LegacyInvoiceSnapshotService {
       }
       await temporary.writeAsBytes(bytes, flush: true);
       final written = await temporary.readAsBytes();
-      if (!listEquals(written, bytes)) {
+      if (!_bytesEqual(written, bytes)) {
         throw StateError('The snapshot manifest failed verification.');
       }
       if (await file.exists()) {
@@ -334,7 +344,7 @@ class LegacyInvoiceSnapshotService {
 }
 
 /// Compares byte lists without relying on object identity.
-bool listEquals(List<int> first, List<int> second) {
+bool _bytesEqual(List<int> first, List<int> second) {
   if (first.length != second.length) return false;
   for (var index = 0; index < first.length; index++) {
     if (first[index] != second[index]) return false;
