@@ -3,7 +3,7 @@
 **Repository:** `Ahmednahrawy/arqamy`  
 **Branch:** `main`  
 **Last updated:** 2026-12-04  
-**Current baseline:** D4 occurrence-aware mapper, execution-journal repository, and atomic invoice importer implemented; Drift schema version 8. Owner reports CI green for the importer stage.
+**Current baseline:** D4 occurrence-aware mapper, execution-journal repository, atomic invoice importer, and verified raw-snapshot export/staging restore implemented; Drift schema version 8. Owner reports CI green for the snapshot export/restore stage.
 
 This file records completed engineering work removed from the active roadmap. Completion means the stated scope is implemented and merged; it does not imply that adjacent roadmap work or broader production rollout is complete.
 
@@ -27,7 +27,7 @@ This file records completed engineering work removed from the active roadmap. Co
 - [x] Added party-resolution planning per source occurrence, with expected customer/supplier role, candidate identities, and explicit handling for missing, ambiguous, and role-mismatched parties.
 - [x] Added explicit in-memory party-review decisions. The workflow does not automatically merge similar names or create parties.
 
-**Boundary:** Snapshot storage is currently app-private. An independently recoverable/exportable copy and restore workflow remain open. These stages do not import invoices into Drift.
+**Boundary:** The raw snapshot and manifest can now be exported as a verified package and restored to a separate staging directory. The package does not yet include the preflight report, occurrence index, party-review decisions, or execution-journal checkpoint. These stages do not import invoices into Drift.
 
 ## 3. Persistent party-review journal — Stages D3.1/D3.2
 
@@ -116,9 +116,21 @@ This file records completed engineering work removed from the active roadmap. Co
 - [x] Added failure-injection coverage proving invoice, line, currency, account, attempt, and mapping writes roll back together; added snapshot-mismatch and expired-claim rejection tests.
 - [x] Owner reports CI green for the atomic-importer stage.
 
-**Boundary:** This is an atomic import primitive, not production migration or cutover. It does not mutate SharedPreferences, connect the old ID-keyed executor, export/restore snapshots, reconcile the complete source population, or authorize an operational invoice-repository switch. No historical cash events, allocations, refunds, reversals, suspense entries, or accounting postings are synthesized.
+**Boundary:** This is an atomic import primitive, not production migration or cutover. It does not mutate SharedPreferences, connect the old ID-keyed executor, reconcile the complete source population, or authorize an operational invoice-repository switch. No historical cash events, allocations, refunds, reversals, suspense entries, or accounting postings are synthesized.
 
-## 10. Other merged application updates
+## 10. Verified raw-snapshot export and staging restore
+
+- [x] Added export of the exact captured `saved_invoices` raw value and its original manifest into a content-addressed package in a caller-selected destination directory.
+- [x] Verified exported raw bytes against the manifest SHA-256 digest and byte length before finalizing the package.
+- [x] Preserved the distinction between a missing SharedPreferences key and an existing empty value, along with capture metadata.
+- [x] Added restore that validates package structure, manifest metadata, raw-file name, digest, and byte length before copying into a separate staging directory.
+- [x] Made repeated export/restore safe for an already verified package and rejected corrupt/conflicting existing packages rather than overwriting them.
+- [x] Added focused tests for export/restore, exact bytes, missing-versus-empty, repeat operations, corrupted/truncated raw data, altered/malformed manifests, conflicting destinations, and source-read failure.
+- [x] Owner reports CI green for this stage.
+
+**Boundary:** Export/restore operates only on the raw `saved_invoices` snapshot and manifest. It does not mutate SharedPreferences or Drift and does not yet export preflight reports, occurrence indexes, D3 party-review evidence, or D4 execution-journal checkpoints. It does not perform reconciliation, production import, or cutover.
+
+## 11. Other merged application updates
 
 - [x] Added Android WhatsApp PDF and Excel sharing support in the main-branch update preceding D3.2 integration.
 - [x] Updated Arabic and English localization resources in the main-branch update preceding D3.2 integration.
@@ -132,7 +144,7 @@ The following remain active roadmap items and must not be treated as finished:
 - Google Play confirmation that the replacement Android upload key is active.
 - Release verification using the replacement upload key.
 - Historical Git cleanup for exposed signing material.
-- Independently recoverable/exportable raw migration snapshot and tested restore procedure.
+- Complete migration evidence bundle export, including preflight report, occurrence index, D3 party-review decision evidence, and D4 execution-journal checkpoint.
 - Complete source-to-destination occurrence reconciliation and formal owner acceptance.
 - Drift-backed operational invoice repository and production cutover; the old `LedgerImportPlanner` remains ID-keyed and must not be connected as the replacement path.
 - Post-cutover rollback/recovery for new writes.
