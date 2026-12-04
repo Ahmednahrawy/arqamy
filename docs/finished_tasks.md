@@ -3,7 +3,7 @@
 **Repository:** `Ahmednahrawy/arqamy`  
 **Branch:** `main`  
 **Last updated:** 2026-12-04  
-**Current baseline:** D4 occurrence-aware mapper and execution-journal repository implemented; Drift schema version 8. Owner reports CI green.
+**Current baseline:** D4 occurrence-aware mapper, execution-journal repository, and atomic invoice importer implemented; Drift schema version 8. Owner reports CI green for the importer stage.
 
 This file records completed engineering work removed from the active roadmap. Completion means the stated scope is implemented and merged; it does not imply that adjacent roadmap work or broader production rollout is complete.
 
@@ -64,7 +64,7 @@ This file records completed engineering work removed from the active roadmap. Co
 - [x] Preserved the distinction between the newer occurrence-aware D4 preflight path and the older ID-keyed `LedgerImportPlanner`.
 - [x] Owner reports GitHub CI green after the I3.12 changes.
 
-**Boundary:** The occurrence-aware planner and mapper are read-only. They do not implement execution-journal operations, atomic invoice-and-lines import, durable execution/recovery, reconciliation, independent snapshot export/restore, or cutover. The older `LedgerImportPlanner.legacyRecordKeyFor` still returns `saved_invoices/{invoice.id}` and must not be treated as safe for duplicate source occurrences.
+**Boundary:** These preflight rules do not themselves execute imports. The separate D4 importer now handles one registered, ready occurrence atomically; independent snapshot export/restore, reconciliation, and cutover remain incomplete. The older `LedgerImportPlanner.legacyRecordKeyFor` still returns `saved_invoices/{invoice.id}` and must not be treated as safe for duplicate source occurrences.
 
 ## 6. Read-only occurrence-aware invoice import planner
 
@@ -77,7 +77,7 @@ This file records completed engineering work removed from the active roadmap. Co
 - [x] Added focused tests for duplicate IDs, version/identity metadata, exact raw invoice JSON, preflight-held records, incomplete party decisions, mismatched occurrence order, and mismatched snapshots.
 - [x] Owner reports GitHub CI green for the occurrence-aware planner stage.
 
-**Boundary:** This is a read-only planning and mapping foundation, not a production importer. No execution-journal writes, invoice/line persistence, retry/recovery, reconciliation, source mutation, or cutover is included. The older ID-keyed planner/executor remains unsafe for duplicate source occurrences.
+**Boundary:** The planner remains read-only. Execution is provided separately by `LegacyInvoiceAtomicImporter`; neither component authorizes production migration, SharedPreferences mutation, reconciliation, or cutover. The older ID-keyed planner/executor remains unsafe for duplicate source occurrences.
 
 ## 7. Source-fragment-aware occurrence mapper
 
@@ -89,7 +89,7 @@ This file records completed engineering work removed from the active roadmap. Co
 - [x] Added focused tests for exact raw line fragments, unknown nested fields, numeric representation, source order/line indexes, malformed or missing product arrays, and raw/model mismatch.
 - [x] Owner reports `dart format` unchanged, focused planner tests **8 passed**, and `flutter analyze` with no issues.
 
-**Boundary:** Mapping remains read-only. It does not persist invoices or lines, write the execution journal, implement import idempotency/recovery, reconcile destination data, mutate SharedPreferences, or perform cutover.
+**Boundary:** Mapping remains read-only; persistence is handled by the separate atomic importer. Reconciliation, snapshot export/restore, SharedPreferences mutation, and cutover remain out of scope.
 
 ## 8. D4 occurrence-aware execution journal repository
 
@@ -102,9 +102,23 @@ This file records completed engineering work removed from the active roadmap. Co
 - [x] Added focused repository tests for registration, active duplicate claims, retry idempotency, expired leases, stale party decisions, failed-attempt provenance, state transitions, and audit events.
 - [x] Owner reports CI green for this stage.
 
-**Boundary:** The repository does not write invoices or invoice lines, create successful import attempts or occurrence mappings, export/restore the snapshot, reconcile destination data, mutate SharedPreferences, or perform cutover. Successful import must be implemented as one atomic invoice-plus-lines-plus-attempt-plus-occurrence-plus-mapping transaction.
+**Boundary:** The journal repository still manages registration, claims, attempts, and lifecycle transitions; successful invoice import is performed by the separate atomic importer in one transaction. Snapshot export/restore, reconciliation, SharedPreferences mutation, and cutover remain out of scope.
 
-## 9. Other merged application updates
+## 9. D4 occurrence-level atomic invoice importer
+
+- [x] Added `LegacyInvoiceAtomicImporter` for one registered, ready source occurrence at a time.
+- [x] Verified the actual snapshot file bytes against the run's registered SHA-256 and byte length, and verified the exact raw occurrence fragment, source index, record digest, and versioned occurrence key.
+- [x] Revalidated the run contract, occurrence registration, active claim-token hash and lease, and latest effective D3 party-review decision/current party role inside the same Drift transaction as destination writes.
+- [x] Reused an existing compatible currency and financial account or created the required records transactionally; did not create parties or add/change party roles.
+- [x] Rejected existing invoices or mappings that could not be verified as the same source occurrence and destination content.
+- [x] Committed the invoice, ordered invoice lines, successful attempt, imported occurrence projection, and unique occurrence mapping in one transaction.
+- [x] Added destination content fingerprints and replay verification so a repeated successful execution returns the verified existing invoice without duplicate rows.
+- [x] Added failure-injection coverage proving invoice, line, currency, account, attempt, and mapping writes roll back together; added snapshot-mismatch and expired-claim rejection tests.
+- [x] Owner reports CI green for the atomic-importer stage.
+
+**Boundary:** This is an atomic import primitive, not production migration or cutover. It does not mutate SharedPreferences, connect the old ID-keyed executor, export/restore snapshots, reconcile the complete source population, or authorize an operational invoice-repository switch. No historical cash events, allocations, refunds, reversals, suspense entries, or accounting postings are synthesized.
+
+## 10. Other merged application updates
 
 - [x] Added Android WhatsApp PDF and Excel sharing support in the main-branch update preceding D3.2 integration.
 - [x] Updated Arabic and English localization resources in the main-branch update preceding D3.2 integration.
@@ -119,9 +133,9 @@ The following remain active roadmap items and must not be treated as finished:
 - Release verification using the replacement upload key.
 - Historical Git cleanup for exposed signing material.
 - Independently recoverable/exportable raw migration snapshot and restore.
-- Atomic occurrence-level invoice/line import and mapping transaction; the journal repository is implemented, but production execution is not.
-- Production occurrence-key-based execution path and durable held-record quarantine; the older `LedgerImportPlanner` remains ID-keyed and is not safe for duplicate source occurrences.
-- Transactional, resumable invoice/line import into Drift.
+- Independently recoverable/exportable raw migration snapshot and tested restore procedure.
+- Complete source-to-destination occurrence reconciliation and formal owner acceptance.
+- Drift-backed operational invoice repository and production cutover; the old `LedgerImportPlanner` remains ID-keyed and must not be connected as the replacement path.
 - Executable source-to-destination reconciliation and formal acceptance.
 - Drift-backed operational invoice repository and production cutover.
 - Post-cutover rollback/recovery for new writes.
