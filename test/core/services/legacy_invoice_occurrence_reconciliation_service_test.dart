@@ -4,10 +4,12 @@ import 'dart:io';
 import 'package:arqamy/core/database/app_database.dart' hide Invoice;
 import 'package:arqamy/core/services/legacy_invoice_atomic_importer.dart';
 import 'package:arqamy/core/services/legacy_invoice_import_journal_repository.dart';
+import 'package:arqamy/core/services/legacy_invoice_migration_evidence_bundle_service.dart';
 import 'package:arqamy/core/services/legacy_invoice_occurrence_reconciliation_service.dart';
 import 'package:arqamy/core/services/legacy_invoice_party_resolution_planner.dart';
 import 'package:arqamy/core/services/legacy_invoice_preflight_service.dart';
 import 'package:arqamy/core/services/legacy_invoice_source_occurrence_identity.dart';
+import 'package:arqamy/core/services/legacy_invoice_snapshot_service.dart';
 import 'package:arqamy/features/orderscreen/data/models/invoice.dart';
 import 'package:arqamy/features/orderscreen/data/models/product_model.dart';
 import 'package:arqamy/features/payment_ledger/data/ledger_foundation.dart';
@@ -31,6 +33,7 @@ void main() {
   late LegacyInvoiceAtomicImporter importer;
   late LegacyInvoiceOccurrenceReconciliationService reconciler;
   late LegacyInvoiceOccurrenceImportPlan plan;
+  late LegacyInvoicePreflightReport preflight;
   late String occurrenceKey;
 
   setUp(() async {
@@ -88,7 +91,7 @@ void main() {
       rawJson: _raw,
       invoice: invoice,
     );
-    final preflight = LegacyInvoicePreflightReport(
+    preflight = LegacyInvoicePreflightReport(
       snapshotSha256: digest,
       sourceExists: true,
       occurrences: [occurrence],
@@ -280,5 +283,79 @@ void main() {
       contains('destination_fingerprint_mismatch'),
     );
     expect(report.passed, isFalse);
+  });
+
+  test('exports and restores a complete immutable evidence bundle', () async {
+    await importOne();
+    final reconciliation = await reconciler.reconcile(
+      runId: 'import-run',
+      snapshotFile: snapshotFile,
+      plan: plan,
+    );
+    final digest = sha256.convert(await snapshotFile.readAsBytes()).toString();
+    final capturedAt = DateTime.utc(2026, 12, 4, 10);
+    final snapshotManifest = File(
+      directory.path + Platform.pathSeparator + 'snapshot-manifest.json',
+    );
+    await snapshotManifest.writeAsString(jsonEncode({
+      'formatVersion': 1,
+      'sourceKey': LegacyInvoiceSnapshotService.sourceKey,
+      'sourceExists': true,
+      'sha256': digest,
+      'byteLength': await snapshotFile.length(),
+      'capturedAt': capturedAt.toIso8601String(),
+      'rawFileName': 'snapshot.raw',
+    }));
+    final snapshot = LegacyInvoiceSnapshot(
+      sourceKey: LegacyInvoiceSnapshotService.sourceKey,
+      sourceExists: true,
+      sha256: digest,
+      byteLength: await snapshotFile.length(),
+      capturedAt: capturedAt,
+      rawFile: snapshotFile,
+      manifestFile: snapshotManifest,
+    );
+    final service = LegacyInvoiceMigrationEvidenceBundleService(database);
+    final beforeInvoices = await database.select(database.invoices).get();
+    final beforeEvents = await database.select(database.legacyInvoiceImportEvents).get();
+    final bundle = await service.exportBundle(
+      runId: 'import-run',
+      snapshot: snapshot,
+      preflight: preflight,
+      reconciliation: reconciliation,
+      destinationDirectory: Directory(directory.path + Platform.pathSeparator + 'bundles'),
+    );
+
+    expect(bundle.componentCount, 13);
+    expect(await bundle.manifestFile.exists(), isTrue);
+    expect(beforeInvoices, await database.select(database.invoices).get());
+    expect(beforeEvents, await database.select(database.legacyInvoiceImportEvents).get());
+
+    final restored = await service.restoreBundle(
+      manifestFile: bundle.manifestFile,
+      stagingDirectory: Directory(directory.path + Platform.pathSeparator + 'staging'),
+    );
+    expect(restored.runId, 'import-run');
+    expect(restored.componentCount, 13);
+    expect(
+      await File(restored.bundleDirectory.path + Platform.pathSeparator +
+          'execution' + Platform.pathSeparator + 'events.json').exists(),
+      isTrue,
+    );
+    expect(beforeInvoices, await database.select(database.invoices).get());
+    expect(beforeEvents, await database.select(database.legacyInvoiceImportEvents).get());
+
+    final tampered = File(
+      bundle.bundleDirectory.path + Platform.pathSeparator +
+          'execution' + Platform.pathSeparator + 'events.json',
+    );
+    await tampered.writeAsString('[]');
+    await expectLater(
+      service.restoreBundle(
+        manifestFile: bundle.manifestFile,
+        stagingDirectory: Directory(directory.path + Platform.pathSeparator + 'tampered-stage'),
+      ),
+      throwsStateError,
+    );
   });
 }
