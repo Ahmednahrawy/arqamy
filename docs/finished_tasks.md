@@ -150,3 +150,19 @@ The following remain active roadmap items and must not be treated as finished:
 - Post-cutover rollback/recovery for new writes.
 - Full current-HEAD re-audit of `docs/AUDIT.md`.
 - Investigation of Drift multiple-database warnings in concurrency tests.
+
+
+## D4 read-only source-to-destination occurrence reconciliation
+
+Implemented on `main` in:
+
+- `lib/core/services/legacy_invoice_occurrence_reconciliation_service.dart`
+- `test/core/services/legacy_invoice_occurrence_reconciliation_service_test.dart`
+
+The service reconciles one registered import run against its immutable raw snapshot, occurrence-aware import plan, D4 journal state, mappings, attempt history, and Drift destinations. It verifies snapshot digest/length and exact source occurrence fragments; plan and registered occurrence identities; one-to-one occurrence coverage; imported/held/excluded/unresolved accounting; mapping metadata; destination invoice values; ordered line values and exact line source fragments; destination content fingerprints; financial account and current party-role references; attempt sequence and idempotency keys; absence of unexpected invoices/allocations for non-imported occurrences; and SQLite integrity plus foreign-key integrity.
+
+The returned report separates consistency from completeness: a run can be internally consistent while ready or failed occurrences remain unresolved. A report passes only when it is both consistent and complete. Findings are structured and identify the affected occurrence and/or destination invoice where applicable.
+
+The service is read-only. It does not update run or occurrence states, append audit events, mutate SharedPreferences, write invoices/lines, synthesize cash events or allocations, or authorize production cutover. Focused tests cover unresolved ready occurrences without journal mutation, successful reconciliation after import, and detection of snapshot/destination tampering. The owner reports CI green for this stage.
+
+**Remaining:** complete evidence-bundle export, formal owner review/acceptance, Drift-backed operational invoice repository and lifecycle integration, post-cutover recovery, and separately approved cutover.
