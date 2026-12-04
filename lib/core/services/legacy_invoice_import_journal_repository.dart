@@ -438,7 +438,7 @@ class LegacyInvoiceImportJournalRepository {
             prior.read<String?>('error_code') == errorCode &&
             prior.read<String>('worker_id') == workerId &&
             prior.read<String?>('diagnostic') == diagnostic) {
-          return;
+          return true;
         }
         throw StateError('Claim is missing, expired, or no longer current.');
       }
