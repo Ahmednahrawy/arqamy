@@ -395,7 +395,8 @@ class LegacyInvoiceImportJournalRepository {
     if (!{'retryable_failure', 'permanent_failure', 'conflict'}.contains(outcome)) {
       throw ArgumentError.value(outcome, 'outcome');
     }
-    return _serialize(() => _transaction(() async {
+    return _serialize(() async {
+      final completed = await _transaction(() async {
       final run = await _database.customSelect(
         'SELECT status FROM legacy_invoice_import_runs WHERE run_id = ?',
         variables: [Variable.withString(runId)],
@@ -441,6 +442,10 @@ class LegacyInvoiceImportJournalRepository {
         }
         throw StateError('Claim is missing, expired, or no longer current.');
       }
+      if (now >= row.read<int>('active_claim_expires_at')) {
+        await _recordAbandonedClaim(row, now);
+        return false;
+      }
       await _insertAttempt(
         runId: runId,
         sourceOccurrenceKey: sourceOccurrenceKey,
@@ -460,7 +465,12 @@ class LegacyInvoiceImportJournalRepository {
         'WHERE run_id = ? AND source_occurrence_key = ?',
         [outcome, errorCode, now, runId, sourceOccurrenceKey],
       );
-    }));
+        return true;
+      });
+      if (!completed) {
+        throw StateError('Claim lease expired; attempt was recorded as abandoned.');
+      }
+    });
   }
 
   /// Appends an operator/system event. Existing events are never rewritten.
