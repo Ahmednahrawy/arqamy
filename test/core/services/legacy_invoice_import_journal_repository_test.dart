@@ -10,7 +10,6 @@ import 'package:arqamy/features/orderscreen/data/models/product_model.dart';
 import 'package:arqamy/features/payment_ledger/data/ledger_foundation.dart';
 import 'package:arqamy/features/payment_ledger/data/legacy_invoice_occurrence_import_planner.dart';
 import 'package:drift/drift.dart' show Variable;
-import 'package:drift/drift.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _snapshotHash =
