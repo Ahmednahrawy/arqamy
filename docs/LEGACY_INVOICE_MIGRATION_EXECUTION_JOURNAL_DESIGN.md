@@ -3,7 +3,7 @@
 **Repository:** Ahmednahrawy/arqamy  
 **Branch:** main  
 **Design status:** D4 execution contract approved; schema v8 design approved  
-**Implementation status:** Schema v8 implementation authorized; importer and production migration excluded  
+**Implementation status:** Schema v8 and occurrence-aware journal repository implemented; atomic importer, export/restore, reconciliation, and production migration remain excluded  
 **Scope:** Durable execution, occurrence-key idempotency, retry/recovery, and import-state accounting for migration from SharedPreferences saved_invoices to Drift.
 
 ---
@@ -61,11 +61,11 @@ The attempt/request idempotency scope is the tuple (migration_version, mapping_c
 
 However, **the durable source-occurrence-to-destination mapping must be globally unique by source_occurrence_key, independent of migration or mapping-contract version**. The occurrence key already includes the immutable snapshot digest, source index, record digest, and identity version. A later run or changed contract must not create a second destination invoice for the same source occurrence. If a mapping already exists under a different contract, report a conflict requiring an explicit, audited correction/recovery procedure; do not bypass it by generating a new versioned key.
 
-Recommended attempt idempotency key:
+The schema v8 attempt table also enforces a unique `attempt_idempotency_key`. The repository uses a distinct deterministic key for each durable attempt:
 
-legacy-invoice-import:{migration_version}:{mapping_contract_version}:{occurrence_identity_version}:{source_occurrence_key}
+`legacy-invoice-import:{run_id}:{source_occurrence_key}:{attempt_number}`
 
-The destination invoice's legacy_record_key should use the stable source_occurrence_key (or a documented deterministic encoding of it), not the versioned attempt key. If the attempt key is hashed or length-limited, hash the canonical UTF-8 representation and retain all original components separately. Do not include an attempt number in either key.
+The attempt number is monotonically increasing within the run/occurrence pair. This is intentionally different from the stable source-occurrence identity and the destination invoice's `legacy_record_key`; a retry creates a new attempt key but never a new occurrence identity. The destination invoice's legacy_record_key should use the stable source_occurrence_key (or a documented deterministic encoding of it), not the versioned attempt key. If the attempt key is hashed or length-limited, hash the canonical UTF-8 representation and retain all original components separately. Do not include an attempt number in either key.
 
 ### 3.3 Destination mapping
 
@@ -387,8 +387,8 @@ Implementation should remain separately gated and be split into reviewable steps
 1. Repository audit and contract alignment: inspect current Drift invoice/line schema, importer, executor, snapshot service, party journal, and test fixtures; produce a field-by-field mapping matrix and confirm no existing equivalent execution tables.
 2. Schema proposal: finalize execution-run, occurrence, attempt, event, and occurrence-mapping persistence with indexes, foreign keys, uniqueness, and immutable-history rules. Submit exact migration plan and rollback before approval.
 3. Schema and migration tests: add the schema in a feature branch, preserve all existing rows, test upgrade from actual schema-v7 fixtures and fresh DB.
-4. Journal repository: implement run/occurrence/attempt/event persistence and transition validation without importing business invoices.
-5. Occurrence-key planner: adapt the planner to immutable source occurrences and versioned mapping contracts; preserve held records.
+4. Journal repository: **implemented** run/occurrence/attempt/event persistence and transition validation without importing business invoices. Owner reports CI green.
+5. Occurrence-key planner: **implemented** immutable source-occurrence planning, versioned mapping metadata, and exact raw invoice/product-line source-fragment preservation; owner reports the focused planner tests and analysis green.
 6. Atomic importer: implement claim, transactional invoice/lines/mapping/state commit, failure injection, and idempotent retry.
 7. Export/restore: implement independently verifiable snapshot package and staging restore.
 8. Reconciliation: produce deterministic reports and acceptance evidence.
@@ -611,3 +611,10 @@ On 2026-11-26, the owner approved and froze these database-enforced values:
 - Attempt outcome: `imported, already_imported, retryable_failure, permanent_failure, conflict, abandoned`.
 
 These lists define allowed values only. Repository-level state-transition validation remains separate and must enforce the transition table before execution workflows are implemented. This approval authorizes schema v8, generated Drift code, and schema-focused tests only; it does not authorize the importer or production migration.
+
+
+## 15. Implementation status update — D4 journal repository
+
+The schema-v8 occurrence-aware journal repository is implemented on `main`. It registers source occurrences against the matching D3 party-review run and effective decisions; manages claims, lease expiry, and append-only failed/abandoned attempts; validates supported run and operator occurrence transitions; and records audit events. The owner reports CI green for the repository stage.
+
+The repository deliberately does not record successful import outcomes or create occurrence mappings. Those writes must be performed by the future atomic importer in the same transaction as the destination invoice and all invoice lines. No SharedPreferences mutation, export/restore, reconciliation, or cutover is included.
