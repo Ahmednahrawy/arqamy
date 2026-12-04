@@ -305,6 +305,7 @@ void main() {
       actorId: 'operator-1',
       reason: 'Pause for review',
     );
+    now = now.add(const Duration(milliseconds: 1));
     await repository.transitionOccurrenceStatus(
       runId: 'import-run',
       sourceOccurrenceKey: occurrenceKey,
@@ -313,6 +314,7 @@ void main() {
       actorId: 'operator-1',
       reason: 'Review completed',
     );
+    now = now.add(const Duration(milliseconds: 1));
     await repository.transitionOccurrenceStatus(
       runId: 'import-run',
       sourceOccurrenceKey: occurrenceKey,
@@ -321,6 +323,7 @@ void main() {
       actorId: 'operator-1',
       reason: 'Exclude after review',
     );
+    now = now.add(const Duration(milliseconds: 1));
     await repository.transitionOccurrenceStatus(
       runId: 'import-run',
       sourceOccurrenceKey: occurrenceKey,
