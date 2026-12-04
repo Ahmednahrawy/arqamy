@@ -49,20 +49,6 @@ class LegacyInvoiceImportJournalRepository {
     'aborted',
   };
 
-  static const _occurrenceStatuses = {
-    'preflighted',
-    'ready',
-    'held',
-    'excluded',
-    'claimed',
-    'imported',
-    'retryable_failure',
-    'permanent_failure',
-    'conflict',
-    'reconciled',
-    'reconciliation_failed',
-  };
-
   static const _eventTypes = {
     'hold',
     'release_hold',
@@ -134,8 +120,11 @@ class LegacyInvoiceImportJournalRepository {
     }
     final keys = <String>{};
     final indexes = <int>{};
+    int? identityVersion;
     for (final item in plan.occurrences) {
+      identityVersion ??= item.occurrenceIdentityVersion;
       if (!keys.add(item.sourceOccurrenceKey) ||
+          item.occurrenceIdentityVersion != identityVersion ||
           !indexes.add(item.sourceIndex) ||
           item.snapshotSha256 != plan.snapshotSha256 ||
           item.migrationVersion != plan.versions.migrationVersion ||
@@ -237,7 +226,7 @@ class LegacyInvoiceImportJournalRepository {
           snapshotByteLength,
           snapshotFormatVersion,
           plan.versions.migrationVersion,
-          plan.occurrences.isEmpty ? 1 : plan.occurrences.first.occurrenceIdentityVersion,
+          identityVersion ?? 1,
           plan.versions.preflightVersion,
           plan.versions.mappingContractVersion,
           partyReviewRunId,
@@ -287,12 +276,10 @@ class LegacyInvoiceImportJournalRepository {
   Future<LegacyInvoiceImportClaimResult> claimOccurrence({
     required String runId,
     required String sourceOccurrenceKey,
-    required String workerId,
     required Duration lease,
   }) {
     _validateText(runId, 'runId');
     _validateText(sourceOccurrenceKey, 'sourceOccurrenceKey');
-    _validateText(workerId, 'workerId');
     if (lease <= Duration.zero) throw ArgumentError.value(lease, 'lease');
     return _serialize(() => _transaction(() async {
       final now = _nowMillis();
@@ -382,12 +369,14 @@ class LegacyInvoiceImportJournalRepository {
     required String sourceOccurrenceKey,
     required String claimToken,
     required String outcome,
+    required String workerId,
     required String errorCode,
     String? diagnostic,
   }) {
     _validateText(runId, 'runId');
     _validateText(sourceOccurrenceKey, 'sourceOccurrenceKey');
     _validateText(claimToken, 'claimToken');
+    _validateText(workerId, 'workerId');
     _validateText(errorCode, 'errorCode');
     if (!{'retryable_failure', 'permanent_failure', 'conflict'}.contains(outcome)) {
       throw ArgumentError.value(outcome, 'outcome');
@@ -429,15 +418,12 @@ class LegacyInvoiceImportJournalRepository {
         }
         throw StateError('Claim is missing, expired, or no longer current.');
       }
-      if (now < row.read<int>('active_claim_expires_at')) {
-        // A worker may finish before lease expiry; this is valid.
-      }
       await _insertAttempt(
         runId: runId,
         sourceOccurrenceKey: sourceOccurrenceKey,
         attemptNumber: attemptNumber,
         claimTokenHash: tokenHash,
-        workerId: 'worker-recorded-at-claim',
+        workerId: workerId,
         startedAt: startedAt,
         completedAt: now < startedAt ? startedAt : now,
         outcome: outcome,
