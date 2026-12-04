@@ -3,7 +3,7 @@
 **Repository:** Ahmednahrawy/arqamy  
 **Branch:** main  
 **Design status:** D4 execution contract approved; schema v8 design approved  
-**Implementation status:** Schema v8, occurrence-aware journal repository, and occurrence-level atomic importer implemented; export/restore, reconciliation, and production migration remain excluded  
+**Implementation status:** Schema v8, occurrence-aware journal repository, occurrence-level atomic importer, and verified raw-snapshot export/staging restore implemented; complete evidence-bundle export, reconciliation, and production migration remain excluded  
 **Scope:** Durable execution, occurrence-key idempotency, retry/recovery, and import-state accounting for migration from SharedPreferences saved_invoices to Drift.
 
 ---
@@ -258,16 +258,21 @@ Financial boundary: invoice-level paid and rest aggregates do not prove physical
 
 ## 9. Snapshot export, restore, and execution recovery
 
-The current snapshot is app-private. Before a production migration run, create an independently recoverable export package containing at minimum:
+The raw snapshot and manifest can now be exported as an independently recoverable, content-addressed package and restored into a separate staging directory. The implemented package contains:
 - exact raw snapshot bytes/string;
-- manifest with snapshot format, key-existence flag, byte length, SHA-256, capture time, and app/version context;
+- the original manifest with snapshot format, key-existence flag, byte length, SHA-256, capture time, and source key;
+- content-addressed package directory naming and integrity validation for the raw file and manifest.
+
+The following remain part of the full pre-cutover evidence-bundle requirement and are **not** included in the current raw-snapshot package:
 - preflight report and its version;
 - occurrence identity index;
 - party-review run reference and exported decision evidence;
 - execution journal export/checkpoint;
-- package format version and integrity metadata.
+- package-level versioning and integrity metadata covering that complete evidence set.
 
-Export verification must read the exported package back from its destination and independently recompute the raw snapshot digest and byte length. A successful copy operation alone is not sufficient.
+Implemented raw-snapshot export writes into a temporary package directory, reads the copied raw bytes and manifest back, and independently recomputes SHA-256 and byte length before finalizing the package. An already existing verified package is reused; a corrupt or conflicting package is rejected rather than overwritten. Restore validates manifest structure and metadata, verifies the raw file's digest and length, and copies it into a separate staging directory. It rejects using the same directory as both package parent and staging destination.
+
+The restore procedure for the **complete evidence bundle** remains open: it must also validate the preflight report, occurrence keys, D3 decision chains, D4 journal relationships/checkpoints, and any restored database integrity.
 
 Restore procedure must:
 1. validate package structure and supported versions;
@@ -649,3 +654,10 @@ This implementation is an atomic import primitive only. It does not:
 - perform production migration or cutover.
 
 Those remain separate, gated work items. The owner must review reconciliation evidence and explicitly approve any future cutover.
+
+
+## 17. Implementation status update — verified raw-snapshot export and staging restore
+
+The snapshot service now exports the exact captured `saved_invoices` raw value and its manifest into a content-addressed package in a caller-selected destination. Export verification reads the package back and checks SHA-256 and byte length before finalization. Restore validates the manifest and raw bytes and copies them into a separate staging directory; it never overwrites the source package or touches live SharedPreferences or Drift. The implementation preserves the distinction between a missing key and an existing empty value, validates source key and capture metadata, reuses an already verified package on repeat operations, and rejects corrupt/conflicting destinations. The owner reports CI green for this stage.
+
+This completes only the raw-snapshot export/restore milestone. The full evidence bundle (preflight report, occurrence index, D3 party-review evidence, and D4 execution-journal checkpoint), occurrence reconciliation, formal owner acceptance, operational Drift repository integration, post-cutover recovery, and separately approved cutover remain outstanding.
