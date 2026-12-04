@@ -2,7 +2,7 @@
 
 **Repository:** `Ahmednahrawy/arqamy`  
 **Branch:** `main`  
-**Current main baseline:** `1fe16c6` — occurrence-aware invoice mapper preserves exact raw product-line fragments; Drift schema version **8**. Owner reports focused tests and `flutter analyze` green.  
+**Current main baseline:** D4 occurrence-aware mapper and schema-v8 execution journal are implemented. Owner reports CI green for the journal repository; Drift schema version **8**.  
 **Product direction:** Global, modular business management SaaS  
 **Status:** Approved roadmap — implementation remains phase-gated and requires separate approval for code/schema changes
 
@@ -549,11 +549,12 @@ Do not create speculative infrastructure for future modules before a concrete de
 
 ## 8. Immediate next sequence
 
-The D4 schema v8 foundation, I3 preflight rules, occurrence-aware planner, and source-fragment-aware mapper are implemented. The mapper preserves exact invoice and product-line JSON, validates line fragments against the preflighted model, and keeps duplicate legacy IDs as separate occurrences. The owner reports 8 focused planner tests passed, formatting unchanged, and `flutter analyze` clean for the mapper stage.
+The D4 schema v8 foundation, I3 preflight rules, occurrence-aware planner, source-fragment-aware mapper, and occurrence-aware execution-journal repository are implemented. The mapper preserves exact invoice and product-line JSON, validates line fragments against the preflighted model, and keeps duplicate legacy IDs as separate occurrences. The owner reports CI green for the journal repository stage.
 
-1. Define occurrence-aware import idempotency and the execution-journal state model without connecting the production executor.
-2. Keep execution-journal writes, atomic invoice-plus-lines-plus-occurrence-mapping transactions, durable recovery, independent snapshot export/restore, and reconciliation as separate stages.
-4. Do not alter the operational SharedPreferences source, connect the old ID-keyed executor, or perform cutover without separate explicit approval.
+1. Implement the occurrence-level atomic importer: invoice, lines, successful attempt, imported occurrence projection, and unique mapping must commit in one Drift transaction, with failure-injection and retry tests.
+2. Implement independently verifiable snapshot export and staging restore before any production migration run.
+3. Implement occurrence-based reconciliation and explicit acceptance evidence.
+4. Keep SharedPreferences unchanged, do not connect the old ID-keyed executor, and do not perform cutover without separate explicit approval.
 
 Security-key remediation remains a parallel open risk and must not be represented as complete.
 
