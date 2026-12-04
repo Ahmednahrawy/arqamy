@@ -396,6 +396,13 @@ class LegacyInvoiceImportJournalRepository {
       throw ArgumentError.value(outcome, 'outcome');
     }
     return _serialize(() => _transaction(() async {
+      final run = await _database.customSelect(
+        'SELECT status FROM legacy_invoice_import_runs WHERE run_id = ?',
+        variables: [Variable.withString(runId)],
+      ).getSingleOrNull();
+      if (run == null || {'accepted', 'aborted'}.contains(run.read<String>('status'))) {
+        throw StateError('Run status does not permit attempt completion.');
+      }
       final now = _nowMillis();
       final row = await _database.customSelect(
         'SELECT * FROM legacy_invoice_import_occurrences '
@@ -641,6 +648,16 @@ class LegacyInvoiceImportJournalRepository {
       };
       if (!(transitions[current]?.contains(newStatus) ?? false)) {
         throw StateError('Invalid run transition: $current -> $newStatus.');
+      }
+      if (newStatus == 'aborted') {
+        final active = await _database.customSelect(
+          'SELECT COUNT(*) AS count FROM legacy_invoice_import_occurrences '
+          'WHERE run_id = ? AND execution_status = \'claimed\'',
+          variables: [Variable.withString(runId)],
+        ).getSingle();
+        if (active.read<int>('count') != 0) {
+          throw StateError('A run cannot be aborted while claims are active.');
+        }
       }
       if (newStatus == 'execution_complete') {
         final remaining = await _database.customSelect(
