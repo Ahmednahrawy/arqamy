@@ -201,6 +201,33 @@ class LegacyInvoiceOccurrenceReconciliationService {
       }
 
       final status = occurrence.read<String>('execution_status');
+      final attempts = await _database
+          .customSelect(
+            'SELECT attempt_number, outcome, attempt_idempotency_key '
+            'FROM legacy_invoice_import_attempts '
+            'WHERE run_id = ? AND source_occurrence_key = ? ORDER BY attempt_number',
+            variables: [
+              Variable.withString(runId),
+              Variable.withString(key),
+            ],
+          )
+          .get();
+      final currentAttemptNumber =
+          occurrence.read<int>('current_attempt_number');
+      if (attempts.length != currentAttemptNumber) {
+        add('attempt_count_mismatch', 'The attempt history length differs from the occurrence attempt counter.', key: key);
+      }
+      for (var attemptIndex = 0; attemptIndex < attempts.length; attemptIndex++) {
+        final attempt = attempts[attemptIndex];
+        final attemptNumber = attempt.read<int>('attempt_number');
+        final expectedIdempotencyKey =
+            'legacy-invoice-import:$runId:$key:$attemptNumber';
+        if (attemptNumber != attemptIndex + 1 ||
+            attempt.read<String>('attempt_idempotency_key') !=
+                expectedIdempotencyKey) {
+          add('attempt_history_mismatch', 'Attempt numbering or idempotency identity is not a contiguous, occurrence-scoped sequence.', key: key);
+        }
+      }
       final mapping = await _database
           .customSelect(
             'SELECT * FROM legacy_invoice_occurrence_mappings WHERE source_occurrence_key = ?',
@@ -258,10 +285,28 @@ class LegacyInvoiceOccurrenceReconciliationService {
         if (mapping != null || destinationId != null) {
           add('excluded_occurrence_has_destination', 'An excluded occurrence unexpectedly has a destination mapping or invoice ID.', key: key, invoiceId: destinationId);
         }
+        final invoice = await _database
+            .customSelect(
+              'SELECT invoice_id FROM invoices WHERE legacy_record_key = ?',
+              variables: [Variable.withString(key)],
+            )
+            .getSingleOrNull();
+        if (invoice != null) {
+          add('excluded_occurrence_has_invoice', 'An excluded occurrence has a destination invoice.', key: key, invoiceId: invoice.read<String>('invoice_id'));
+        }
       } else {
         unresolvedCount++;
         if (mapping != null || destinationId != null) {
           add('unresolved_occurrence_has_mapping', 'An unresolved occurrence unexpectedly has a completed destination mapping.', key: key, invoiceId: destinationId);
+        }
+        final invoice = await _database
+            .customSelect(
+              'SELECT invoice_id FROM invoices WHERE legacy_record_key = ?',
+              variables: [Variable.withString(key)],
+            )
+            .getSingleOrNull();
+        if (invoice != null) {
+          add('unresolved_occurrence_has_invoice', 'An unresolved occurrence has a destination invoice without a verified imported mapping.', key: key, invoiceId: invoice.read<String>('invoice_id'));
         }
       }
     }
