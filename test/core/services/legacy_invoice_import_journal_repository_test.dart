@@ -253,6 +253,35 @@ void main() {
     );
   });
 
+  test('rejects a worker that finishes after its lease has expired', () async {
+    await createImportRun();
+    final claim = await repository.claimOccurrence(
+      runId: 'import-run',
+      sourceOccurrenceKey: occurrenceKey,
+      lease: const Duration(seconds: 10),
+    );
+    now = now.add(const Duration(seconds: 11));
+
+    await expectLater(
+      repository.completeFailedAttempt(
+        runId: 'import-run',
+        sourceOccurrenceKey: occurrenceKey,
+        claimToken: claim.claimToken!,
+        outcome: 'retryable_failure',
+        workerId: 'worker-1',
+        errorCode: 'late_result',
+      ),
+      throwsStateError,
+    );
+    final attempt = await database.customSelect(
+      'SELECT outcome, error_code FROM legacy_invoice_import_attempts '
+      'WHERE run_id = ?',
+      variables: [Variable.withString('import-run')],
+    ).getSingle();
+    expect(attempt.read<String>('outcome'), 'abandoned');
+    expect(attempt.read<String>('error_code'), 'claim_expired');
+  });
+
   test('expires a claim as abandoned before issuing the next attempt', () async {
     await createImportRun();
     final first = await repository.claimOccurrence(
