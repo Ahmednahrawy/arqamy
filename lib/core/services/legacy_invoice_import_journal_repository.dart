@@ -125,6 +125,9 @@ class LegacyInvoiceImportJournalRepository {
     if (!_isSha256(plan.snapshotSha256) || !plan.versions.isValid) {
       throw ArgumentError('Plan snapshot digest or contract versions are invalid.');
     }
+    if (plan.occurrences.isEmpty) {
+      throw ArgumentError('An import run must account for at least one source occurrence.');
+    }
     final keys = <String>{};
     final indexes = <int>{};
     int? identityVersion;
@@ -650,7 +653,7 @@ class LegacyInvoiceImportJournalRepository {
           throw StateError('Run still has occurrences awaiting execution.');
         }
       }
-      if (newStatus == 'accepted') {
+      if (newStatus == 'reconciled' || newStatus == 'accepted') {
         final failures = await _database.customSelect(
           'SELECT COUNT(*) AS count FROM legacy_invoice_import_occurrences '
           'WHERE run_id = ? AND execution_status != \'reconciled\' '
@@ -658,7 +661,7 @@ class LegacyInvoiceImportJournalRepository {
           variables: [Variable.withString(runId)],
         ).getSingle();
         if (failures.read<int>('count') != 0) {
-          throw StateError('Run cannot be accepted before every included occurrence is reconciled.');
+          throw StateError('Run cannot be reconciled or accepted before every included occurrence is reconciled.');
         }
       }
       await _database.customStatement(
