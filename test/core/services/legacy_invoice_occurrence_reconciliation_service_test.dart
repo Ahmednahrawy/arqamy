@@ -297,15 +297,17 @@ void main() {
     final snapshotManifest = File(
       '${directory.path}${Platform.pathSeparator}snapshot-manifest.json',
     );
-    await snapshotManifest.writeAsString(jsonEncode({
-      'formatVersion': 1,
-      'sourceKey': LegacyInvoiceSnapshotService.sourceKey,
-      'sourceExists': true,
-      'sha256': digest,
-      'byteLength': await snapshotFile.length(),
-      'capturedAt': capturedAt.toIso8601String(),
-      'rawFileName': 'snapshot.raw',
-    }));
+    await snapshotManifest.writeAsString(
+      jsonEncode({
+        'formatVersion': 1,
+        'sourceKey': LegacyInvoiceSnapshotService.sourceKey,
+        'sourceExists': true,
+        'sha256': digest,
+        'byteLength': await snapshotFile.length(),
+        'capturedAt': capturedAt.toIso8601String(),
+        'rawFileName': 'snapshot.raw',
+      }),
+    );
     final snapshot = LegacyInvoiceSnapshot(
       sourceKey: LegacyInvoiceSnapshotService.sourceKey,
       sourceExists: true,
@@ -317,32 +319,46 @@ void main() {
     );
     final service = LegacyInvoiceMigrationEvidenceBundleService(database);
     final beforeInvoices = await database.select(database.invoices).get();
-    final beforeEvents = await database.select(database.legacyInvoiceImportEvents).get();
+    final beforeEvents = await database
+        .select(database.legacyInvoiceImportEvents)
+        .get();
     final bundle = await service.exportBundle(
       runId: 'import-run',
       snapshot: snapshot,
       preflight: preflight,
       reconciliation: reconciliation,
-      destinationDirectory: Directory('${directory.path}${Platform.pathSeparator}bundles'),
+      destinationDirectory: Directory(
+        '${directory.path}${Platform.pathSeparator}bundles',
+      ),
     );
 
     expect(bundle.componentCount, 13);
     expect(await bundle.manifestFile.exists(), isTrue);
     expect(beforeInvoices, await database.select(database.invoices).get());
-    expect(beforeEvents, await database.select(database.legacyInvoiceImportEvents).get());
+    expect(
+      beforeEvents,
+      await database.select(database.legacyInvoiceImportEvents).get(),
+    );
 
     final restored = await service.restoreBundle(
       manifestFile: bundle.manifestFile,
-      stagingDirectory: Directory('${directory.path}${Platform.pathSeparator}staging'),
+      stagingDirectory: Directory(
+        '${directory.path}${Platform.pathSeparator}staging',
+      ),
     );
     expect(restored.runId, 'import-run');
     expect(restored.componentCount, 13);
     expect(
-      await File('${restored.bundleDirectory.path}${Platform.pathSeparator}execution${Platform.pathSeparator}events.json').exists(),
+      await File(
+        '${restored.bundleDirectory.path}${Platform.pathSeparator}execution${Platform.pathSeparator}events.json',
+      ).exists(),
       isTrue,
     );
     expect(beforeInvoices, await database.select(database.invoices).get());
-    expect(beforeEvents, await database.select(database.legacyInvoiceImportEvents).get());
+    expect(
+      beforeEvents,
+      await database.select(database.legacyInvoiceImportEvents).get(),
+    );
 
     final tampered = File(
       '${bundle.bundleDirectory.path}${Platform.pathSeparator}execution${Platform.pathSeparator}events.json',
@@ -351,7 +367,9 @@ void main() {
     await expectLater(
       service.restoreBundle(
         manifestFile: bundle.manifestFile,
-        stagingDirectory: Directory('${directory.path}${Platform.pathSeparator}tampered-stage'),
+        stagingDirectory: Directory(
+          '${directory.path}${Platform.pathSeparator}tampered-stage',
+        ),
       ),
       throwsStateError,
     );
