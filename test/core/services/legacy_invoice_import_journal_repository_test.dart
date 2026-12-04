@@ -10,6 +10,7 @@ import 'package:arqamy/features/orderscreen/data/models/product_model.dart';
 import 'package:arqamy/features/payment_ledger/data/ledger_foundation.dart';
 import 'package:arqamy/features/payment_ledger/data/legacy_invoice_occurrence_import_planner.dart';
 import 'package:drift/drift.dart' show Variable;
+import 'package:drift/drift.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _snapshotHash =
@@ -176,6 +177,7 @@ void main() {
     runId: 'import-run',
     plan: plan,
     snapshotByteLength: 1024,
+    snapshotVerified: true,
     partyReviewRunId: 'party-review-run',
     partyReviewDecisionIds: {occurrenceKey: 'decision-1'},
     createdByActorId: 'operator-1',
@@ -241,6 +243,44 @@ void main() {
     expect(attempt.read<String>('worker_id'), 'worker-1');
     expect(attempt.read<String>('attempt_idempotency_key'),
         'legacy-invoice-import:import-run:$occurrenceKey:1');
+    await repository.completeFailedAttempt(
+      runId: 'import-run',
+      sourceOccurrenceKey: occurrenceKey,
+      claimToken: first.claimToken!,
+      outcome: 'retryable_failure',
+      workerId: 'worker-1',
+      errorCode: 'temporary_io',
+      diagnostic: 'Temporary failure',
+    );
+  });
+
+  test('rejects a worker that finishes after its lease has expired', () async {
+    await createImportRun();
+    final claim = await repository.claimOccurrence(
+      runId: 'import-run',
+      sourceOccurrenceKey: occurrenceKey,
+      lease: const Duration(seconds: 10),
+    );
+    now = now.add(const Duration(seconds: 11));
+
+    await expectLater(
+      repository.completeFailedAttempt(
+        runId: 'import-run',
+        sourceOccurrenceKey: occurrenceKey,
+        claimToken: claim.claimToken!,
+        outcome: 'retryable_failure',
+        workerId: 'worker-1',
+        errorCode: 'late_result',
+      ),
+      throwsStateError,
+    );
+    final attempt = await database.customSelect(
+      'SELECT outcome, error_code FROM legacy_invoice_import_attempts '
+      'WHERE run_id = ?',
+      variables: [Variable.withString('import-run')],
+    ).getSingle();
+    expect(attempt.read<String>('outcome'), 'abandoned');
+    expect(attempt.read<String>('error_code'), 'claim_expired');
   });
 
   test('expires a claim as abandoned before issuing the next attempt', () async {
@@ -272,6 +312,43 @@ void main() {
     expect(first.claimToken, isNotNull);
   });
 
+  test('refuses a claim after a newer party-review decision supersedes the registered one', () async {
+    await createImportRun();
+    await database.customStatement(
+      'INSERT INTO legacy_party_review_decisions (decision_id, run_id, '
+      'source_occurrence_key, sequence, previous_decision_id, action, expected_role, '
+      'resolved_party_id, resolved_party_name, resolved_party_role, reviewer_id, '
+      'decided_at, review_note, idempotency_key, request_fingerprint) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [
+        'decision-2',
+        'party-review-run',
+        occurrenceKey,
+        2,
+        'decision-1',
+        'keepHeld',
+        'customer',
+        null,
+        null,
+        null,
+        'reviewer-2',
+        2,
+        'Keep held',
+        'decision-key-2',
+        'decision-fingerprint-2',
+      ],
+    );
+
+    await expectLater(
+      repository.claimOccurrence(
+        runId: 'import-run',
+        sourceOccurrenceKey: occurrenceKey,
+        lease: const Duration(minutes: 1),
+      ),
+      throwsStateError,
+    );
+  });
+
   test('rejects successful outcomes and invalid run transitions', () async {
     await createImportRun();
     await expectLater(
@@ -292,6 +369,66 @@ void main() {
       ),
       throwsArgumentError,
     );
+  });
+
+  test('records operator hold, release, and exclusion transitions atomically', () async {
+    await createImportRun();
+    await repository.transitionOccurrenceStatus(
+      runId: 'import-run',
+      sourceOccurrenceKey: occurrenceKey,
+      newStatus: 'held',
+      actorSource: 'local_operator',
+      actorId: 'operator-1',
+      reason: 'Pause for review',
+    );
+    now = now.add(const Duration(milliseconds: 1));
+    await repository.transitionOccurrenceStatus(
+      runId: 'import-run',
+      sourceOccurrenceKey: occurrenceKey,
+      newStatus: 'ready',
+      actorSource: 'local_operator',
+      actorId: 'operator-1',
+      reason: 'Review completed',
+    );
+    now = now.add(const Duration(milliseconds: 1));
+    await repository.transitionOccurrenceStatus(
+      runId: 'import-run',
+      sourceOccurrenceKey: occurrenceKey,
+      newStatus: 'held',
+      actorSource: 'local_operator',
+      actorId: 'operator-1',
+      reason: 'Exclude after review',
+    );
+    now = now.add(const Duration(milliseconds: 1));
+    await repository.transitionOccurrenceStatus(
+      runId: 'import-run',
+      sourceOccurrenceKey: occurrenceKey,
+      newStatus: 'excluded',
+      actorSource: 'local_operator',
+      actorId: 'operator-1',
+      reason: 'Owner-approved exclusion',
+    );
+
+    final occurrence = await database.customSelect(
+      'SELECT execution_status, hold_or_exclusion_reason '
+      'FROM legacy_invoice_import_occurrences WHERE run_id = ?',
+      variables: [Variable.withString('import-run')],
+    ).getSingle();
+    final events = await database.customSelect(
+      'SELECT event_type FROM legacy_invoice_import_events '
+      'WHERE run_id = ? ORDER BY occurred_at, event_id',
+      variables: [Variable.withString('import-run')],
+    ).get();
+
+    expect(occurrence.read<String>('execution_status'), 'excluded');
+    expect(occurrence.read<String>('hold_or_exclusion_reason'),
+        'operator:Owner-approved exclusion');
+    expect(events.map((row) => row.read<String>('event_type')), [
+      'hold',
+      'release_hold',
+      'hold',
+      'exclude',
+    ]);
   });
 
   test('appends idempotent audit events without rewriting history', () async {
