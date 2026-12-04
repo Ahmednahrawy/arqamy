@@ -242,6 +242,15 @@ void main() {
     expect(attempt.read<String>('worker_id'), 'worker-1');
     expect(attempt.read<String>('attempt_idempotency_key'),
         'legacy-invoice-import:import-run:$occurrenceKey:1');
+    await repository.completeFailedAttempt(
+      runId: 'import-run',
+      sourceOccurrenceKey: occurrenceKey,
+      claimToken: first.claimToken!,
+      outcome: 'retryable_failure',
+      workerId: 'worker-1',
+      errorCode: 'temporary_io',
+      diagnostic: 'Temporary failure',
+    );
   });
 
   test('expires a claim as abandoned before issuing the next attempt', () async {
@@ -271,6 +280,43 @@ void main() {
     expect(attempts.single.read<String>('outcome'), 'abandoned');
     expect(attempts.single.read<String>('error_code'), 'claim_expired');
     expect(first.claimToken, isNotNull);
+  });
+
+  test('refuses a claim after a newer party-review decision supersedes the registered one', () async {
+    await createImportRun();
+    await database.customStatement(
+      'INSERT INTO legacy_party_review_decisions (decision_id, run_id, '
+      'source_occurrence_key, sequence, previous_decision_id, action, expected_role, '
+      'resolved_party_id, resolved_party_name, resolved_party_role, reviewer_id, '
+      'decided_at, review_note, idempotency_key, request_fingerprint) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [
+        'decision-2',
+        'party-review-run',
+        occurrenceKey,
+        2,
+        'decision-1',
+        'keepHeld',
+        'customer',
+        null,
+        null,
+        null,
+        'reviewer-2',
+        2,
+        'Keep held',
+        'decision-key-2',
+        'decision-fingerprint-2',
+      ],
+    );
+
+    await expectLater(
+      repository.claimOccurrence(
+        runId: 'import-run',
+        sourceOccurrenceKey: occurrenceKey,
+        lease: const Duration(minutes: 1),
+      ),
+      throwsStateError,
+    );
   });
 
   test('rejects successful outcomes and invalid run transitions', () async {
