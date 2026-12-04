@@ -111,22 +111,33 @@ class LegacyInvoiceImportJournalRepository {
     _validatePositive(snapshotFormatVersion, 'snapshotFormatVersion');
     _validateNonNegative(snapshotByteLength, 'snapshotByteLength');
     if (!snapshotVerified) {
-      throw ArgumentError('The immutable source snapshot must be verified before registration.');
+      throw ArgumentError(
+        'The immutable source snapshot must be verified before registration.',
+      );
     }
-    if (!{'authenticated', 'local_operator', 'system'}
-        .contains(createdByActorSource)) {
+    if (!{
+      'authenticated',
+      'local_operator',
+      'system',
+    }.contains(createdByActorSource)) {
       throw ArgumentError.value(createdByActorSource, 'createdByActorSource');
     }
-    if (createdByActorId != null) _validateText(createdByActorId, 'createdByActorId');
+    if (createdByActorId != null) {
+      _validateText(createdByActorId, 'createdByActorId');
+    }
     if (createdByActorSource != 'system' && createdByActorId == null) {
       throw ArgumentError('Operator-created runs require an actor ID.');
     }
     if (parentRunId != null) _validateText(parentRunId, 'parentRunId');
     if (!_isSha256(plan.snapshotSha256) || !plan.versions.isValid) {
-      throw ArgumentError('Plan snapshot digest or contract versions are invalid.');
+      throw ArgumentError(
+        'Plan snapshot digest or contract versions are invalid.',
+      );
     }
     if (plan.occurrences.isEmpty) {
-      throw ArgumentError('An import run must account for at least one source occurrence.');
+      throw ArgumentError(
+        'An import run must account for at least one source occurrence.',
+      );
     }
     final keys = <String>{};
     final indexes = <int>{};
@@ -143,159 +154,207 @@ class LegacyInvoiceImportJournalRepository {
           item.occurrenceIdentityVersion <= 0 ||
           item.sourceIndex < 0 ||
           !_isSha256(item.recordSha256)) {
-        throw ArgumentError('Plan contains inconsistent occurrence identities.');
+        throw ArgumentError(
+          'Plan contains inconsistent occurrence identities.',
+        );
       }
       if (item.isReady &&
           !partyReviewDecisionIds.containsKey(item.sourceOccurrenceKey)) {
-        throw ArgumentError('Ready occurrences require an effective party decision.');
+        throw ArgumentError(
+          'Ready occurrences require an effective party decision.',
+        );
       }
     }
     for (final entry in partyReviewDecisionIds.entries) {
       if (!keys.contains(entry.key)) {
-        throw ArgumentError('Party decision references an unknown plan occurrence.');
+        throw ArgumentError(
+          'Party decision references an unknown plan occurrence.',
+        );
       }
       _validateText(entry.value, 'partyReviewDecisionId');
     }
 
-    return _serialize(() => _transaction(() async {
-      final reviewRun = await _database.customSelect(
-        'SELECT snapshot_sha256, migration_version, occurrence_identity_version, '
-        'preflight_version FROM legacy_migration_runs WHERE run_id = ?',
-        variables: [Variable.withString(partyReviewRunId)],
-      ).getSingleOrNull();
-      if (reviewRun == null ||
-          reviewRun.read<String>('snapshot_sha256') != plan.snapshotSha256 ||
-          reviewRun.read<int>('migration_version') != plan.versions.migrationVersion ||
-          reviewRun.read<int>('occurrence_identity_version') != identityVersion ||
-          reviewRun.read<int>('preflight_version') != plan.versions.preflightVersion) {
-        throw ArgumentError('D3 party-review run is missing or its snapshot/contract does not match the plan.');
-      }
-      final existing = await _database.customSelect(
-        'SELECT run_id FROM legacy_invoice_import_runs WHERE run_id = ?',
-        variables: [Variable.withString(runId)],
-      ).getSingleOrNull();
-      if (existing != null) throw StateError('Import run "$runId" already exists.');
+    return _serialize(
+      () => _transaction(() async {
+        final reviewRun = await _database
+            .customSelect(
+              'SELECT snapshot_sha256, migration_version, occurrence_identity_version, '
+              'preflight_version FROM legacy_migration_runs WHERE run_id = ?',
+              variables: [Variable.withString(partyReviewRunId)],
+            )
+            .getSingleOrNull();
+        if (reviewRun == null ||
+            reviewRun.read<String>('snapshot_sha256') != plan.snapshotSha256 ||
+            reviewRun.read<int>('migration_version') !=
+                plan.versions.migrationVersion ||
+            reviewRun.read<int>('occurrence_identity_version') !=
+                identityVersion ||
+            reviewRun.read<int>('preflight_version') !=
+                plan.versions.preflightVersion) {
+          throw ArgumentError(
+            'D3 party-review run is missing or its snapshot/contract does not match the plan.',
+          );
+        }
+        final existing = await _database
+            .customSelect(
+              'SELECT run_id FROM legacy_invoice_import_runs WHERE run_id = ?',
+              variables: [Variable.withString(runId)],
+            )
+            .getSingleOrNull();
+        if (existing != null) {
+          throw StateError('Import run "$runId" already exists.');
+        }
 
-      final decisions = <String, Map<String, Object?>>{};
-      for (final item in plan.occurrences) {
-        final reviewOccurrence = await _database.customSelect(
-          'SELECT source_index, record_sha256 FROM legacy_migration_occurrences '
-          'WHERE run_id = ? AND source_occurrence_key = ?',
-          variables: [
-            Variable.withString(partyReviewRunId),
-            Variable.withString(item.sourceOccurrenceKey),
-          ],
-        ).getSingleOrNull();
-        if (reviewOccurrence == null ||
-            reviewOccurrence.read<int>('source_index') != item.sourceIndex ||
-            reviewOccurrence.read<String>('record_sha256') != item.recordSha256) {
-          throw ArgumentError('D3 party-review occurrence identity does not match the import plan.');
-        }
-        final decisionId = partyReviewDecisionIds[item.sourceOccurrenceKey];
-        if (decisionId == null) continue;
-        final decision = await _database.customSelect(
-          'SELECT decision_id, action, resolved_party_id, resolved_party_role, '
-          'expected_role, sequence FROM legacy_party_review_decisions '
-          'WHERE decision_id = ? AND run_id = ? AND source_occurrence_key = ?',
-          variables: [
-            Variable.withString(decisionId),
-            Variable.withString(partyReviewRunId),
-            Variable.withString(item.sourceOccurrenceKey),
-          ],
-        ).getSingleOrNull();
-        if (decision == null) {
-          throw ArgumentError('Party decision does not belong to its source occurrence.');
-        }
-        final latest = await _database.customSelect(
-          'SELECT MAX(sequence) AS latest_sequence FROM legacy_party_review_decisions '
-          'WHERE run_id = ? AND source_occurrence_key = ?',
-          variables: [
-            Variable.withString(partyReviewRunId),
-            Variable.withString(item.sourceOccurrenceKey),
-          ],
-        ).getSingle();
-        if (decision.read<int>('sequence') != latest.read<int>('latest_sequence')) {
-          throw ArgumentError('Only the latest effective party decision may be registered.');
-        }
-        final row = decision.data;
-        if (item.isReady) {
-          final partyId = item.draft!.partyId;
-          final partyRole = item.draft!.partyRole?.name;
-          if (row['action'] == 'keepHeld' ||
-              row['resolved_party_id'] != partyId ||
-              row['resolved_party_role'] != partyRole ||
-              row['expected_role'] != partyRole) {
-            throw ArgumentError('Effective party decision does not match the ready invoice draft.');
+        final decisions = <String, Map<String, Object?>>{};
+        for (final item in plan.occurrences) {
+          final reviewOccurrence = await _database
+              .customSelect(
+                'SELECT source_index, record_sha256 FROM legacy_migration_occurrences '
+                'WHERE run_id = ? AND source_occurrence_key = ?',
+                variables: [
+                  Variable.withString(partyReviewRunId),
+                  Variable.withString(item.sourceOccurrenceKey),
+                ],
+              )
+              .getSingleOrNull();
+          if (reviewOccurrence == null ||
+              reviewOccurrence.read<int>('source_index') != item.sourceIndex ||
+              reviewOccurrence.read<String>('record_sha256') !=
+                  item.recordSha256) {
+            throw ArgumentError(
+              'D3 party-review occurrence identity does not match the import plan.',
+            );
           }
-          final role = await _database.customSelect(
-            'SELECT 1 AS present FROM party_roles WHERE party_id = ? AND role = ?',
-            variables: [Variable.withString(partyId!), Variable.withString(partyRole!)],
-          ).getSingleOrNull();
-          if (role == null) {
-            throw ArgumentError('Resolved party no longer has the required role.');
+          final decisionId = partyReviewDecisionIds[item.sourceOccurrenceKey];
+          if (decisionId == null) continue;
+          final decision = await _database
+              .customSelect(
+                'SELECT decision_id, action, resolved_party_id, resolved_party_role, '
+                'expected_role, sequence FROM legacy_party_review_decisions '
+                'WHERE decision_id = ? AND run_id = ? AND source_occurrence_key = ?',
+                variables: [
+                  Variable.withString(decisionId),
+                  Variable.withString(partyReviewRunId),
+                  Variable.withString(item.sourceOccurrenceKey),
+                ],
+              )
+              .getSingleOrNull();
+          if (decision == null) {
+            throw ArgumentError(
+              'Party decision does not belong to its source occurrence.',
+            );
           }
+          final latest = await _database
+              .customSelect(
+                'SELECT MAX(sequence) AS latest_sequence FROM legacy_party_review_decisions '
+                'WHERE run_id = ? AND source_occurrence_key = ?',
+                variables: [
+                  Variable.withString(partyReviewRunId),
+                  Variable.withString(item.sourceOccurrenceKey),
+                ],
+              )
+              .getSingle();
+          if (decision.read<int>('sequence') !=
+              latest.read<int>('latest_sequence')) {
+            throw ArgumentError(
+              'Only the latest effective party decision may be registered.',
+            );
+          }
+          final row = decision.data;
+          if (item.isReady) {
+            final partyId = item.draft!.partyId;
+            final partyRole = item.draft!.partyRole?.name;
+            if (row['action'] == 'keepHeld' ||
+                row['resolved_party_id'] != partyId ||
+                row['resolved_party_role'] != partyRole ||
+                row['expected_role'] != partyRole) {
+              throw ArgumentError(
+                'Effective party decision does not match the ready invoice draft.',
+              );
+            }
+            final role = await _database
+                .customSelect(
+                  'SELECT 1 AS present FROM party_roles WHERE party_id = ? AND role = ?',
+                  variables: [
+                    Variable.withString(partyId!),
+                    Variable.withString(partyRole!),
+                  ],
+                )
+                .getSingleOrNull();
+            if (role == null) {
+              throw ArgumentError(
+                'Resolved party no longer has the required role.',
+              );
+            }
+          }
+          decisions[item.sourceOccurrenceKey] = row;
         }
-        decisions[item.sourceOccurrenceKey] = row;
-      }
 
-      final now = _nowMillis();
-      await _database.customStatement(
-        'INSERT INTO legacy_invoice_import_runs (run_id, parent_run_id, snapshot_sha256, '
-        'snapshot_byte_length, snapshot_source_exists, snapshot_format_version, '
-        'migration_version, occurrence_identity_version, preflight_version, '
-        'mapping_contract_version, party_review_run_id, created_at, created_by_actor_id, '
-        'created_by_actor_source, status, updated_at) '
-        'VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, \'prepared\', ?)',
-        [
-          runId,
-          parentRunId,
-          plan.snapshotSha256,
-          snapshotByteLength,
-          snapshotFormatVersion,
-          plan.versions.migrationVersion,
-          identityVersion ?? 1,
-          plan.versions.preflightVersion,
-          plan.versions.mappingContractVersion,
-          partyReviewRunId,
-          now,
-          createdByActorId,
-          createdByActorSource,
-          now,
-        ],
-      );
-
-      for (final item in plan.occurrences) {
-        final decision = decisions[item.sourceOccurrenceKey];
-        final initialStatus = item.isReady ? 'ready' : 'held';
-        final findings = jsonEncode({
-          'preflightIssues': item.preflightIssues.map((issue) => issue.name).toList(),
-          'nonBlockingIssues': item.nonBlockingIssues.map((issue) => issue.name).toList(),
-          'holdReasons': item.holdReasons,
-          'partyResolutionStatus': item.partyResolutionStatus.name,
-        });
+        final now = _nowMillis();
         await _database.customStatement(
-          'INSERT INTO legacy_invoice_import_occurrences (run_id, source_occurrence_key, '
-          'source_index, record_sha256, legacy_invoice_id, legacy_invoice_serial, '
-          'preflight_classification, preflight_findings_json, party_review_run_id, '
-          'party_review_decision_id, execution_status, updated_at) '
-          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO legacy_invoice_import_runs (run_id, parent_run_id, snapshot_sha256, '
+          'snapshot_byte_length, snapshot_source_exists, snapshot_format_version, '
+          'migration_version, occurrence_identity_version, preflight_version, '
+          'mapping_contract_version, party_review_run_id, created_at, created_by_actor_id, '
+          'created_by_actor_source, status, updated_at) '
+          'VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, \'prepared\', ?)',
           [
             runId,
-            item.sourceOccurrenceKey,
-            item.sourceIndex,
-            item.recordSha256,
-            item.legacyInvoiceId,
-            item.serial,
-            item.preflightClassification.name,
-            findings,
+            parentRunId,
+            plan.snapshotSha256,
+            snapshotByteLength,
+            snapshotFormatVersion,
+            plan.versions.migrationVersion,
+            identityVersion ?? 1,
+            plan.versions.preflightVersion,
+            plan.versions.mappingContractVersion,
             partyReviewRunId,
-            decision == null ? null : partyReviewDecisionIds[item.sourceOccurrenceKey],
-            initialStatus,
+            now,
+            createdByActorId,
+            createdByActorSource,
             now,
           ],
         );
-      }
-    }));
+
+        for (final item in plan.occurrences) {
+          final decision = decisions[item.sourceOccurrenceKey];
+          final initialStatus = item.isReady ? 'ready' : 'held';
+          final findings = jsonEncode({
+            'preflightIssues': item.preflightIssues
+                .map((issue) => issue.name)
+                .toList(),
+            'nonBlockingIssues': item.nonBlockingIssues
+                .map((issue) => issue.name)
+                .toList(),
+            'holdReasons': item.holdReasons,
+            'partyResolutionStatus': item.partyResolutionStatus.name,
+          });
+          await _database.customStatement(
+            'INSERT INTO legacy_invoice_import_occurrences (run_id, source_occurrence_key, '
+            'source_index, record_sha256, legacy_invoice_id, legacy_invoice_serial, '
+            'preflight_classification, preflight_findings_json, party_review_run_id, '
+            'party_review_decision_id, execution_status, updated_at) '
+            'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [
+              runId,
+              item.sourceOccurrenceKey,
+              item.sourceIndex,
+              item.recordSha256,
+              item.legacyInvoiceId,
+              item.serial,
+              item.preflightClassification.name,
+              findings,
+              partyReviewRunId,
+              decision == null
+                  ? null
+                  : partyReviewDecisionIds[item.sourceOccurrenceKey],
+              initialStatus,
+              now,
+            ],
+          );
+        }
+      }),
+    );
   }
 
   /// Acquires one time-bounded claim. Active claims are never reissued because
@@ -308,84 +367,95 @@ class LegacyInvoiceImportJournalRepository {
     _validateText(runId, 'runId');
     _validateText(sourceOccurrenceKey, 'sourceOccurrenceKey');
     if (lease <= Duration.zero) throw ArgumentError.value(lease, 'lease');
-    return _serialize(() => _transaction(() async {
-      final now = _nowMillis();
-      final run = await _database.customSelect(
-        'SELECT status FROM legacy_invoice_import_runs WHERE run_id = ?',
-        variables: [Variable.withString(runId)],
-      ).getSingleOrNull();
-      if (run == null) throw StateError('Import run does not exist.');
-      final runStatus = run.read<String>('status');
-      if (runStatus != 'prepared' && runStatus != 'executing') {
-        throw StateError('Run status "$runStatus" does not permit claims.');
-      }
-      final row = await _database.customSelect(
-        'SELECT * FROM legacy_invoice_import_occurrences '
-        'WHERE run_id = ? AND source_occurrence_key = ?',
-        variables: [
-          Variable.withString(runId),
-          Variable.withString(sourceOccurrenceKey),
-        ],
-      ).getSingleOrNull();
-      if (row == null) throw ArgumentError('Unknown source occurrence.');
-      final status = row.read<String>('execution_status');
-      if (status == 'claimed') {
-        final expiresAt = row.read<int?>('active_claim_expires_at');
-        if (expiresAt != null && expiresAt > now) {
+    return _serialize(
+      () => _transaction(() async {
+        final now = _nowMillis();
+        final run = await _database
+            .customSelect(
+              'SELECT status FROM legacy_invoice_import_runs WHERE run_id = ?',
+              variables: [Variable.withString(runId)],
+            )
+            .getSingleOrNull();
+        if (run == null) throw StateError('Import run does not exist.');
+        final runStatus = run.read<String>('status');
+        if (runStatus != 'prepared' && runStatus != 'executing') {
+          throw StateError('Run status "$runStatus" does not permit claims.');
+        }
+        final row = await _database
+            .customSelect(
+              'SELECT * FROM legacy_invoice_import_occurrences '
+              'WHERE run_id = ? AND source_occurrence_key = ?',
+              variables: [
+                Variable.withString(runId),
+                Variable.withString(sourceOccurrenceKey),
+              ],
+            )
+            .getSingleOrNull();
+        if (row == null) throw ArgumentError('Unknown source occurrence.');
+        final status = row.read<String>('execution_status');
+        if (status == 'claimed') {
+          final expiresAt = row.read<int?>('active_claim_expires_at');
+          if (expiresAt != null && expiresAt > now) {
+            return const LegacyInvoiceImportClaimResult(
+              status: LegacyInvoiceClaimStatus.alreadyClaimed,
+            );
+          }
+          await _recordAbandonedClaim(row, now);
+        } else if (status != 'ready' && status != 'retryable_failure') {
+          throw StateError('Occurrence status "$status" is not claimable.');
+        }
+
+        final mapping = await _database
+            .customSelect(
+              'SELECT destination_invoice_id FROM legacy_invoice_occurrence_mappings '
+              'WHERE source_occurrence_key = ?',
+              variables: [Variable.withString(sourceOccurrenceKey)],
+            )
+            .getSingleOrNull();
+        if (mapping != null) {
           return const LegacyInvoiceImportClaimResult(
-            status: LegacyInvoiceClaimStatus.alreadyClaimed,
+            status: LegacyInvoiceClaimStatus.mappingExists,
           );
         }
-        await _recordAbandonedClaim(row, now);
-      } else if (status != 'ready' && status != 'retryable_failure') {
-        throw StateError('Occurrence status "$status" is not claimable.');
-      }
-
-      final mapping = await _database.customSelect(
-        'SELECT destination_invoice_id FROM legacy_invoice_occurrence_mappings '
-        'WHERE source_occurrence_key = ?',
-        variables: [Variable.withString(sourceOccurrenceKey)],
-      ).getSingleOrNull();
-      if (mapping != null) {
-        return const LegacyInvoiceImportClaimResult(
-          status: LegacyInvoiceClaimStatus.mappingExists,
-        );
-      }
-      await _validateEffectivePartyDecision(row.data);
-      final attemptNumber = row.read<int>('current_attempt_number') + 1;
-      final token = _uuid.v4();
-      final tokenHash = sha256.convert(utf8.encode(token)).toString();
-      final expiresAt = now + lease.inMilliseconds;
-      await _database.customStatement(
-        'UPDATE legacy_invoice_import_occurrences SET execution_status = \'claimed\', '
-        'current_attempt_number = ?, active_claim_token_hash = ?, '
-        'active_claim_expires_at = ?, active_attempt_started_at = ?, '
-        'last_error_code = NULL, updated_at = ? '
-        'WHERE run_id = ? AND source_occurrence_key = ?',
-        [
-          attemptNumber,
-          tokenHash,
-          expiresAt,
-          now,
-          now,
-          runId,
-          sourceOccurrenceKey,
-        ],
-      );
-      if (runStatus == 'prepared') {
+        await _validateEffectivePartyDecision(row.data);
+        final attemptNumber = row.read<int>('current_attempt_number') + 1;
+        final token = _uuid.v4();
+        final tokenHash = sha256.convert(utf8.encode(token)).toString();
+        final expiresAt = now + lease.inMilliseconds;
         await _database.customStatement(
-          'UPDATE legacy_invoice_import_runs SET status = \'executing\', updated_at = ? '
-          'WHERE run_id = ?',
-          [now, runId],
+          'UPDATE legacy_invoice_import_occurrences SET execution_status = \'claimed\', '
+          'current_attempt_number = ?, active_claim_token_hash = ?, '
+          'active_claim_expires_at = ?, active_attempt_started_at = ?, '
+          'last_error_code = NULL, updated_at = ? '
+          'WHERE run_id = ? AND source_occurrence_key = ?',
+          [
+            attemptNumber,
+            tokenHash,
+            expiresAt,
+            now,
+            now,
+            runId,
+            sourceOccurrenceKey,
+          ],
         );
-      }
-      return LegacyInvoiceImportClaimResult(
-        status: LegacyInvoiceClaimStatus.claimed,
-        claimToken: token,
-        attemptNumber: attemptNumber,
-        expiresAtUtc: DateTime.fromMillisecondsSinceEpoch(expiresAt, isUtc: true),
-      );
-    }));
+        if (runStatus == 'prepared') {
+          await _database.customStatement(
+            'UPDATE legacy_invoice_import_runs SET status = \'executing\', updated_at = ? '
+            'WHERE run_id = ?',
+            [now, runId],
+          );
+        }
+        return LegacyInvoiceImportClaimResult(
+          status: LegacyInvoiceClaimStatus.claimed,
+          claimToken: token,
+          attemptNumber: attemptNumber,
+          expiresAtUtc: DateTime.fromMillisecondsSinceEpoch(
+            expiresAt,
+            isUtc: true,
+          ),
+        );
+      }),
+    );
   }
 
   /// Completes a claimed attempt as a failure or conflict. Successful import
@@ -405,83 +475,96 @@ class LegacyInvoiceImportJournalRepository {
     _validateText(claimToken, 'claimToken');
     _validateText(workerId, 'workerId');
     _validateText(errorCode, 'errorCode');
-    if (!{'retryable_failure', 'permanent_failure', 'conflict'}.contains(outcome)) {
+    if (!{
+      'retryable_failure',
+      'permanent_failure',
+      'conflict',
+    }.contains(outcome)) {
       throw ArgumentError.value(outcome, 'outcome');
     }
     return _serialize(() async {
       final completed = await _transaction(() async {
-      final run = await _database.customSelect(
-        'SELECT status FROM legacy_invoice_import_runs WHERE run_id = ?',
-        variables: [Variable.withString(runId)],
-      ).getSingleOrNull();
-      if (run == null || {'accepted', 'aborted'}.contains(run.read<String>('status'))) {
-        throw StateError('Run status does not permit attempt completion.');
-      }
-      final now = _nowMillis();
-      final row = await _database.customSelect(
-        'SELECT * FROM legacy_invoice_import_occurrences '
-        'WHERE run_id = ? AND source_occurrence_key = ?',
-        variables: [
-          Variable.withString(runId),
-          Variable.withString(sourceOccurrenceKey),
-        ],
-      ).getSingleOrNull();
-      if (row == null) throw ArgumentError('Unknown source occurrence.');
-      final tokenHash = sha256.convert(utf8.encode(claimToken)).toString();
-      final currentHash = row.read<String?>('active_claim_token_hash');
-      final attemptNumber = row.read<int>('current_attempt_number');
-      final startedAt = row.read<int?>('active_attempt_started_at');
-      if (row.read<String>('execution_status') != 'claimed' ||
-          currentHash == null ||
-          currentHash != tokenHash ||
-          startedAt == null) {
-        final prior = await _database.customSelect(
-          'SELECT outcome, error_code, worker_id, diagnostic FROM legacy_invoice_import_attempts '
-          'WHERE run_id = ? AND source_occurrence_key = ? AND attempt_number = ? '
-          'AND claim_token_hash = ?',
-          variables: [
-            Variable.withString(runId),
-            Variable.withString(sourceOccurrenceKey),
-            Variable.withInt(attemptNumber),
-            Variable.withString(tokenHash),
-          ],
-        ).getSingleOrNull();
-        if (prior != null &&
-            prior.read<String>('outcome') == outcome &&
-            prior.read<String?>('error_code') == errorCode &&
-            prior.read<String>('worker_id') == workerId &&
-            prior.read<String?>('diagnostic') == diagnostic) {
-          return true;
+        final run = await _database
+            .customSelect(
+              'SELECT status FROM legacy_invoice_import_runs WHERE run_id = ?',
+              variables: [Variable.withString(runId)],
+            )
+            .getSingleOrNull();
+        if (run == null ||
+            {'accepted', 'aborted'}.contains(run.read<String>('status'))) {
+          throw StateError('Run status does not permit attempt completion.');
         }
-        throw StateError('Claim is missing, expired, or no longer current.');
-      }
-      if (now >= row.read<int>('active_claim_expires_at')) {
-        await _recordAbandonedClaim(row, now);
-        return false;
-      }
-      await _insertAttempt(
-        runId: runId,
-        sourceOccurrenceKey: sourceOccurrenceKey,
-        attemptNumber: attemptNumber,
-        claimTokenHash: tokenHash,
-        workerId: workerId,
-        startedAt: startedAt,
-        completedAt: now < startedAt ? startedAt : now,
-        outcome: outcome,
-        errorCode: errorCode,
-        diagnostic: diagnostic,
-      );
-      await _database.customStatement(
-        'UPDATE legacy_invoice_import_occurrences SET execution_status = ?, '
-        'active_claim_token_hash = NULL, active_claim_expires_at = NULL, '
-        'active_attempt_started_at = NULL, last_error_code = ?, updated_at = ? '
-        'WHERE run_id = ? AND source_occurrence_key = ?',
-        [outcome, errorCode, now, runId, sourceOccurrenceKey],
-      );
+        final now = _nowMillis();
+        final row = await _database
+            .customSelect(
+              'SELECT * FROM legacy_invoice_import_occurrences '
+              'WHERE run_id = ? AND source_occurrence_key = ?',
+              variables: [
+                Variable.withString(runId),
+                Variable.withString(sourceOccurrenceKey),
+              ],
+            )
+            .getSingleOrNull();
+        if (row == null) throw ArgumentError('Unknown source occurrence.');
+        final tokenHash = sha256.convert(utf8.encode(claimToken)).toString();
+        final currentHash = row.read<String?>('active_claim_token_hash');
+        final attemptNumber = row.read<int>('current_attempt_number');
+        final startedAt = row.read<int?>('active_attempt_started_at');
+        if (row.read<String>('execution_status') != 'claimed' ||
+            currentHash == null ||
+            currentHash != tokenHash ||
+            startedAt == null) {
+          final prior = await _database
+              .customSelect(
+                'SELECT outcome, error_code, worker_id, diagnostic FROM legacy_invoice_import_attempts '
+                'WHERE run_id = ? AND source_occurrence_key = ? AND attempt_number = ? '
+                'AND claim_token_hash = ?',
+                variables: [
+                  Variable.withString(runId),
+                  Variable.withString(sourceOccurrenceKey),
+                  Variable.withInt(attemptNumber),
+                  Variable.withString(tokenHash),
+                ],
+              )
+              .getSingleOrNull();
+          if (prior != null &&
+              prior.read<String>('outcome') == outcome &&
+              prior.read<String?>('error_code') == errorCode &&
+              prior.read<String>('worker_id') == workerId &&
+              prior.read<String?>('diagnostic') == diagnostic) {
+            return true;
+          }
+          throw StateError('Claim is missing, expired, or no longer current.');
+        }
+        if (now >= row.read<int>('active_claim_expires_at')) {
+          await _recordAbandonedClaim(row, now);
+          return false;
+        }
+        await _insertAttempt(
+          runId: runId,
+          sourceOccurrenceKey: sourceOccurrenceKey,
+          attemptNumber: attemptNumber,
+          claimTokenHash: tokenHash,
+          workerId: workerId,
+          startedAt: startedAt,
+          completedAt: now < startedAt ? startedAt : now,
+          outcome: outcome,
+          errorCode: errorCode,
+          diagnostic: diagnostic,
+        );
+        await _database.customStatement(
+          'UPDATE legacy_invoice_import_occurrences SET execution_status = ?, '
+          'active_claim_token_hash = NULL, active_claim_expires_at = NULL, '
+          'active_attempt_started_at = NULL, last_error_code = ?, updated_at = ? '
+          'WHERE run_id = ? AND source_occurrence_key = ?',
+          [outcome, errorCode, now, runId, sourceOccurrenceKey],
+        );
         return true;
       });
       if (!completed) {
-        throw StateError('Claim lease expired; attempt was recorded as abandoned.');
+        throw StateError(
+          'Claim lease expired; attempt was recorded as abandoned.',
+        );
       }
     });
   }
@@ -500,56 +583,81 @@ class LegacyInvoiceImportJournalRepository {
   }) {
     _validateText(eventId, 'eventId');
     _validateText(runId, 'runId');
-    if (!_eventTypes.contains(eventType)) throw ArgumentError.value(eventType, 'eventType');
+    if (!_eventTypes.contains(eventType)) {
+      throw ArgumentError.value(eventType, 'eventType');
+    }
     if (!{'authenticated', 'local_operator', 'system'}.contains(actorSource)) {
       throw ArgumentError.value(actorSource, 'actorSource');
     }
     if (actorId != null) _validateText(actorId, 'actorId');
     if (reason != null) _validateText(reason, 'reason');
-    if ({'hold', 'release_hold', 'exclude', 'conflict_resolution', 'reconciliation_failed', 'rejected', 'aborted'}.contains(eventType) && reason == null) {
+    if ({
+          'hold',
+          'release_hold',
+          'exclude',
+          'conflict_resolution',
+          'reconciliation_failed',
+          'rejected',
+          'aborted',
+        }.contains(eventType) &&
+        reason == null) {
       throw ArgumentError('This audit event requires a reason.');
     }
-    if (sourceOccurrenceKey != null) _validateText(sourceOccurrenceKey, 'sourceOccurrenceKey');
-    if (requestIdempotencyKey != null) _validateText(requestIdempotencyKey, 'requestIdempotencyKey');
+    if (sourceOccurrenceKey != null) {
+      _validateText(sourceOccurrenceKey, 'sourceOccurrenceKey');
+    }
+    if (requestIdempotencyKey != null) {
+      _validateText(requestIdempotencyKey, 'requestIdempotencyKey');
+    }
     final encoded = jsonEncode(details);
-    return _serialize(() => _transaction(() async {
-      if (requestIdempotencyKey != null) {
-        final existing = await _database.customSelect(
-          'SELECT event_type, run_id, source_occurrence_key, actor_id, actor_source, '
-          'reason, details_json FROM legacy_invoice_import_events '
-          'WHERE request_idempotency_key = ?',
-          variables: [Variable.withString(requestIdempotencyKey)],
-        ).getSingleOrNull();
-        if (existing != null) {
-          final same = existing.read<String>('event_type') == eventType &&
-              existing.read<String>('run_id') == runId &&
-              existing.read<String?>('source_occurrence_key') == sourceOccurrenceKey &&
-              existing.read<String?>('actor_id') == actorId &&
-              existing.read<String>('actor_source') == actorSource &&
-              existing.read<String?>('reason') == reason &&
-              existing.read<String>('details_json') == encoded;
-          if (!same) throw StateError('Event idempotency key was reused with different data.');
-          return;
+    return _serialize(
+      () => _transaction(() async {
+        if (requestIdempotencyKey != null) {
+          final existing = await _database
+              .customSelect(
+                'SELECT event_type, run_id, source_occurrence_key, actor_id, actor_source, '
+                'reason, details_json FROM legacy_invoice_import_events '
+                'WHERE request_idempotency_key = ?',
+                variables: [Variable.withString(requestIdempotencyKey)],
+              )
+              .getSingleOrNull();
+          if (existing != null) {
+            final same =
+                existing.read<String>('event_type') == eventType &&
+                existing.read<String>('run_id') == runId &&
+                existing.read<String?>('source_occurrence_key') ==
+                    sourceOccurrenceKey &&
+                existing.read<String?>('actor_id') == actorId &&
+                existing.read<String>('actor_source') == actorSource &&
+                existing.read<String?>('reason') == reason &&
+                existing.read<String>('details_json') == encoded;
+            if (!same) {
+              throw StateError(
+                'Event idempotency key was reused with different data.',
+              );
+            }
+            return;
+          }
         }
-      }
-      await _database.customStatement(
-        'INSERT INTO legacy_invoice_import_events (event_id, run_id, source_occurrence_key, '
-        'event_type, actor_id, actor_source, occurred_at, reason, details_json, '
-        'request_idempotency_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [
-          eventId,
-          runId,
-          sourceOccurrenceKey,
-          eventType,
-          actorId,
-          actorSource,
-          _nowMillis(),
-          reason,
-          encoded,
-          requestIdempotencyKey,
-        ],
-      );
-    }));
+        await _database.customStatement(
+          'INSERT INTO legacy_invoice_import_events (event_id, run_id, source_occurrence_key, '
+          'event_type, actor_id, actor_source, occurred_at, reason, details_json, '
+          'request_idempotency_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [
+            eventId,
+            runId,
+            sourceOccurrenceKey,
+            eventType,
+            actorId,
+            actorSource,
+            _nowMillis(),
+            reason,
+            encoded,
+            requestIdempotencyKey,
+          ],
+        );
+      }),
+    );
   }
 
   /// Applies the operator-controlled occurrence transitions supported by
@@ -577,71 +685,85 @@ class LegacyInvoiceImportJournalRepository {
     }
     if (actorId != null) _validateText(actorId, 'actorId');
 
-    return _serialize(() => _transaction(() async {
-      final run = await _database.customSelect(
-        'SELECT status FROM legacy_invoice_import_runs WHERE run_id = ?',
-        variables: [Variable.withString(runId)],
-      ).getSingleOrNull();
-      if (run == null || !{'prepared', 'executing', 'execution_blocked'}.contains(
-            run.read<String>('status'),
-          )) {
-        throw StateError('Run status does not permit operator occurrence changes.');
-      }
-      final row = await _database.customSelect(
-        'SELECT * FROM legacy_invoice_import_occurrences '
-        'WHERE run_id = ? AND source_occurrence_key = ?',
-        variables: [
-          Variable.withString(runId),
-          Variable.withString(sourceOccurrenceKey),
-        ],
-      ).getSingleOrNull();
-      if (row == null) throw ArgumentError('Unknown source occurrence.');
-      final current = row.read<String>('execution_status');
-      final allowed = current == 'ready' && newStatus == 'held' ||
-          current == 'held' && newStatus == 'excluded' ||
-          current == 'held' &&
-              newStatus == 'ready' &&
-              (row.read<String?>('hold_or_exclusion_reason')?.startsWith(
-                    'operator:',
-                  ) ??
-                  false);
-      if (!allowed) {
-        throw StateError('Invalid occurrence transition: $current -> $newStatus.');
-      }
-      if (newStatus == 'ready') {
-        await _validateEffectivePartyDecision(row.data);
-      }
-      final now = _nowMillis();
-      final storedReason = newStatus == 'ready' ? null : 'operator:$reason';
-      await _database.customStatement(
-        'UPDATE legacy_invoice_import_occurrences SET execution_status = ?, '
-        'hold_or_exclusion_reason = ?, updated_at = ? '
-        'WHERE run_id = ? AND source_occurrence_key = ?',
-        [newStatus, storedReason, now, runId, sourceOccurrenceKey],
-      );
-      final eventType = switch ((current, newStatus)) {
-        ('ready', 'held') => 'hold',
-        ('held', 'ready') => 'release_hold',
-        ('held', 'excluded') => 'exclude',
-        _ => throw StateError('Unsupported occurrence transition.'),
-      };
-      await _database.customStatement(
-        'INSERT INTO legacy_invoice_import_events (event_id, run_id, '
-        'source_occurrence_key, event_type, actor_id, actor_source, occurred_at, '
-        'reason, details_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [
-          _uuid.v4(),
-          runId,
-          sourceOccurrenceKey,
-          eventType,
-          actorId,
-          actorSource,
-          now,
-          reason,
-          jsonEncode({'from': current, 'to': newStatus}),
-        ],
-      );
-    }));
+    return _serialize(
+      () => _transaction(() async {
+        final run = await _database
+            .customSelect(
+              'SELECT status FROM legacy_invoice_import_runs WHERE run_id = ?',
+              variables: [Variable.withString(runId)],
+            )
+            .getSingleOrNull();
+        if (run == null ||
+            !{
+              'prepared',
+              'executing',
+              'execution_blocked',
+            }.contains(run.read<String>('status'))) {
+          throw StateError(
+            'Run status does not permit operator occurrence changes.',
+          );
+        }
+        final row = await _database
+            .customSelect(
+              'SELECT * FROM legacy_invoice_import_occurrences '
+              'WHERE run_id = ? AND source_occurrence_key = ?',
+              variables: [
+                Variable.withString(runId),
+                Variable.withString(sourceOccurrenceKey),
+              ],
+            )
+            .getSingleOrNull();
+        if (row == null) throw ArgumentError('Unknown source occurrence.');
+        final current = row.read<String>('execution_status');
+        final allowed =
+            current == 'ready' && newStatus == 'held' ||
+            current == 'held' && newStatus == 'excluded' ||
+            current == 'held' &&
+                newStatus == 'ready' &&
+                (row
+                        .read<String?>('hold_or_exclusion_reason')
+                        ?.startsWith('operator:') ??
+                    false);
+        if (!allowed) {
+          throw StateError(
+            'Invalid occurrence transition: $current -> $newStatus.',
+          );
+        }
+        if (newStatus == 'ready') {
+          await _validateEffectivePartyDecision(row.data);
+        }
+        final now = _nowMillis();
+        final storedReason = newStatus == 'ready' ? null : 'operator:$reason';
+        await _database.customStatement(
+          'UPDATE legacy_invoice_import_occurrences SET execution_status = ?, '
+          'hold_or_exclusion_reason = ?, updated_at = ? '
+          'WHERE run_id = ? AND source_occurrence_key = ?',
+          [newStatus, storedReason, now, runId, sourceOccurrenceKey],
+        );
+        final eventType = switch ((current, newStatus)) {
+          ('ready', 'held') => 'hold',
+          ('held', 'ready') => 'release_hold',
+          ('held', 'excluded') => 'exclude',
+          _ => throw StateError('Unsupported occurrence transition.'),
+        };
+        await _database.customStatement(
+          'INSERT INTO legacy_invoice_import_events (event_id, run_id, '
+          'source_occurrence_key, event_type, actor_id, actor_source, occurred_at, '
+          'reason, details_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [
+            _uuid.v4(),
+            runId,
+            sourceOccurrenceKey,
+            eventType,
+            actorId,
+            actorSource,
+            now,
+            reason,
+            jsonEncode({'from': current, 'to': newStatus}),
+          ],
+        );
+      }),
+    );
   }
 
   Future<void> transitionRunStatus({
@@ -649,106 +771,133 @@ class LegacyInvoiceImportJournalRepository {
     required String newStatus,
   }) {
     _validateText(runId, 'runId');
-    if (!_runStatuses.contains(newStatus)) throw ArgumentError.value(newStatus, 'newStatus');
-    return _serialize(() => _transaction(() async {
-      final row = await _database.customSelect(
-        'SELECT status FROM legacy_invoice_import_runs WHERE run_id = ?',
-        variables: [Variable.withString(runId)],
-      ).getSingleOrNull();
-      if (row == null) throw StateError('Import run does not exist.');
-      final current = row.read<String>('status');
-      if (current == newStatus) return;
-      const transitions = {
-        'prepared': {'executing', 'execution_blocked', 'aborted'},
-        'executing': {'execution_blocked', 'execution_complete', 'aborted'},
-        'execution_blocked': {'executing', 'aborted'},
-        'execution_complete': {'reconciling', 'aborted'},
-        'reconciling': {'reconciliation_failed', 'reconciled', 'aborted'},
-        'reconciliation_failed': {'reconciling', 'aborted'},
-        'reconciled': {'accepted', 'aborted'},
-        'accepted': <String>{},
-        'aborted': <String>{},
-      };
-      if (!(transitions[current]?.contains(newStatus) ?? false)) {
-        throw StateError('Invalid run transition: $current -> $newStatus.');
-      }
-      if (newStatus == 'aborted') {
-        final active = await _database.customSelect(
-          'SELECT COUNT(*) AS count FROM legacy_invoice_import_occurrences '
-          'WHERE run_id = ? AND execution_status = \'claimed\'',
-          variables: [Variable.withString(runId)],
-        ).getSingle();
-        if (active.read<int>('count') != 0) {
-          throw StateError('A run cannot be aborted while claims are active.');
+    if (!_runStatuses.contains(newStatus)) {
+      throw ArgumentError.value(newStatus, 'newStatus');
+    }
+    return _serialize(
+      () => _transaction(() async {
+        final row = await _database
+            .customSelect(
+              'SELECT status FROM legacy_invoice_import_runs WHERE run_id = ?',
+              variables: [Variable.withString(runId)],
+            )
+            .getSingleOrNull();
+        if (row == null) throw StateError('Import run does not exist.');
+        final current = row.read<String>('status');
+        if (current == newStatus) return;
+        const transitions = {
+          'prepared': {'executing', 'execution_blocked', 'aborted'},
+          'executing': {'execution_blocked', 'execution_complete', 'aborted'},
+          'execution_blocked': {'executing', 'aborted'},
+          'execution_complete': {'reconciling', 'aborted'},
+          'reconciling': {'reconciliation_failed', 'reconciled', 'aborted'},
+          'reconciliation_failed': {'reconciling', 'aborted'},
+          'reconciled': {'accepted', 'aborted'},
+          'accepted': <String>{},
+          'aborted': <String>{},
+        };
+        if (!(transitions[current]?.contains(newStatus) ?? false)) {
+          throw StateError('Invalid run transition: $current -> $newStatus.');
         }
-      }
-      if (newStatus == 'execution_complete') {
-        final remaining = await _database.customSelect(
-          'SELECT COUNT(*) AS count FROM legacy_invoice_import_occurrences '
-          'WHERE run_id = ? AND execution_status IN '
-          '(\'preflighted\', \'ready\', \'claimed\', \'retryable_failure\')',
-          variables: [Variable.withString(runId)],
-        ).getSingle();
-        if (remaining.read<int>('count') != 0) {
-          throw StateError('Run still has occurrences awaiting execution.');
+        if (newStatus == 'aborted') {
+          final active = await _database
+              .customSelect(
+                'SELECT COUNT(*) AS count FROM legacy_invoice_import_occurrences '
+                'WHERE run_id = ? AND execution_status = \'claimed\'',
+                variables: [Variable.withString(runId)],
+              )
+              .getSingle();
+          if (active.read<int>('count') != 0) {
+            throw StateError(
+              'A run cannot be aborted while claims are active.',
+            );
+          }
         }
-      }
-      if (newStatus == 'reconciled' || newStatus == 'accepted') {
-        final failures = await _database.customSelect(
-          'SELECT COUNT(*) AS count FROM legacy_invoice_import_occurrences '
-          'WHERE run_id = ? AND execution_status != \'reconciled\' '
-          'AND execution_status != \'excluded\'',
-          variables: [Variable.withString(runId)],
-        ).getSingle();
-        if (failures.read<int>('count') != 0) {
-          throw StateError('Run cannot be reconciled or accepted before every included occurrence is reconciled.');
+        if (newStatus == 'execution_complete') {
+          final remaining = await _database
+              .customSelect(
+                'SELECT COUNT(*) AS count FROM legacy_invoice_import_occurrences '
+                'WHERE run_id = ? AND execution_status IN '
+                '(\'preflighted\', \'ready\', \'claimed\', \'retryable_failure\')',
+                variables: [Variable.withString(runId)],
+              )
+              .getSingle();
+          if (remaining.read<int>('count') != 0) {
+            throw StateError('Run still has occurrences awaiting execution.');
+          }
         }
-      }
-      await _database.customStatement(
-        'UPDATE legacy_invoice_import_runs SET status = ?, updated_at = ? WHERE run_id = ?',
-        [newStatus, _nowMillis(), runId],
-      );
-    }));
+        if (newStatus == 'reconciled' || newStatus == 'accepted') {
+          final failures = await _database
+              .customSelect(
+                'SELECT COUNT(*) AS count FROM legacy_invoice_import_occurrences '
+                'WHERE run_id = ? AND execution_status != \'reconciled\' '
+                'AND execution_status != \'excluded\'',
+                variables: [Variable.withString(runId)],
+              )
+              .getSingle();
+          if (failures.read<int>('count') != 0) {
+            throw StateError(
+              'Run cannot be reconciled or accepted before every included occurrence is reconciled.',
+            );
+          }
+        }
+        await _database.customStatement(
+          'UPDATE legacy_invoice_import_runs SET status = ?, updated_at = ? WHERE run_id = ?',
+          [newStatus, _nowMillis(), runId],
+        );
+      }),
+    );
   }
 
-  Future<void> _validateEffectivePartyDecision(Map<String, Object?> occurrence) async {
+  Future<void> _validateEffectivePartyDecision(
+    Map<String, Object?> occurrence,
+  ) async {
     final runId = occurrence['party_review_run_id'] as String?;
     final decisionId = occurrence['party_review_decision_id'] as String?;
     final key = occurrence['source_occurrence_key'] as String;
     if (runId == null || decisionId == null) {
       throw StateError('Occurrence has no effective party-review decision.');
     }
-    final decision = await _database.customSelect(
-      'SELECT action, resolved_party_id, resolved_party_role, expected_role, sequence '
-      'FROM legacy_party_review_decisions WHERE decision_id = ? AND run_id = ? '
-      'AND source_occurrence_key = ?',
-      variables: [
-        Variable.withString(decisionId),
-        Variable.withString(runId),
-        Variable.withString(key),
-      ],
-    ).getSingleOrNull();
+    final decision = await _database
+        .customSelect(
+          'SELECT action, resolved_party_id, resolved_party_role, expected_role, sequence '
+          'FROM legacy_party_review_decisions WHERE decision_id = ? AND run_id = ? '
+          'AND source_occurrence_key = ?',
+          variables: [
+            Variable.withString(decisionId),
+            Variable.withString(runId),
+            Variable.withString(key),
+          ],
+        )
+        .getSingleOrNull();
     if (decision == null || decision.read<String>('action') == 'keepHeld') {
       throw StateError('Effective party-review decision is no longer valid.');
     }
-    final latest = await _database.customSelect(
-      'SELECT MAX(sequence) AS latest_sequence FROM legacy_party_review_decisions '
-      'WHERE run_id = ? AND source_occurrence_key = ?',
-      variables: [Variable.withString(runId), Variable.withString(key)],
-    ).getSingle();
+    final latest = await _database
+        .customSelect(
+          'SELECT MAX(sequence) AS latest_sequence FROM legacy_party_review_decisions '
+          'WHERE run_id = ? AND source_occurrence_key = ?',
+          variables: [Variable.withString(runId), Variable.withString(key)],
+        )
+        .getSingle();
     if (decision.read<int>('sequence') != latest.read<int>('latest_sequence')) {
-      throw StateError('A newer party-review decision superseded the registered decision.');
+      throw StateError(
+        'A newer party-review decision superseded the registered decision.',
+      );
     }
     final partyId = decision.read<String?>('resolved_party_id');
     final role = decision.read<String?>('resolved_party_role');
-    if (partyId == null || role == null ||
+    if (partyId == null ||
+        role == null ||
         role != decision.read<String?>('expected_role')) {
       throw StateError('Party-review decision has no complete party identity.');
     }
-    final partyRole = await _database.customSelect(
-      'SELECT 1 AS present FROM party_roles WHERE party_id = ? AND role = ?',
-      variables: [Variable.withString(partyId), Variable.withString(role)],
-    ).getSingleOrNull();
+    final partyRole = await _database
+        .customSelect(
+          'SELECT 1 AS present FROM party_roles WHERE party_id = ? AND role = ?',
+          variables: [Variable.withString(partyId), Variable.withString(role)],
+        )
+        .getSingleOrNull();
     if (partyRole == null) {
       throw StateError('Resolved party no longer has the required role.');
     }
@@ -761,7 +910,9 @@ class LegacyInvoiceImportJournalRepository {
     final tokenHash = row.read<String?>('active_claim_token_hash');
     final startedAt = row.read<int?>('active_attempt_started_at');
     if (tokenHash == null || startedAt == null || attemptNumber <= 0) {
-      throw StateError('Claim projection is incomplete; refusing unsafe recovery.');
+      throw StateError(
+        'Claim projection is incomplete; refusing unsafe recovery.',
+      );
     }
     await _insertAttempt(
       runId: runId,
@@ -796,7 +947,8 @@ class LegacyInvoiceImportJournalRepository {
     String? errorCode,
     String? diagnostic,
   }) async {
-    final attemptKey = 'legacy-invoice-import:$runId:$sourceOccurrenceKey:$attemptNumber';
+    final attemptKey =
+        'legacy-invoice-import:$runId:$sourceOccurrenceKey:$attemptNumber';
     await _database.customStatement(
       'INSERT INTO legacy_invoice_import_attempts (attempt_id, run_id, source_occurrence_key, '
       'attempt_number, attempt_idempotency_key, claim_token_hash, worker_id, started_at, '

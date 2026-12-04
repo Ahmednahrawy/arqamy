@@ -30,7 +30,9 @@ void main() {
   late String recordSha256;
 
   setUp(() async {
-    directory = await Directory.systemTemp.createTemp('invoice_import_journal_');
+    directory = await Directory.systemTemp.createTemp(
+      'invoice_import_journal_',
+    );
     database = await AppDatabase.open(
       path: '${directory.path}${Platform.pathSeparator}journal.sqlite',
     );
@@ -50,7 +52,8 @@ void main() {
       ['party-1', 'customer'],
     );
 
-    const raw = '{"id":"legacy-1","customerName":"Customer","products":[{"name":"Product","weight":10.00,"packageWeight":0.00,"numberPackage":0,"price":5.00}],"totalCost":50,"paid":20,"rest":30,"formattedDate":"Nov 21, 2026","formattedTime":"10:30","invoiceAction":"بيع","invoiceSerial":"S-legacy-1","customerId":"party-1"}';
+    const raw =
+        '{"id":"legacy-1","customerName":"Customer","products":[{"name":"Product","weight":10.00,"packageWeight":0.00,"numberPackage":0,"price":5.00}],"totalCost":50,"paid":20,"rest":30,"formattedDate":"Nov 21, 2026","formattedTime":"10:30","invoiceAction":"بيع","invoiceSerial":"S-legacy-1","customerId":"party-1"}';
     final identity = LegacyInvoiceSourceOccurrenceIdentity.create(
       snapshotSha256: _snapshotHash,
       sourceIndex: 0,
@@ -109,17 +112,25 @@ void main() {
         ),
       ],
     );
-    plan = LegacyInvoiceOccurrenceImportPlanner(currency: _currency).plan(
-      preflight: preflight,
-      partyResolutions: partyPlan,
-    );
+    plan = LegacyInvoiceOccurrenceImportPlanner(
+      currency: _currency,
+    ).plan(preflight: preflight, partyResolutions: partyPlan);
 
     await database.customStatement(
       'INSERT INTO legacy_migration_runs (run_id, snapshot_sha256, '
       'snapshot_manifest_path, migration_version, occurrence_identity_version, '
       'preflight_version, created_at, created_by_actor_id) '
       'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      ['party-review-run', _snapshotHash, 'snapshot.json', 1, 1, 1, 1, 'reviewer'],
+      [
+        'party-review-run',
+        _snapshotHash,
+        'snapshot.json',
+        1,
+        1,
+        1,
+        1,
+        'reviewer',
+      ],
     );
     await database.customStatement(
       'INSERT INTO legacy_migration_occurrences (run_id, source_occurrence_key, '
@@ -185,16 +196,20 @@ void main() {
   test('registers every occurrence with the effective party decision', () async {
     await createImportRun();
 
-    final run = await database.customSelect(
-      'SELECT status, snapshot_sha256, snapshot_byte_length, party_review_run_id '
-      'FROM legacy_invoice_import_runs WHERE run_id = ?',
-      variables: [Variable.withString('import-run')],
-    ).getSingle();
-    final occurrence = await database.customSelect(
-      'SELECT execution_status, party_review_decision_id, record_sha256 '
-      'FROM legacy_invoice_import_occurrences WHERE run_id = ?',
-      variables: [Variable.withString('import-run')],
-    ).getSingle();
+    final run = await database
+        .customSelect(
+          'SELECT status, snapshot_sha256, snapshot_byte_length, party_review_run_id '
+          'FROM legacy_invoice_import_runs WHERE run_id = ?',
+          variables: [Variable.withString('import-run')],
+        )
+        .getSingle();
+    final occurrence = await database
+        .customSelect(
+          'SELECT execution_status, party_review_decision_id, record_sha256 '
+          'FROM legacy_invoice_import_occurrences WHERE run_id = ?',
+          variables: [Variable.withString('import-run')],
+        )
+        .getSingle();
 
     expect(run.read<String>('status'), 'prepared');
     expect(run.read<String>('snapshot_sha256'), _snapshotHash);
@@ -205,53 +220,60 @@ void main() {
     expect(occurrence.read<String>('record_sha256'), recordSha256);
   });
 
-  test('returns no token for a repeated active claim and records failed attempts', () async {
-    await createImportRun();
-    final first = await repository.claimOccurrence(
-      runId: 'import-run',
-      sourceOccurrenceKey: occurrenceKey,
-      lease: const Duration(minutes: 2),
-    );
-    expect(first.status, LegacyInvoiceClaimStatus.claimed);
-    expect(first.claimToken, isNotEmpty);
+  test(
+    'returns no token for a repeated active claim and records failed attempts',
+    () async {
+      await createImportRun();
+      final first = await repository.claimOccurrence(
+        runId: 'import-run',
+        sourceOccurrenceKey: occurrenceKey,
+        lease: const Duration(minutes: 2),
+      );
+      expect(first.status, LegacyInvoiceClaimStatus.claimed);
+      expect(first.claimToken, isNotEmpty);
 
-    final repeated = await repository.claimOccurrence(
-      runId: 'import-run',
-      sourceOccurrenceKey: occurrenceKey,
-      lease: const Duration(minutes: 2),
-    );
-    expect(repeated.status, LegacyInvoiceClaimStatus.alreadyClaimed);
-    expect(repeated.claimToken, isNull);
+      final repeated = await repository.claimOccurrence(
+        runId: 'import-run',
+        sourceOccurrenceKey: occurrenceKey,
+        lease: const Duration(minutes: 2),
+      );
+      expect(repeated.status, LegacyInvoiceClaimStatus.alreadyClaimed);
+      expect(repeated.claimToken, isNull);
 
-    await repository.completeFailedAttempt(
-      runId: 'import-run',
-      sourceOccurrenceKey: occurrenceKey,
-      claimToken: first.claimToken!,
-      outcome: 'retryable_failure',
-      workerId: 'worker-1',
-      errorCode: 'temporary_io',
-      diagnostic: 'Temporary failure',
-    );
-    final attempt = await database.customSelect(
-      'SELECT attempt_number, outcome, worker_id, attempt_idempotency_key '
-      'FROM legacy_invoice_import_attempts WHERE run_id = ?',
-      variables: [Variable.withString('import-run')],
-    ).getSingle();
-    expect(attempt.read<int>('attempt_number'), 1);
-    expect(attempt.read<String>('outcome'), 'retryable_failure');
-    expect(attempt.read<String>('worker_id'), 'worker-1');
-    expect(attempt.read<String>('attempt_idempotency_key'),
-        'legacy-invoice-import:import-run:$occurrenceKey:1');
-    await repository.completeFailedAttempt(
-      runId: 'import-run',
-      sourceOccurrenceKey: occurrenceKey,
-      claimToken: first.claimToken!,
-      outcome: 'retryable_failure',
-      workerId: 'worker-1',
-      errorCode: 'temporary_io',
-      diagnostic: 'Temporary failure',
-    );
-  });
+      await repository.completeFailedAttempt(
+        runId: 'import-run',
+        sourceOccurrenceKey: occurrenceKey,
+        claimToken: first.claimToken!,
+        outcome: 'retryable_failure',
+        workerId: 'worker-1',
+        errorCode: 'temporary_io',
+        diagnostic: 'Temporary failure',
+      );
+      final attempt = await database
+          .customSelect(
+            'SELECT attempt_number, outcome, worker_id, attempt_idempotency_key '
+            'FROM legacy_invoice_import_attempts WHERE run_id = ?',
+            variables: [Variable.withString('import-run')],
+          )
+          .getSingle();
+      expect(attempt.read<int>('attempt_number'), 1);
+      expect(attempt.read<String>('outcome'), 'retryable_failure');
+      expect(attempt.read<String>('worker_id'), 'worker-1');
+      expect(
+        attempt.read<String>('attempt_idempotency_key'),
+        'legacy-invoice-import:import-run:$occurrenceKey:1',
+      );
+      await repository.completeFailedAttempt(
+        runId: 'import-run',
+        sourceOccurrenceKey: occurrenceKey,
+        claimToken: first.claimToken!,
+        outcome: 'retryable_failure',
+        workerId: 'worker-1',
+        errorCode: 'temporary_io',
+        diagnostic: 'Temporary failure',
+      );
+    },
+  );
 
   test('rejects a worker that finishes after its lease has expired', () async {
     await createImportRun();
@@ -273,11 +295,13 @@ void main() {
       ),
       throwsStateError,
     );
-    final attempt = await database.customSelect(
-      'SELECT outcome, error_code FROM legacy_invoice_import_attempts '
-      'WHERE run_id = ?',
-      variables: [Variable.withString('import-run')],
-    ).getSingle();
+    final attempt = await database
+        .customSelect(
+          'SELECT outcome, error_code FROM legacy_invoice_import_attempts '
+          'WHERE run_id = ?',
+          variables: [Variable.withString('import-run')],
+        )
+        .getSingle();
     expect(attempt.read<String>('outcome'), 'abandoned');
     expect(attempt.read<String>('error_code'), 'claim_expired');
   });
@@ -299,11 +323,13 @@ void main() {
     expect(second.status, LegacyInvoiceClaimStatus.claimed);
     expect(second.attemptNumber, 2);
 
-    final attempts = await database.customSelect(
-      'SELECT attempt_number, outcome, error_code FROM legacy_invoice_import_attempts '
-      'WHERE run_id = ? ORDER BY attempt_number',
-      variables: [Variable.withString('import-run')],
-    ).get();
+    final attempts = await database
+        .customSelect(
+          'SELECT attempt_number, outcome, error_code FROM legacy_invoice_import_attempts '
+          'WHERE run_id = ? ORDER BY attempt_number',
+          variables: [Variable.withString('import-run')],
+        )
+        .get();
     expect(attempts, hasLength(1));
     expect(attempts.single.read<int>('attempt_number'), 1);
     expect(attempts.single.read<String>('outcome'), 'abandoned');
@@ -311,42 +337,45 @@ void main() {
     expect(first.claimToken, isNotNull);
   });
 
-  test('refuses a claim after a newer party-review decision supersedes the registered one', () async {
-    await createImportRun();
-    await database.customStatement(
-      'INSERT INTO legacy_party_review_decisions (decision_id, run_id, '
-      'source_occurrence_key, sequence, previous_decision_id, action, expected_role, '
-      'resolved_party_id, resolved_party_name, resolved_party_role, reviewer_id, '
-      'decided_at, review_note, idempotency_key, request_fingerprint) '
-      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [
-        'decision-2',
-        'party-review-run',
-        occurrenceKey,
-        2,
-        'decision-1',
-        'keepHeld',
-        'customer',
-        null,
-        null,
-        null,
-        'reviewer-2',
-        2,
-        'Keep held',
-        'decision-key-2',
-        'decision-fingerprint-2',
-      ],
-    );
+  test(
+    'refuses a claim after a newer party-review decision supersedes the registered one',
+    () async {
+      await createImportRun();
+      await database.customStatement(
+        'INSERT INTO legacy_party_review_decisions (decision_id, run_id, '
+        'source_occurrence_key, sequence, previous_decision_id, action, expected_role, '
+        'resolved_party_id, resolved_party_name, resolved_party_role, reviewer_id, '
+        'decided_at, review_note, idempotency_key, request_fingerprint) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+          'decision-2',
+          'party-review-run',
+          occurrenceKey,
+          2,
+          'decision-1',
+          'keepHeld',
+          'customer',
+          null,
+          null,
+          null,
+          'reviewer-2',
+          2,
+          'Keep held',
+          'decision-key-2',
+          'decision-fingerprint-2',
+        ],
+      );
 
-    await expectLater(
-      repository.claimOccurrence(
-        runId: 'import-run',
-        sourceOccurrenceKey: occurrenceKey,
-        lease: const Duration(minutes: 1),
-      ),
-      throwsStateError,
-    );
-  });
+      await expectLater(
+        repository.claimOccurrence(
+          runId: 'import-run',
+          sourceOccurrenceKey: occurrenceKey,
+          lease: const Duration(minutes: 1),
+        ),
+        throwsStateError,
+      );
+    },
+  );
 
   test('rejects successful outcomes and invalid run transitions', () async {
     await createImportRun();
@@ -370,65 +399,74 @@ void main() {
     );
   });
 
-  test('records operator hold, release, and exclusion transitions atomically', () async {
-    await createImportRun();
-    await repository.transitionOccurrenceStatus(
-      runId: 'import-run',
-      sourceOccurrenceKey: occurrenceKey,
-      newStatus: 'held',
-      actorSource: 'local_operator',
-      actorId: 'operator-1',
-      reason: 'Pause for review',
-    );
-    now = now.add(const Duration(milliseconds: 1));
-    await repository.transitionOccurrenceStatus(
-      runId: 'import-run',
-      sourceOccurrenceKey: occurrenceKey,
-      newStatus: 'ready',
-      actorSource: 'local_operator',
-      actorId: 'operator-1',
-      reason: 'Review completed',
-    );
-    now = now.add(const Duration(milliseconds: 1));
-    await repository.transitionOccurrenceStatus(
-      runId: 'import-run',
-      sourceOccurrenceKey: occurrenceKey,
-      newStatus: 'held',
-      actorSource: 'local_operator',
-      actorId: 'operator-1',
-      reason: 'Exclude after review',
-    );
-    now = now.add(const Duration(milliseconds: 1));
-    await repository.transitionOccurrenceStatus(
-      runId: 'import-run',
-      sourceOccurrenceKey: occurrenceKey,
-      newStatus: 'excluded',
-      actorSource: 'local_operator',
-      actorId: 'operator-1',
-      reason: 'Owner-approved exclusion',
-    );
+  test(
+    'records operator hold, release, and exclusion transitions atomically',
+    () async {
+      await createImportRun();
+      await repository.transitionOccurrenceStatus(
+        runId: 'import-run',
+        sourceOccurrenceKey: occurrenceKey,
+        newStatus: 'held',
+        actorSource: 'local_operator',
+        actorId: 'operator-1',
+        reason: 'Pause for review',
+      );
+      now = now.add(const Duration(milliseconds: 1));
+      await repository.transitionOccurrenceStatus(
+        runId: 'import-run',
+        sourceOccurrenceKey: occurrenceKey,
+        newStatus: 'ready',
+        actorSource: 'local_operator',
+        actorId: 'operator-1',
+        reason: 'Review completed',
+      );
+      now = now.add(const Duration(milliseconds: 1));
+      await repository.transitionOccurrenceStatus(
+        runId: 'import-run',
+        sourceOccurrenceKey: occurrenceKey,
+        newStatus: 'held',
+        actorSource: 'local_operator',
+        actorId: 'operator-1',
+        reason: 'Exclude after review',
+      );
+      now = now.add(const Duration(milliseconds: 1));
+      await repository.transitionOccurrenceStatus(
+        runId: 'import-run',
+        sourceOccurrenceKey: occurrenceKey,
+        newStatus: 'excluded',
+        actorSource: 'local_operator',
+        actorId: 'operator-1',
+        reason: 'Owner-approved exclusion',
+      );
 
-    final occurrence = await database.customSelect(
-      'SELECT execution_status, hold_or_exclusion_reason '
-      'FROM legacy_invoice_import_occurrences WHERE run_id = ?',
-      variables: [Variable.withString('import-run')],
-    ).getSingle();
-    final events = await database.customSelect(
-      'SELECT event_type FROM legacy_invoice_import_events '
-      'WHERE run_id = ? ORDER BY occurred_at, event_id',
-      variables: [Variable.withString('import-run')],
-    ).get();
+      final occurrence = await database
+          .customSelect(
+            'SELECT execution_status, hold_or_exclusion_reason '
+            'FROM legacy_invoice_import_occurrences WHERE run_id = ?',
+            variables: [Variable.withString('import-run')],
+          )
+          .getSingle();
+      final events = await database
+          .customSelect(
+            'SELECT event_type FROM legacy_invoice_import_events '
+            'WHERE run_id = ? ORDER BY occurred_at, event_id',
+            variables: [Variable.withString('import-run')],
+          )
+          .get();
 
-    expect(occurrence.read<String>('execution_status'), 'excluded');
-    expect(occurrence.read<String>('hold_or_exclusion_reason'),
-        'operator:Owner-approved exclusion');
-    expect(events.map((row) => row.read<String>('event_type')), [
-      'hold',
-      'release_hold',
-      'hold',
-      'exclude',
-    ]);
-  });
+      expect(occurrence.read<String>('execution_status'), 'excluded');
+      expect(
+        occurrence.read<String>('hold_or_exclusion_reason'),
+        'operator:Owner-approved exclusion',
+      );
+      expect(events.map((row) => row.read<String>('event_type')), [
+        'hold',
+        'release_hold',
+        'hold',
+        'exclude',
+      ]);
+    },
+  );
 
   test('appends idempotent audit events without rewriting history', () async {
     await createImportRun();
@@ -465,10 +503,12 @@ void main() {
       details: args['details']! as Map<String, Object?>,
       requestIdempotencyKey: args['requestIdempotencyKey']! as String,
     );
-    final rows = await database.customSelect(
-      'SELECT event_id FROM legacy_invoice_import_events WHERE run_id = ?',
-      variables: [Variable.withString('import-run')],
-    ).get();
+    final rows = await database
+        .customSelect(
+          'SELECT event_id FROM legacy_invoice_import_events WHERE run_id = ?',
+          variables: [Variable.withString('import-run')],
+        )
+        .get();
     expect(rows, hasLength(1));
     expect(rows.single.read<String>('event_id'), 'event-1');
   });
