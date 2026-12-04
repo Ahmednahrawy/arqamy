@@ -105,7 +105,8 @@ class LegacyInvoiceOccurrenceReconciliationService {
         .getSingleOrNull();
     if (run == null) throw StateError('Import run does not exist.');
 
-    if (run.read<String>('snapshot_sha256') != snapshotDigest ||
+    final registeredSnapshotSha256 = run.read<String>('snapshot_sha256');
+    if (registeredSnapshotSha256 != snapshotDigest ||
         run.read<int>('snapshot_byte_length') != bytes.length ||
         run.read<int>('snapshot_source_exists') != 1) {
       add(
@@ -285,7 +286,8 @@ class LegacyInvoiceOccurrenceReconciliationService {
         importedInvoiceIds.add(mappedInvoiceId);
         if (destinationId != mappedInvoiceId ||
             mapping.read<String>('import_run_id') != runId ||
-            mapping.read<String>('source_snapshot_sha256') != snapshotDigest ||
+            mapping.read<String>('source_snapshot_sha256') !=
+                registeredSnapshotSha256 ||
             mapping.read<int>('occurrence_identity_version') !=
                 item.occurrenceIdentityVersion ||
             mapping.read<int>('source_index') != item.sourceIndex ||

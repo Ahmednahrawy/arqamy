@@ -176,14 +176,14 @@ void main() {
     await directory.delete(recursive: true);
   });
 
-  Future<void> importOne() async {
+  Future<String> importOne() async {
     final claim = await journal.claimOccurrence(
       runId: 'import-run',
       sourceOccurrenceKey: occurrenceKey,
       lease: const Duration(minutes: 2),
     );
     final item = plan.ready.single;
-    await importer.importOccurrence(
+    final result = await importer.importOccurrence(
       runId: 'import-run',
       sourceOccurrenceKey: occurrenceKey,
       claimToken: claim.claimToken!,
@@ -199,6 +199,7 @@ void main() {
       currency: plan.currency,
       draft: item.draft!,
     );
+    return result.invoiceId;
   }
 
   test(
@@ -249,9 +250,10 @@ void main() {
   });
 
   test('detects altered destination line values and snapshot mismatch', () async {
-    await importOne();
+    final invoiceId = await importOne();
     await database.customStatement(
-      "UPDATE invoice_lines SET product_name = 'Tampered' WHERE invoice_id = 'legacy-1'",
+      "UPDATE invoice_lines SET product_name = 'Tampered' WHERE invoice_id = ?",
+      [invoiceId],
     );
     await snapshotFile.writeAsString('[]', flush: true);
 
