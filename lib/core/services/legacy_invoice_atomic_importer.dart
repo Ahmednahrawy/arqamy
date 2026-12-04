@@ -87,7 +87,9 @@ class LegacyInvoiceAtomicImporter {
             recordSha256 ||
         'v$occurrenceIdentityVersion:$snapshotDigest:$sourceIndex:$recordSha256' !=
             sourceOccurrenceKey) {
-      throw StateError('Snapshot occurrence does not match the registered identity.');
+      throw StateError(
+        'Snapshot occurrence does not match the registered identity.',
+      );
     }
 
     return _database.transaction(() async {
@@ -106,7 +108,9 @@ class LegacyInvoiceAtomicImporter {
           run.read<int>('migration_version') != migrationVersion ||
           run.read<int>('preflight_version') != preflightVersion ||
           run.read<int>('mapping_contract_version') != mappingContractVersion) {
-        throw StateError('Snapshot or processing contract differs from the registered run.');
+        throw StateError(
+          'Snapshot or processing contract differs from the registered run.',
+        );
       }
       if (!{'prepared', 'executing'}.contains(run.read<String>('status'))) {
         throw StateError('Run status does not permit importing.');
@@ -126,7 +130,8 @@ class LegacyInvoiceAtomicImporter {
           occurrence.read<int>('source_index') != sourceIndex ||
           occurrence.read<String>('record_sha256') != recordSha256 ||
           occurrence.read<String>('preflight_classification') != 'ready' ||
-          occurrence.read<String?>('legacy_invoice_id') != draft.legacyInvoiceId ||
+          occurrence.read<String?>('legacy_invoice_id') !=
+              draft.legacyInvoiceId ||
           occurrence.read<String?>('legacy_invoice_serial') != draft.serial ||
           occurrence.read<String?>('party_review_run_id') !=
               run.read<String?>('party_review_run_id') ||
@@ -235,44 +240,48 @@ class LegacyInvoiceAtomicImporter {
 
       final invoice = draft.withFinancialAccount(accountId);
       final fingerprint = _draftFingerprint(invoice);
-      await _database.into(_database.invoices).insert(
-        InvoicesCompanion.insert(
-          id: invoice.id,
-          serial: invoice.serial,
-          legacyRecordKey: Value(invoice.legacyRecordKey),
-          legacyInvoiceId: Value(invoice.legacyInvoiceId),
-          sourceJson: Value(invoice.sourceJson),
-          partyId: Value(invoice.partyId),
-          partyRole: Value(invoice.partyRole?.name),
-          financialAccountId: Value(invoice.financialAccountId),
-          currencyCode: Value(invoice.currencyCode),
-          action: invoice.action.name,
-          legacyAction: Value(invoice.legacyAction),
-          totalMinor: Value(invoice.totalMinor),
-          legacyTotalValue: Value(invoice.legacyTotalValue),
-          legacyPaidValue: Value(invoice.legacyPaidValue),
-          legacyRemainingValue: Value(invoice.legacyRemainingValue),
-          issuedAt: Value(invoice.issuedAt),
-          createdAt: DateTime.fromMillisecondsSinceEpoch(now, isUtc: true),
-          updatedAt: DateTime.fromMillisecondsSinceEpoch(now, isUtc: true),
-        ),
-      );
+      await _database
+          .into(_database.invoices)
+          .insert(
+            InvoicesCompanion.insert(
+              id: invoice.id,
+              serial: invoice.serial,
+              legacyRecordKey: Value(invoice.legacyRecordKey),
+              legacyInvoiceId: Value(invoice.legacyInvoiceId),
+              sourceJson: Value(invoice.sourceJson),
+              partyId: Value(invoice.partyId),
+              partyRole: Value(invoice.partyRole?.name),
+              financialAccountId: Value(invoice.financialAccountId),
+              currencyCode: Value(invoice.currencyCode),
+              action: invoice.action.name,
+              legacyAction: Value(invoice.legacyAction),
+              totalMinor: Value(invoice.totalMinor),
+              legacyTotalValue: Value(invoice.legacyTotalValue),
+              legacyPaidValue: Value(invoice.legacyPaidValue),
+              legacyRemainingValue: Value(invoice.legacyRemainingValue),
+              issuedAt: Value(invoice.issuedAt),
+              createdAt: DateTime.fromMillisecondsSinceEpoch(now, isUtc: true),
+              updatedAt: DateTime.fromMillisecondsSinceEpoch(now, isUtc: true),
+            ),
+          );
       for (final line in invoice.lines) {
-        await _database.into(_database.invoiceLines).insert(
-          InvoiceLinesCompanion.insert(
-            id: line.id,
-            invoiceId: invoice.id,
-            lineIndex: line.lineIndex,
-            productName: line.productName,
-            quantityDecimal: Value(line.quantityDecimal),
-            packageWeightDecimal: Value(line.packageWeightDecimal),
-            packageCount: Value(line.packageCount),
-            unitPriceDecimal: Value(line.unitPriceDecimal),
-            lineTotalMinor: Value(line.lineTotalMinor),
-            currencyCode: Value(line.currencyCode),
-            sourceJson: Value(line.sourceJson),
-          ),
-        );
+        await _database
+            .into(_database.invoiceLines)
+            .insert(
+              InvoiceLinesCompanion.insert(
+                id: line.id,
+                invoiceId: invoice.id,
+                lineIndex: line.lineIndex,
+                productName: line.productName,
+                quantityDecimal: Value(line.quantityDecimal),
+                packageWeightDecimal: Value(line.packageWeightDecimal),
+                packageCount: Value(line.packageCount),
+                unitPriceDecimal: Value(line.unitPriceDecimal),
+                lineTotalMinor: Value(line.lineTotalMinor),
+                currencyCode: Value(line.currencyCode),
+                sourceJson: Value(line.sourceJson),
+              ),
+            );
       }
 
       final completedAt = now < startedAt ? startedAt : now;
@@ -358,7 +367,9 @@ class LegacyInvoiceAtomicImporter {
         mapping['mapping_contract_version'] != mappingContractVersion ||
         occurrence['execution_status'] != 'imported' ||
         occurrence['destination_invoice_id'] != invoiceId) {
-      throw StateError('Existing occurrence mapping conflicts with this import.');
+      throw StateError(
+        'Existing occurrence mapping conflicts with this import.',
+      );
     }
     final invoice = await _database
         .customSelect(
@@ -368,7 +379,9 @@ class LegacyInvoiceAtomicImporter {
         .getSingleOrNull();
     if (invoice == null ||
         invoice.read<String?>('legacy_record_key') != sourceOccurrenceKey) {
-      throw StateError('Mapped destination invoice is missing or inconsistent.');
+      throw StateError(
+        'Mapped destination invoice is missing or inconsistent.',
+      );
     }
     final lines = await _database
         .customSelect(
@@ -382,7 +395,9 @@ class LegacyInvoiceAtomicImporter {
     );
     if (storedFingerprint != mapping['destination_fingerprint'] ||
         storedFingerprint != expectedFingerprint) {
-      throw StateError('Existing destination invoice does not match the source draft.');
+      throw StateError(
+        'Existing destination invoice does not match the source draft.',
+      );
     }
     return LegacyInvoiceAtomicImportResult(
       status: LegacyInvoiceAtomicImportStatus.alreadyImported,
@@ -416,9 +431,12 @@ class LegacyInvoiceAtomicImporter {
     if (decision == null ||
         decision.read<String>('action') == 'keepHeld' ||
         decision.read<String?>('resolved_party_id') != draft.partyId ||
-        decision.read<String?>('resolved_party_role') != draft.partyRole?.name ||
+        decision.read<String?>('resolved_party_role') !=
+            draft.partyRole?.name ||
         decision.read<String?>('expected_role') != draft.partyRole?.name) {
-      throw StateError('Registered party decision no longer matches the invoice.');
+      throw StateError(
+        'Registered party decision no longer matches the invoice.',
+      );
     }
     final latest = await _database
         .customSelect(
@@ -431,7 +449,9 @@ class LegacyInvoiceAtomicImporter {
         )
         .getSingle();
     if (decision.read<int>('sequence') != latest.read<int>('latest_sequence')) {
-      throw StateError('A newer party decision superseded the registered decision.');
+      throw StateError(
+        'A newer party decision superseded the registered decision.',
+      );
     }
     final role = await _database
         .customSelect(
@@ -508,7 +528,9 @@ class LegacyInvoiceAtomicImporter {
             'lineIndex': line.read<int>('line_index'),
             'productName': line.read<String>('product_name'),
             'quantityDecimal': line.read<String?>('quantity_decimal'),
-            'packageWeightDecimal': line.read<String?>('package_weight_decimal'),
+            'packageWeightDecimal': line.read<String?>(
+              'package_weight_decimal',
+            ),
             'packageCount': line.read<int?>('package_count'),
             'unitPriceDecimal': line.read<String?>('unit_price_decimal'),
             'lineTotalMinor': line.read<int?>('line_total_minor'),
@@ -593,7 +615,9 @@ class LegacyInvoiceAtomicImporter {
           if (depth == 0) return i + 1;
         }
       }
-      throw const FormatException('Snapshot contains an incomplete JSON value.');
+      throw const FormatException(
+        'Snapshot contains an incomplete JSON value.',
+      );
     }
     if (first == 0x22) {
       var escaped = false;

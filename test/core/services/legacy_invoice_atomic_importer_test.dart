@@ -36,16 +36,18 @@ void main() {
   setUp(() async {
     directory = await Directory.systemTemp.createTemp('atomic_import_');
     database = await AppDatabase.open(
-      path: directory.path + Platform.pathSeparator + 'atomic.sqlite',
+      path: '${directory.path}${Platform.pathSeparator}atomic.sqlite',
     );
     now = DateTime.utc(2026, 12, 2, 10);
     journal = LegacyInvoiceImportJournalRepository(database, clock: () => now);
     importer = LegacyInvoiceAtomicImporter(database, clock: () => now);
 
-    final snapshot = '[$_raw]';
+    const snapshot = '[$_raw]';
     final bytes = utf8.encode(snapshot);
     final digest = sha256.convert(bytes).toString();
-    snapshotFile = File(directory.path + Platform.pathSeparator + 'snapshot.raw');
+    snapshotFile = File(
+      '${directory.path}${Platform.pathSeparator}snapshot.raw',
+    );
     await snapshotFile.writeAsBytes(bytes, flush: true);
     final identity = LegacyInvoiceSourceOccurrenceIdentity.create(
       snapshotSha256: digest,
@@ -204,59 +206,89 @@ void main() {
     );
   }
 
-  test('commits invoice, lines, attempt, occurrence and mapping atomically', () async {
-    final result = await runImport(await claim());
-    expect(result.status, LegacyInvoiceAtomicImportStatus.imported);
-    expect(await database.select(database.invoices).get(), hasLength(1));
-    expect(await database.select(database.invoiceLines).get(), hasLength(1));
-    expect(await database.select(database.currencies).get(), hasLength(1));
-    expect(await database.select(database.financialAccounts).get(), hasLength(1));
-    expect(await database.select(database.legacyInvoiceImportAttempts).get(), hasLength(1));
-    expect(await database.select(database.legacyInvoiceOccurrenceMappings).get(), hasLength(1));
-    final attempt = await database
-        .customSelect(
-          'SELECT outcome, destination_fingerprint FROM legacy_invoice_import_attempts WHERE run_id = ?',
-          variables: [Variable.withString('import-run')],
-        )
-        .getSingle();
-    expect(attempt.read<String>('outcome'), 'imported');
-    expect(attempt.read<String>('destination_fingerprint'), result.destinationFingerprint);
-    expect(await database.select(database.cashEvents).get(), isEmpty);
-    expect(await database.select(database.invoiceAllocations).get(), isEmpty);
-  });
+  test(
+    'commits invoice, lines, attempt, occurrence and mapping atomically',
+    () async {
+      final result = await runImport(await claim());
+      expect(result.status, LegacyInvoiceAtomicImportStatus.imported);
+      expect(await database.select(database.invoices).get(), hasLength(1));
+      expect(await database.select(database.invoiceLines).get(), hasLength(1));
+      expect(await database.select(database.currencies).get(), hasLength(1));
+      expect(
+        await database.select(database.financialAccounts).get(),
+        hasLength(1),
+      );
+      expect(
+        await database.select(database.legacyInvoiceImportAttempts).get(),
+        hasLength(1),
+      );
+      expect(
+        await database.select(database.legacyInvoiceOccurrenceMappings).get(),
+        hasLength(1),
+      );
+      final attempt = await database
+          .customSelect(
+            'SELECT outcome, destination_fingerprint FROM legacy_invoice_import_attempts WHERE run_id = ?',
+            variables: [Variable.withString('import-run')],
+          )
+          .getSingle();
+      expect(attempt.read<String>('outcome'), 'imported');
+      expect(
+        attempt.read<String>('destination_fingerprint'),
+        result.destinationFingerprint,
+      );
+      expect(await database.select(database.cashEvents).get(), isEmpty);
+      expect(await database.select(database.invoiceAllocations).get(), isEmpty);
+    },
+  );
 
-  test('a replay verifies the destination and does not duplicate rows', () async {
-    final token = await claim();
-    final first = await runImport(token);
-    final replay = await runImport(token);
-    expect(replay.status, LegacyInvoiceAtomicImportStatus.alreadyImported);
-    expect(replay.invoiceId, first.invoiceId);
-    expect(await database.select(database.invoices).get(), hasLength(1));
-    expect(await database.select(database.invoiceLines).get(), hasLength(1));
-    expect(await database.select(database.legacyInvoiceImportAttempts).get(), hasLength(1));
-  });
+  test(
+    'a replay verifies the destination and does not duplicate rows',
+    () async {
+      final token = await claim();
+      final first = await runImport(token);
+      final replay = await runImport(token);
+      expect(replay.status, LegacyInvoiceAtomicImportStatus.alreadyImported);
+      expect(replay.invoiceId, first.invoiceId);
+      expect(await database.select(database.invoices).get(), hasLength(1));
+      expect(await database.select(database.invoiceLines).get(), hasLength(1));
+      expect(
+        await database.select(database.legacyInvoiceImportAttempts).get(),
+        hasLength(1),
+      );
+    },
+  );
 
-  test('line insert failure rolls back invoice, currency, account and journal writes', () async {
-    final token = await claim();
-    await database.customStatement('''
+  test(
+    'line insert failure rolls back invoice, currency, account and journal writes',
+    () async {
+      final token = await claim();
+      await database.customStatement('''
       CREATE TRIGGER fail_atomic_import_line
       BEFORE INSERT ON invoice_lines BEGIN
         SELECT RAISE(ABORT, 'injected line failure');
       END
     ''');
-    await expectLater(runImport(token), throwsA(anything));
-    expect(await database.select(database.invoices).get(), isEmpty);
-    expect(await database.select(database.invoiceLines).get(), isEmpty);
-    expect(await database.select(database.currencies).get(), isEmpty);
-    expect(await database.select(database.financialAccounts).get(), isEmpty);
-    expect(await database.select(database.legacyInvoiceImportAttempts).get(), isEmpty);
-    expect(await database.select(database.legacyInvoiceOccurrenceMappings).get(), isEmpty);
-    await database.customStatement('DROP TRIGGER fail_atomic_import_line');
-    expect(
-      (await runImport(token)).status,
-      LegacyInvoiceAtomicImportStatus.imported,
-    );
-  });
+      await expectLater(runImport(token), throwsA(anything));
+      expect(await database.select(database.invoices).get(), isEmpty);
+      expect(await database.select(database.invoiceLines).get(), isEmpty);
+      expect(await database.select(database.currencies).get(), isEmpty);
+      expect(await database.select(database.financialAccounts).get(), isEmpty);
+      expect(
+        await database.select(database.legacyInvoiceImportAttempts).get(),
+        isEmpty,
+      );
+      expect(
+        await database.select(database.legacyInvoiceOccurrenceMappings).get(),
+        isEmpty,
+      );
+      await database.customStatement('DROP TRIGGER fail_atomic_import_line');
+      expect(
+        (await runImport(token)).status,
+        LegacyInvoiceAtomicImportStatus.imported,
+      );
+    },
+  );
 
   test('snapshot mismatch and expired claims cannot commit', () async {
     final token = await claim();
@@ -268,6 +300,9 @@ void main() {
     now = now.add(const Duration(minutes: 3));
     await expectLater(runImport(token), throwsStateError);
     expect(await database.select(database.invoices).get(), isEmpty);
-    expect(await database.select(database.legacyInvoiceImportAttempts).get(), isEmpty);
+    expect(
+      await database.select(database.legacyInvoiceImportAttempts).get(),
+      isEmpty,
+    );
   });
 }
