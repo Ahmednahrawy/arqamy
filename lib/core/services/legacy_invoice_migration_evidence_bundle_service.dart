@@ -283,6 +283,48 @@ class LegacyInvoiceMigrationEvidenceBundleService {
       throw StateError('Evidence component identifiers do not match the manifest.');
     }
 
+    final preflightOccurrences = preflight['occurrences'];
+    final indexOccurrences = index['occurrences'];
+    final d3Occurrences = _mapList(
+      verified['party-review/occurrences.json']!,
+      'D3 occurrences',
+    );
+    final d4Occurrences = _mapList(
+      verified['execution/occurrences.json']!,
+      'D4 occurrences',
+    );
+    if (preflightOccurrences is! List ||
+        indexOccurrences is! List ||
+        preflight['totalOccurrences'] != preflightOccurrences.length ||
+        preflightOccurrences.length != indexOccurrences.length ||
+        preflightOccurrences.length != d3Occurrences.length ||
+        preflightOccurrences.length != d4Occurrences.length) {
+      throw StateError('Restored occurrence evidence is incomplete.');
+    }
+    for (var i = 0; i < preflightOccurrences.length; i++) {
+      final preflightItem = preflightOccurrences[i];
+      final indexItem = indexOccurrences[i];
+      if (preflightItem is! Map || indexItem is! Map) {
+        throw StateError('Restored occurrence index contains an invalid entry.');
+      }
+      final key = preflightItem['sourceOccurrenceKey'];
+      final sourceIndex = preflightItem['sourceIndex'];
+      final recordDigest = preflightItem['recordSha256'];
+      if (indexItem['sourceOccurrenceKey'] != key ||
+          indexItem['sourceIndex'] != sourceIndex ||
+          indexItem['recordSha256'] != recordDigest ||
+          d3Occurrences[i]['source_occurrence_key'] != key ||
+          d3Occurrences[i]['source_index'] != sourceIndex ||
+          d3Occurrences[i]['record_sha256'] != recordDigest ||
+          d4Occurrences[i]['source_occurrence_key'] != key ||
+          d4Occurrences[i]['source_index'] != sourceIndex ||
+          d4Occurrences[i]['record_sha256'] != recordDigest ||
+          d4Occurrences[i]['preflight_classification'] !=
+              preflightItem['classification']) {
+        throw StateError('Restored source occurrence identity is inconsistent.');
+      }
+    }
+
     await stagingDirectory.create(recursive: true);
     final safeRunId = sha256.convert(utf8.encode(manifest['runId'] as String)).toString().substring(0, 16);
     final name = 'restored-evidence-' + safeRunId + '-' + (manifest['snapshotSha256'] as String);
@@ -399,6 +441,21 @@ class LegacyInvoiceMigrationEvidenceBundleService {
   };
 
   static List<int> _json(Object value) => utf8.encode(const JsonEncoder.withIndent('  ').convert(value));
+
+  static List<Map<String, Object?>> _mapList(List<int> bytes, String label) {
+    final Object? value;
+    try {
+      value = jsonDecode(utf8.decode(bytes));
+    } on FormatException {
+      throw StateError('Invalid JSON in ' + label + '.');
+    }
+    if (value is! List || value.any((item) => item is! Map)) {
+      throw StateError('Invalid list structure in ' + label + '.');
+    }
+    return [
+      for (final item in value) item.cast<String, Object?>(),
+    ];
+  }
 
   static Map<String, Object?> _map(List<int> bytes, String label) {
     final Object? value;
