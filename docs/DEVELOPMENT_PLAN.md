@@ -2,7 +2,7 @@
 
 **Repository:** `Ahmednahrawy/arqamy`  
 **Branch:** `main`  
-**Current main baseline:** D4 occurrence-aware mapper, schema-v8 execution journal, occurrence-level atomic invoice importer, and verified raw-snapshot export/staging restore are implemented. Owner reports CI green for the snapshot export/restore stage; Drift schema version **8**.  
+**Current main baseline:** D4 occurrence-aware mapper, schema-v8 execution journal, occurrence-level atomic invoice importer, verified raw-snapshot export/staging restore, and read-only source-to-destination occurrence reconciliation are implemented. Owner reports CI green for the reconciliation stage; Drift schema version **8**.  
 **Product direction:** Global, modular business management SaaS  
 **Status:** Approved roadmap — implementation remains phase-gated and requires separate approval for code/schema changes
 
@@ -73,9 +73,10 @@ The legacy invoice store is **not yet migrated**. Drift currently supports the l
 
 - The exposed Android upload-key incident is not closed: Google Play confirmation of the replacement upload key, replacement-key release verification, and historical Git cleanup remain pending. See [`SECURITY_REMEDIATION_STATUS.md`](SECURITY_REMEDIATION_STATUS.md).
 - The current SharedPreferences invoice format remains a single serialized value and is not yet the authoritative-data migration target.
-- The snapshot service now supports an independently exported package containing the exact raw snapshot and its manifest, with digest/length verification and restore into a separate staging directory. The package does not yet bundle preflight reports, party-review decisions, occurrence indexes, or execution-journal checkpoints; those evidence exports remain required in the complete migration runbook before cutover.
+- The snapshot service supports an independently exported package containing the exact raw snapshot and its manifest, with digest/length verification and restore into a separate staging directory. The package does not yet bundle preflight reports, party-review decisions, occurrence indexes, or execution-journal checkpoints; those evidence exports remain required in the complete migration runbook before cutover.
 - Invoice-level historical `paid` and `rest` aggregates must not be converted into cash events or allocations without separate evidence and authorization.
-- The Drift import path still needs occurrence-key idempotency, durable execution/recovery states, reconciliation, and a post-cutover rollback strategy.
+- The read-only reconciliation service checks source occurrence identity and coverage, journal and attempt state, destination invoice/line content and fingerprints, party/account references, unexpected allocations, and SQLite/foreign-key integrity. It produces an auditable report but does not constitute formal owner acceptance or authorize cutover.
+- The Drift import path still needs a production invoice repository, lifecycle integration, a complete evidence bundle, formal owner acceptance, and a post-cutover rollback strategy.
 - The latest local full test run passed 362 tests, but Drift emits multiple-database warnings in payment-ledger concurrency tests. These warnings remain an investigation item; they were not suppressed.
 
 ## 3. Target architecture
@@ -253,12 +254,13 @@ Remaining tasks, in dependency order:
 4. [x] Implement occurrence-key import idempotency against the complete source-occurrence key and immutable snapshot/processing contract. The atomic importer verifies the source occurrence and destination mapping; keep the older `saved_invoices/{invoice.id}` ID-keyed planner/executor out of the production path and retain its duplicate-ID safeguards.
 5. [x] Carry approved I3 findings and dispositions through the occurrence-aware planner and execution journal so held records remain traceable; the importer accepts only registered ready occurrences and does not re-infer or auto-correct source values.
 6. [x] Implement invoice-plus-lines-plus-successful-attempt-plus-occurrence-state-plus-mapping as one atomic transaction, with retry-safe execution and failure-injection tests.
-7. Reconcile every source occurrence, invoice, line, historical amount, party link, and database integrity result.
+7. [x] Implement read-only occurrence reconciliation for source coverage, occurrence/mapping/attempt identity, destination invoice and ordered lines, financial account/party-role references, historical allocation safeguards, and database integrity checks. The owner reports CI green; reconciliation output remains subject to formal owner review and acceptance.
 8. Define and test post-cutover rollback/recovery for writes created after cutover.
 9. Implement a Drift-backed invoice repository behind an application-facing interface.
 10. Integrate all invoice lifecycle operations with one authoritative repository.
-11. Obtain explicit owner acceptance of reconciliation before a separately approved cutover.
-12. Retain the raw source snapshot and migration evidence for the agreed recovery period.
+11. Complete export of the preflight report, occurrence index, D3 party-review evidence, and D4 execution-journal checkpoint as a recoverable evidence bundle.
+12. Obtain explicit owner acceptance of reconciliation before a separately approved cutover.
+13. Retain the raw source snapshot and migration evidence for the agreed recovery period.
 
 **Migration rules:**
 
