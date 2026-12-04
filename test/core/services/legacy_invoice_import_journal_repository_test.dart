@@ -295,6 +295,63 @@ void main() {
     );
   });
 
+  test('records operator hold, release, and exclusion transitions atomically', () async {
+    await createImportRun();
+    await repository.transitionOccurrenceStatus(
+      runId: 'import-run',
+      sourceOccurrenceKey: occurrenceKey,
+      newStatus: 'held',
+      actorSource: 'local_operator',
+      actorId: 'operator-1',
+      reason: 'Pause for review',
+    );
+    await repository.transitionOccurrenceStatus(
+      runId: 'import-run',
+      sourceOccurrenceKey: occurrenceKey,
+      newStatus: 'ready',
+      actorSource: 'local_operator',
+      actorId: 'operator-1',
+      reason: 'Review completed',
+    );
+    await repository.transitionOccurrenceStatus(
+      runId: 'import-run',
+      sourceOccurrenceKey: occurrenceKey,
+      newStatus: 'held',
+      actorSource: 'local_operator',
+      actorId: 'operator-1',
+      reason: 'Exclude after review',
+    );
+    await repository.transitionOccurrenceStatus(
+      runId: 'import-run',
+      sourceOccurrenceKey: occurrenceKey,
+      newStatus: 'excluded',
+      actorSource: 'local_operator',
+      actorId: 'operator-1',
+      reason: 'Owner-approved exclusion',
+    );
+
+    final occurrence = await database.customSelect(
+      'SELECT execution_status, hold_or_exclusion_reason '
+      'FROM legacy_invoice_import_occurrences WHERE run_id = ?',
+      variables: [Variable.withString('import-run')],
+    ).getSingle();
+    final events = await database.customSelect(
+      'SELECT event_type FROM legacy_invoice_import_events '
+      'WHERE run_id = ? ORDER BY occurred_at, event_id',
+      variables: [Variable.withString('import-run')],
+    ).get();
+
+    expect(occurrence.read<String>('execution_status'), 'excluded');
+    expect(occurrence.read<String>('hold_or_exclusion_reason'),
+        'operator:Owner-approved exclusion');
+    expect(events.map((row) => row.read<String>('event_type')), [
+      'hold',
+      'release_hold',
+      'hold',
+      'exclude',
+    ]);
+  });
+
   test('appends idempotent audit events without rewriting history', () async {
     await createImportRun();
     final args = {
