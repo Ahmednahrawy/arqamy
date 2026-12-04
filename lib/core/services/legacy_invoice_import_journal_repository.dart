@@ -545,6 +545,15 @@ class LegacyInvoiceImportJournalRepository {
     if (actorId != null) _validateText(actorId, 'actorId');
 
     return _serialize(() => _transaction(() async {
+      final run = await _database.customSelect(
+        'SELECT status FROM legacy_invoice_import_runs WHERE run_id = ?',
+        variables: [Variable.withString(runId)],
+      ).getSingleOrNull();
+      if (run == null || !{'prepared', 'executing', 'execution_blocked'}.contains(
+            run.read<String>('status'),
+          )) {
+        throw StateError('Run status does not permit operator occurrence changes.');
+      }
       final row = await _database.customSelect(
         'SELECT * FROM legacy_invoice_import_occurrences '
         'WHERE run_id = ? AND source_occurrence_key = ?',
