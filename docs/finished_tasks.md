@@ -130,6 +130,27 @@ This file records completed engineering work removed from the active roadmap. Co
 
 **Boundary:** Export/restore operates only on the raw `saved_invoices` snapshot and manifest. It does not mutate SharedPreferences or Drift and does not yet export preflight reports, occurrence indexes, D3 party-review evidence, or D4 execution-journal checkpoints. It does not perform reconciliation, production import, or cutover.
 
+## 12. Complete migration evidence-bundle export and staging restore
+
+Implemented on `main` in:
+
+- `lib/core/services/legacy_invoice_migration_evidence_bundle_service.dart`
+- Focused export/restore coverage in `test/core/services/legacy_invoice_occurrence_reconciliation_service_test.dart`
+
+- [x] Exported the exact raw snapshot and original snapshot manifest.
+- [x] Included the preflight report and deterministic source-occurrence index.
+- [x] Included the linked D3 party-review run, occurrence registrations, and decision history.
+- [x] Included the D4 execution run, occurrence states, attempt history, audit events, and occurrence mappings.
+- [x] Included the read-only source-to-destination reconciliation report and snapshot/contract identifiers.
+- [x] Added a bundle manifest with format version, run identifiers, contract versions, component paths, SHA-256 digests, byte lengths, and component count.
+- [x] Verified each component after writing and refused to overwrite an existing bundle.
+- [x] Added restore validation for required components, path safety, hashes/lengths, snapshot identity, linked D3/D4 contract metadata, and cross-component occurrence coverage.
+- [x] Restored only into a separate staging directory using a temporary directory and final rename; no journal rows, Drift invoices, SharedPreferences, or migration state are changed.
+- [x] Added focused coverage for export, restore, component presence, database immutability, and tamper rejection.
+- [x] Owner reports `flutter analyze` and `flutter test` green for this stage.
+
+**Boundary:** This creates and verifies an evidence package; it does not import restored journal state, switch operational invoice reads/writes to Drift, mutate SharedPreferences, synthesize historical cash/accounting entries, perform cutover, or constitute formal owner acceptance. The bundle must be generated and reviewed for the actual migration run before any cutover proposal.
+
 ## 11. Other merged application updates
 
 - [x] Added Android WhatsApp PDF and Excel sharing support in the main-branch update preceding D3.2 integration.
@@ -144,7 +165,6 @@ The following remain active roadmap items and must not be treated as finished:
 - Google Play confirmation that the replacement Android upload key is active.
 - Release verification using the replacement upload key.
 - Historical Git cleanup for exposed signing material.
-- Complete migration evidence bundle export, including preflight report, occurrence index, D3 party-review decision evidence, and D4 execution-journal checkpoint.
 - Complete source-to-destination occurrence reconciliation and formal owner acceptance.
 - Drift-backed operational invoice repository and production cutover; the old `LedgerImportPlanner` remains ID-keyed and must not be connected as the replacement path.
 - Post-cutover rollback/recovery for new writes.
