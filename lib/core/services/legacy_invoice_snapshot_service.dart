@@ -115,9 +115,11 @@ class LegacyInvoiceSnapshotService {
   }) async {
     final source = await _readPackage(snapshot.manifestFile);
     if (source.rawFile.absolute.path != snapshot.rawFile.absolute.path ||
+        source.sourceKey != snapshot.sourceKey ||
         source.sha256 != snapshot.sha256 ||
         source.byteLength != snapshot.byteLength ||
-        source.sourceExists != snapshot.sourceExists) {
+        source.sourceExists != snapshot.sourceExists ||
+        source.capturedAt != snapshot.capturedAt) {
       throw StateError('The supplied snapshot metadata does not match its files.');
     }
 
@@ -136,6 +138,12 @@ class LegacyInvoiceSnapshotService {
     required Directory stagingDirectory,
   }) async {
     final source = await _readPackage(manifestFile);
+    if (p.equals(
+      p.normalize(manifestFile.parent.absolute.path),
+      p.normalize(stagingDirectory.absolute.path),
+    )) {
+      throw ArgumentError('Restore requires a separate staging directory.');
+    }
     return _copyPackage(
       source: source,
       destinationDirectory: stagingDirectory,
