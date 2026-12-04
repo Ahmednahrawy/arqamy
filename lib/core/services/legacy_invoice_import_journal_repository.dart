@@ -412,7 +412,7 @@ class LegacyInvoiceImportJournalRepository {
           currentHash != tokenHash ||
           startedAt == null) {
         final prior = await _database.customSelect(
-          'SELECT outcome, error_code FROM legacy_invoice_import_attempts '
+          'SELECT outcome, error_code, worker_id, diagnostic FROM legacy_invoice_import_attempts '
           'WHERE run_id = ? AND source_occurrence_key = ? AND attempt_number = ? '
           'AND claim_token_hash = ?',
           variables: [
@@ -424,7 +424,9 @@ class LegacyInvoiceImportJournalRepository {
         ).getSingleOrNull();
         if (prior != null &&
             prior.read<String>('outcome') == outcome &&
-            prior.read<String?>('error_code') == errorCode) {
+            prior.read<String?>('error_code') == errorCode &&
+            prior.read<String>('worker_id') == workerId &&
+            prior.read<String?>('diagnostic') == diagnostic) {
           return;
         }
         throw StateError('Claim is missing, expired, or no longer current.');
@@ -512,6 +514,89 @@ class LegacyInvoiceImportJournalRepository {
           reason,
           encoded,
           requestIdempotencyKey,
+        ],
+      );
+    }));
+  }
+
+  /// Applies the operator-controlled occurrence transitions supported by
+  /// schema v8. A held preflight occurrence cannot be released by changing
+  /// this projection; it needs a new approved party-review/import run.
+  Future<void> transitionOccurrenceStatus({
+    required String runId,
+    required String sourceOccurrenceKey,
+    required String newStatus,
+    required String actorSource,
+    required String reason,
+    String? actorId,
+  }) {
+    _validateText(runId, 'runId');
+    _validateText(sourceOccurrenceKey, 'sourceOccurrenceKey');
+    _validateText(reason, 'reason');
+    if (!{'held', 'ready', 'excluded'}.contains(newStatus)) {
+      throw ArgumentError.value(newStatus, 'newStatus');
+    }
+    if (!{'authenticated', 'local_operator', 'system'}.contains(actorSource)) {
+      throw ArgumentError.value(actorSource, 'actorSource');
+    }
+    if (actorSource != 'system' && actorId == null) {
+      throw ArgumentError('Operator transitions require an actor ID.');
+    }
+    if (actorId != null) _validateText(actorId, 'actorId');
+
+    return _serialize(() => _transaction(() async {
+      final row = await _database.customSelect(
+        'SELECT * FROM legacy_invoice_import_occurrences '
+        'WHERE run_id = ? AND source_occurrence_key = ?',
+        variables: [
+          Variable.withString(runId),
+          Variable.withString(sourceOccurrenceKey),
+        ],
+      ).getSingleOrNull();
+      if (row == null) throw ArgumentError('Unknown source occurrence.');
+      final current = row.read<String>('execution_status');
+      final allowed = current == 'ready' && newStatus == 'held' ||
+          current == 'held' && newStatus == 'excluded' ||
+          current == 'held' &&
+              newStatus == 'ready' &&
+              (row.read<String?>('hold_or_exclusion_reason')?.startsWith(
+                    'operator:',
+                  ) ??
+                  false);
+      if (!allowed) {
+        throw StateError('Invalid occurrence transition: $current -> $newStatus.');
+      }
+      if (newStatus == 'ready') {
+        await _validateEffectivePartyDecision(row.data);
+      }
+      final now = _nowMillis();
+      final storedReason = newStatus == 'ready' ? null : 'operator:$reason';
+      await _database.customStatement(
+        'UPDATE legacy_invoice_import_occurrences SET execution_status = ?, '
+        'hold_or_exclusion_reason = ?, updated_at = ? '
+        'WHERE run_id = ? AND source_occurrence_key = ?',
+        [newStatus, storedReason, now, runId, sourceOccurrenceKey],
+      );
+      final eventType = switch ((current, newStatus)) {
+        ('ready', 'held') => 'hold',
+        ('held', 'ready') => 'release_hold',
+        ('held', 'excluded') => 'exclude',
+        _ => throw StateError('Unsupported occurrence transition.'),
+      };
+      await _database.customStatement(
+        'INSERT INTO legacy_invoice_import_events (event_id, run_id, '
+        'source_occurrence_key, event_type, actor_id, actor_source, occurred_at, '
+        'reason, details_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+          _uuid.v4(),
+          runId,
+          sourceOccurrenceKey,
+          eventType,
+          actorId,
+          actorSource,
+          now,
+          reason,
+          jsonEncode({'from': current, 'to': newStatus}),
         ],
       );
     }));
