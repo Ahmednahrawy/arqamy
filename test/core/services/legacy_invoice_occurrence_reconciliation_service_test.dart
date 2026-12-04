@@ -13,7 +13,6 @@ import 'package:arqamy/features/orderscreen/data/models/product_model.dart';
 import 'package:arqamy/features/payment_ledger/data/ledger_foundation.dart';
 import 'package:arqamy/features/payment_ledger/data/legacy_invoice_occurrence_import_planner.dart';
 import 'package:crypto/crypto.dart';
-import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_test/flutter_test.dart';
 
 const _currency = LedgerCurrency(
@@ -202,25 +201,33 @@ void main() {
     );
   }
 
-  test('reports ready occurrences as unresolved without mutating the journal', () async {
-    final beforeEvents = await database.select(database.legacyInvoiceImportEvents).get();
-    final report = await reconciler.reconcile(
-      runId: 'import-run',
-      snapshotFile: snapshotFile,
-      plan: plan,
-    );
+  test(
+    'reports ready occurrences as unresolved without mutating the journal',
+    () async {
+      final beforeEvents = await database
+          .select(database.legacyInvoiceImportEvents)
+          .get();
+      final report = await reconciler.reconcile(
+        runId: 'import-run',
+        snapshotFile: snapshotFile,
+        plan: plan,
+      );
 
-    expect(report.sourceOccurrenceCount, 1);
-    expect(report.registeredOccurrenceCount, 1);
-    expect(report.importedCount, 0);
-    expect(report.unresolvedCount, 1);
-    expect(report.findings, isEmpty);
-    expect(report.isConsistent, isTrue);
-    expect(report.isComplete, isFalse);
-    expect(report.passed, isFalse);
-    expect(await database.select(database.invoices).get(), isEmpty);
-    expect(await database.select(database.legacyInvoiceImportEvents).get(), beforeEvents);
-  });
+      expect(report.sourceOccurrenceCount, 1);
+      expect(report.registeredOccurrenceCount, 1);
+      expect(report.importedCount, 0);
+      expect(report.unresolvedCount, 1);
+      expect(report.findings, isEmpty);
+      expect(report.isConsistent, isTrue);
+      expect(report.isComplete, isFalse);
+      expect(report.passed, isFalse);
+      expect(await database.select(database.invoices).get(), isEmpty);
+      expect(
+        await database.select(database.legacyInvoiceImportEvents).get(),
+        beforeEvents,
+      );
+    },
+  );
 
   test('passes after a complete source-to-destination import', () async {
     await importOne();
@@ -254,10 +261,22 @@ void main() {
       plan: plan,
     );
 
-    expect(report.findings.map((finding) => finding.code), contains('snapshot_mismatch'));
-    expect(report.findings.map((finding) => finding.code), contains('plan_contract_mismatch'));
-    expect(report.findings.map((finding) => finding.code), contains('destination_line_value_mismatch'));
-    expect(report.findings.map((finding) => finding.code), contains('destination_fingerprint_mismatch'));
+    expect(
+      report.findings.map((finding) => finding.code),
+      contains('snapshot_mismatch'),
+    );
+    expect(
+      report.findings.map((finding) => finding.code),
+      contains('plan_contract_mismatch'),
+    );
+    expect(
+      report.findings.map((finding) => finding.code),
+      contains('destination_line_value_mismatch'),
+    );
+    expect(
+      report.findings.map((finding) => finding.code),
+      contains('destination_fingerprint_mismatch'),
+    );
     expect(report.passed, isFalse);
   });
 }
