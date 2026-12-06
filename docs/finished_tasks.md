@@ -165,7 +165,7 @@ The following remain active roadmap items and must not be treated as finished:
 - Google Play confirmation that the replacement Android upload key is active.
 - Release verification using the replacement upload key.
 - Historical Git cleanup for exposed signing material.
-- Complete source-to-destination occurrence reconciliation and formal owner acceptance.
+- Formal owner acceptance of reconciliation evidence for an actual migration run.
 - Drift-backed operational invoice repository and production cutover; the old `LedgerImportPlanner` remains ID-keyed and must not be connected as the replacement path.
 - Post-cutover rollback/recovery for new writes.
 - Full current-HEAD re-audit of `docs/AUDIT.md`.
@@ -186,3 +186,20 @@ The returned report separates consistency from completeness: a run can be intern
 The service is read-only. It does not update run or occurrence states, append audit events, mutate SharedPreferences, write invoices/lines, synthesize cash events or allocations, or authorize production cutover. Focused tests cover unresolved ready occurrences without journal mutation, successful reconciliation after import, and detection of snapshot/destination tampering. The owner reports CI green for this stage.
 
 **Remaining:** complete evidence-bundle export, formal owner review/acceptance, Drift-backed operational invoice repository and lifecycle integration, post-cutover recovery, and separately approved cutover.
+
+
+## 13. Drift invoice schema v8-to-v9 migration
+
+Implemented on `main` in commit `3f657b9` (2026-12-06).
+
+- [x] Advanced the Drift schema version from 8 to 9.
+- [x] Added nullable customer-name, formatted-date, and formatted-time snapshots to invoices.
+- [x] Added nullable subtotal, discount type, original discount input, resolved discount amount, and display-order fields.
+- [x] Expanded the invoice action constraint to include `manufacture`, while retaining the existing supported actions and `unknown`.
+- [x] Rebuilt the invoices table transactionally and recreated the invoice-related indexes and validation triggers.
+- [x] Preserved existing invoice values; new fields that cannot be recovered from historical v8 rows remain null.
+- [x] Added a v8-to-v9 upgrade test covering a pre-existing invoice, its invoice line, null historical snapshots/discount/order values, and insertion of a manufacture invoice after upgrade.
+- [x] Updated historical schema-upgrade expectations to v9.
+- [x] Owner reports `flutter analyze`, focused database tests, and the full `flutter test` suite passed. GitHub Actions CI for commit `3f657b9` completed successfully.
+
+**Boundary:** This is a database-schema migration only. It does not implement the operational `InvoiceRepository`, integrate `InvoiceProvider`, change SharedPreferences behavior, perform live invoice cutover, or introduce stock/accounting side effects. The local code generator emitted non-fatal parser warnings for existing custom constraints; generation completed and CI passed.
