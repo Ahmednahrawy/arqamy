@@ -27,3 +27,45 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+
+  format:
+    # Report only for now. The code base has not been fully formatted yet, so
+    # this job may show a failure without failing the workflow. After a
+    # one-time format commit, remove `continue-on-error` to make it blocking.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.1
+          channel: stable
+          cache: true
+      - name: Check formatting
+        run: |
+          git ls-files '*.dart' \
+            | grep -v -e '^lib/generated/' -e '\.g\.dart$' \
+            | xargs dart format --output=none --set-exit-if-changed
+
+  android-build:
+    # Compiles the Android app so Gradle, AGP, Kotlin, plugin and Firebase
+    # configuration problems are caught before they reach main. Debug builds
+    # need no signing key.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.1
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Build debug APK
+        run: flutter build apk --debug --target-platform android-arm64
