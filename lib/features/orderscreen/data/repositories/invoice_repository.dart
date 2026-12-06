@@ -51,12 +51,12 @@ class DriftInvoiceRepository implements InvoiceRepository {
 
   @override
   Future<List<model.Invoice>> getAll() async {
-    final rows = await (_database.select(_database.invoices)
-          ..orderBy([
-            (row) => OrderingTerm.asc(row.displayOrder),
-            (row) => OrderingTerm.asc(row.id),
-          ]))
-        .get();
+    final rows =
+        await (_database.select(_database.invoices)..orderBy([
+              (row) => OrderingTerm.asc(row.displayOrder),
+              (row) => OrderingTerm.asc(row.id),
+            ]))
+            .get();
     final result = <model.Invoice>[];
     for (final row in rows) {
       result.add(await _toModel(row));
@@ -66,9 +66,9 @@ class DriftInvoiceRepository implements InvoiceRepository {
 
   @override
   Future<model.Invoice?> getById(String invoiceId) async {
-    final row = await (_database.select(_database.invoices)
-          ..where((invoice) => invoice.id.equals(invoiceId)))
-        .getSingleOrNull();
+    final row = await (_database.select(
+      _database.invoices,
+    )..where((invoice) => invoice.id.equals(invoiceId))).getSingleOrNull();
     return row == null ? null : _toModel(row);
   }
 
@@ -79,20 +79,22 @@ class DriftInvoiceRepository implements InvoiceRepository {
       final now = _clock();
       final party = await _resolveCustomerParty(invoice);
       final maxDisplayOrder = _database.invoices.displayOrder.max();
-      final lastOrder = await (_database.selectOnly(_database.invoices)
-            ..addColumns([maxDisplayOrder]))
-          .getSingle();
+      final lastOrder = await (_database.selectOnly(
+        _database.invoices,
+      )..addColumns([maxDisplayOrder])).getSingle();
       final displayOrder = (lastOrder.read(maxDisplayOrder) ?? -1) + 1;
 
-      await _database.into(_database.invoices).insert(
-        _invoiceCompanion(
-          invoice,
-          party: party,
-          displayOrder: displayOrder,
-          createdAt: now,
-          updatedAt: now,
-        ),
-      );
+      await _database
+          .into(_database.invoices)
+          .insert(
+            _invoiceCompanion(
+              invoice,
+              party: party,
+              displayOrder: displayOrder,
+              createdAt: now,
+              updatedAt: now,
+            ),
+          );
       await _insertLines(invoice);
     });
   }
@@ -101,26 +103,28 @@ class DriftInvoiceRepository implements InvoiceRepository {
   Future<void> update(model.Invoice invoice) async {
     await _database.transaction(() async {
       await _validateCurrency();
-      final existing = await (_database.select(_database.invoices)
-            ..where((row) => row.id.equals(invoice.id)))
-          .getSingleOrNull();
+      final existing = await (_database.select(
+        _database.invoices,
+      )..where((row) => row.id.equals(invoice.id))).getSingleOrNull();
       if (existing == null) {
         throw StateError('Invoice ${invoice.id} was not found');
       }
 
       final party = await _resolveCustomerParty(invoice);
-      await _database.into(_database.invoices).insertOnConflictUpdate(
-        _invoiceCompanion(
-          invoice,
-          party: party,
-          displayOrder: existing.displayOrder ?? 0,
-          createdAt: existing.createdAt,
-          updatedAt: _clock(),
-        ),
-      );
-      await (_database.delete(_database.invoiceLines)
-            ..where((line) => line.invoiceId.equals(invoice.id)))
-          .go();
+      await _database
+          .into(_database.invoices)
+          .insertOnConflictUpdate(
+            _invoiceCompanion(
+              invoice,
+              party: party,
+              displayOrder: existing.displayOrder ?? 0,
+              createdAt: existing.createdAt,
+              updatedAt: _clock(),
+            ),
+          );
+      await (_database.delete(
+        _database.invoiceLines,
+      )..where((line) => line.invoiceId.equals(invoice.id))).go();
       await _insertLines(invoice);
     });
   }
@@ -128,17 +132,17 @@ class DriftInvoiceRepository implements InvoiceRepository {
   @override
   Future<void> delete(String invoiceId) async {
     await _database.transaction(() async {
-      final existing = await (_database.select(_database.invoices)
-            ..where((row) => row.id.equals(invoiceId)))
-          .getSingleOrNull();
+      final existing = await (_database.select(
+        _database.invoices,
+      )..where((row) => row.id.equals(invoiceId))).getSingleOrNull();
       if (existing == null) return;
 
-      await (_database.delete(_database.invoiceLines)
-            ..where((line) => line.invoiceId.equals(invoiceId)))
-          .go();
-      await (_database.delete(_database.invoices)
-            ..where((row) => row.id.equals(invoiceId)))
-          .go();
+      await (_database.delete(
+        _database.invoiceLines,
+      )..where((line) => line.invoiceId.equals(invoiceId))).go();
+      await (_database.delete(
+        _database.invoices,
+      )..where((row) => row.id.equals(invoiceId))).go();
     });
   }
 
@@ -160,18 +164,18 @@ class DriftInvoiceRepository implements InvoiceRepository {
       await _validateCurrency();
       var linked = 0;
       for (final entry in customerIdByInvoiceId.entries) {
-        final row = await (_database.select(_database.invoices)
-              ..where((invoice) => invoice.id.equals(entry.key)))
-            .getSingleOrNull();
+        final row = await (_database.select(
+          _database.invoices,
+        )..where((invoice) => invoice.id.equals(entry.key))).getSingleOrNull();
         if (row == null || row.partyId != null) continue;
 
         final action = _actionFromStorage(row.action);
         if (action == null || action == InvoiceAction.purchase) continue;
 
         final party = await _resolvePartyAndAccount(entry.value);
-        await (_database.update(_database.invoices)
-              ..where((invoice) => invoice.id.equals(entry.key)))
-            .write(
+        await (_database.update(
+          _database.invoices,
+        )..where((invoice) => invoice.id.equals(entry.key))).write(
           row.copyWith(
             partyId: Value(entry.value),
             partyRole: const Value('customer'),
@@ -187,9 +191,9 @@ class DriftInvoiceRepository implements InvoiceRepository {
   }
 
   Future<void> _validateCurrency() async {
-    final currency = await (_database.select(_database.currencies)
-          ..where((row) => row.code.equals(_currencyCode)))
-        .getSingleOrNull();
+    final currency = await (_database.select(
+      _database.currencies,
+    )..where((row) => row.code.equals(_currencyCode))).getSingleOrNull();
     if (currency == null) {
       throw StateError(
         'Currency $_currencyCode is not configured in the database.',
@@ -216,24 +220,24 @@ class DriftInvoiceRepository implements InvoiceRepository {
   }
 
   Future<_ResolvedParty> _resolvePartyAndAccount(String partyId) async {
-    final role = await (_database.select(_database.partyRoles)
-          ..where(
-            (row) =>
-                row.partyId.equals(partyId) & row.role.equals('customer'),
-          ))
-        .getSingleOrNull();
+    final role =
+        await (_database.select(_database.partyRoles)..where(
+              (row) =>
+                  row.partyId.equals(partyId) & row.role.equals('customer'),
+            ))
+            .getSingleOrNull();
     if (role == null) {
       throw StateError('Party $partyId does not have the customer role.');
     }
 
-    final accounts = await (_database.select(_database.financialAccounts)
-          ..where(
-            (row) =>
-                row.partyId.equals(partyId) &
-                row.role.equals('customer') &
-                row.currencyCode.equals(_currencyCode),
-          ))
-        .get();
+    final accounts =
+        await (_database.select(_database.financialAccounts)..where(
+              (row) =>
+                  row.partyId.equals(partyId) &
+                  row.role.equals('customer') &
+                  row.currencyCode.equals(_currencyCode),
+            ))
+            .get();
     if (accounts.length > 1) {
       throw StateError(
         'Party $partyId has multiple customer accounts in $_currencyCode.',
@@ -244,15 +248,17 @@ class DriftInvoiceRepository implements InvoiceRepository {
     }
 
     final accountId = _uuid.v4();
-    await _database.into(_database.financialAccounts).insert(
-      FinancialAccountsCompanion.insert(
-        id: accountId,
-        partyId: partyId,
-        role: 'customer',
-        currencyCode: _currencyCode,
-        createdAt: _clock(),
-      ),
-    );
+    await _database
+        .into(_database.financialAccounts)
+        .insert(
+          FinancialAccountsCompanion.insert(
+            id: accountId,
+            partyId: partyId,
+            role: 'customer',
+            currencyCode: _currencyCode,
+            createdAt: _clock(),
+          ),
+        );
     return _ResolvedParty(partyId, accountId);
   }
 
@@ -344,20 +350,22 @@ class DriftInvoiceRepository implements InvoiceRepository {
       if (lineTotal.isNegative) {
         throw ArgumentError('Invoice line $index has a negative total.');
       }
-      await _database.into(_database.invoiceLines).insert(
-        InvoiceLinesCompanion.insert(
-          id: _uuid.v4(),
-          invoiceId: invoice.id,
-          lineIndex: index,
-          productName: product.name,
-          quantityDecimal: Value(product.weight.toString()),
-          packageWeightDecimal: Value(product.packageWeight.toString()),
-          packageCount: Value(product.numberPackage),
-          unitPriceDecimal: Value(product.price.toString()),
-          lineTotalMinor: Value(lineTotal.minorUnits),
-          currencyCode: Value(_currencyCode),
-        ),
-      );
+      await _database
+          .into(_database.invoiceLines)
+          .insert(
+            InvoiceLinesCompanion.insert(
+              id: _uuid.v4(),
+              invoiceId: invoice.id,
+              lineIndex: index,
+              productName: product.name,
+              quantityDecimal: Value(product.weight.toString()),
+              packageWeightDecimal: Value(product.packageWeight.toString()),
+              packageCount: Value(product.numberPackage),
+              unitPriceDecimal: Value(product.price.toString()),
+              lineTotalMinor: Value(lineTotal.minorUnits),
+              currencyCode: Value(_currencyCode),
+            ),
+          );
     }
   }
 
@@ -375,17 +383,20 @@ class DriftInvoiceRepository implements InvoiceRepository {
     }
     final packedWeight = product.packageWeight * product.numberPackage;
     if (!packedWeight.isFinite || packedWeight > product.weight) {
-      throw ArgumentError('Invoice line $index has invalid package quantities.');
+      throw ArgumentError(
+        'Invoice line $index has invalid package quantities.',
+      );
     }
     _money(product.price, 'invoice line $index price');
     _money(product.lineTotal.toDouble(), 'invoice line $index total');
   }
 
   Future<model.Invoice> _toModel(dynamic row) async {
-    final lines = await (_database.select(_database.invoiceLines)
-          ..where((line) => line.invoiceId.equals(row.id))
-          ..orderBy([(line) => OrderingTerm.asc(line.lineIndex)]))
-        .get();
+    final lines =
+        await (_database.select(_database.invoiceLines)
+              ..where((line) => line.invoiceId.equals(row.id))
+              ..orderBy([(line) => OrderingTerm.asc(line.lineIndex)]))
+            .get();
 
     final products = <Product>[];
     for (final line in lines) {
@@ -412,7 +423,8 @@ class DriftInvoiceRepository implements InvoiceRepository {
     }
 
     final action = _actionFromStorage(row.action);
-    final hasDiscountData = row.discountType != null ||
+    final hasDiscountData =
+        row.discountType != null ||
         row.discountInputValueDecimal != null ||
         row.discountAmountMinor != null;
     InvoiceDiscount? discount;
@@ -420,7 +432,9 @@ class DriftInvoiceRepository implements InvoiceRepository {
       if (row.discountType == null ||
           row.discountInputValueDecimal == null ||
           row.discountAmountMinor == null) {
-        throw const FormatException('Stored invoice discount data is incomplete.');
+        throw const FormatException(
+          'Stored invoice discount data is incomplete.',
+        );
       }
       discount = InvoiceDiscount(
         type: InvoiceDiscountTypeStorage.fromStorage(row.discountType),
@@ -480,7 +494,11 @@ class DriftInvoiceRepository implements InvoiceRepository {
   static Money _money(double value, String field) {
     final money = Money.tryFromDouble(value);
     if (money == null) {
-      throw ArgumentError.value(value, field, 'Must be a finite supported amount.');
+      throw ArgumentError.value(
+        value,
+        field,
+        'Must be a finite supported amount.',
+      );
     }
     return money;
   }
@@ -495,7 +513,9 @@ class DriftInvoiceRepository implements InvoiceRepository {
 
   static double _parseLegacyMoney(String? value) {
     if (value == null) {
-      throw const FormatException('A required stored legacy invoice amount is missing.');
+      throw const FormatException(
+        'A required stored legacy invoice amount is missing.',
+      );
     }
     final parsed = double.tryParse(value);
     if (parsed == null || !parsed.isFinite) {
