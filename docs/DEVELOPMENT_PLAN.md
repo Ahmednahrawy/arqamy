@@ -245,6 +245,7 @@ Completed foundations are tracked in [`finished_tasks.md`](finished_tasks.md):
 - Deterministic source-occurrence identities.
 - Party-resolution planning and human review.
 - Persistent party-review journal (D3.2).
+- Drift invoice schema v9, including historical snapshots/discount/order fields and the `manufacture` action; the v8-to-v9 migration is implemented and CI-verified.
 
 Remaining tasks, in dependency order:
 
