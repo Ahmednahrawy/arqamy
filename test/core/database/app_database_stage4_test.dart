@@ -652,13 +652,14 @@ void main() {
             'ORDER BY allocation_id, rowid',
           )
           .get();
-      final childTriggerBefore = (await fixture
-              .customSelect(
-                "SELECT sql FROM sqlite_master WHERE type = 'trigger' "
-                "AND name = 'refund_allocation_reversals_validate_insert'",
-              )
-              .getSingle())
-          .read<String>('sql');
+      final childTriggerBefore =
+          (await fixture
+                  .customSelect(
+                    "SELECT sql FROM sqlite_master WHERE type = 'trigger' "
+                    "AND name = 'refund_allocation_reversals_validate_insert'",
+                  )
+                  .getSingle())
+              .read<String>('sql');
 
       // The v4 fixture already has this index. Replace it with a same-name
       // table so the production CREATE INDEX fails after the parent rebuild
@@ -716,19 +717,17 @@ void main() {
           migratedReversals[index].read<int>('amount_minor'),
           legacy.read<int>('amount_minor'),
         );
-        expect(
-          migratedReversals[index].read<int>('sequence'),
-          sequence,
-        );
+        expect(migratedReversals[index].read<int>('sequence'), sequence);
       }
 
-      final childTriggerAfter = (await database!
-              .customSelect(
-                "SELECT sql FROM sqlite_master WHERE type = 'trigger' "
-                "AND name = 'refund_allocation_reversals_validate_insert'",
-              )
-              .getSingle())
-          .read<String>('sql');
+      final childTriggerAfter =
+          (await database!
+                  .customSelect(
+                    "SELECT sql FROM sqlite_master WHERE type = 'trigger' "
+                    "AND name = 'refund_allocation_reversals_validate_insert'",
+                  )
+                  .getSingle())
+              .read<String>('sql');
       expect(childTriggerAfter, childTriggerBefore);
       final rebuiltIndex = await database!
           .customSelect(
@@ -836,11 +835,9 @@ Future<void> _runProductionUpgradeInOuterTransaction(
     final integrityResults = await database
         .customSelect('PRAGMA integrity_check')
         .get();
-    expect(
-      integrityResults.map((row) => row.read<String>('integrity_check')),
-      ['ok'],
-      reason: 'Migration failed SQLite integrity_check',
-    );
+    expect(integrityResults.map((row) => row.read<String>('integrity_check')), [
+      'ok',
+    ], reason: 'Migration failed SQLite integrity_check');
 
     // This resets SQLite's deferred-FK counter. It does not disable foreign
     // key enforcement; the full FK check above is the validation gate.
@@ -864,8 +861,9 @@ Future<void> _runProductionUpgradeInOuterTransaction(
 }
 
 Future<int> _readUserVersion(GeneratedDatabase database) async =>
-    (await database.customSelect('PRAGMA user_version').getSingle())
-        .read<int>('user_version');
+    (await database.customSelect('PRAGMA user_version').getSingle()).read<int>(
+      'user_version',
+    );
 
 Future<void> _expectD4Tables(GeneratedDatabase database) async {
   final tables = await database
@@ -879,22 +877,20 @@ Future<void> _expectD4Tables(GeneratedDatabase database) async {
       )
       .map((row) => row.read<String>('name'))
       .get();
-  expect(
-    tables,
-    [
-      'legacy_invoice_import_attempts',
-      'legacy_invoice_import_events',
-      'legacy_invoice_import_occurrences',
-      'legacy_invoice_import_runs',
-      'legacy_invoice_occurrence_mappings',
-    ],
-  );
+  expect(tables, [
+    'legacy_invoice_import_attempts',
+    'legacy_invoice_import_events',
+    'legacy_invoice_import_occurrences',
+    'legacy_invoice_import_runs',
+    'legacy_invoice_occurrence_mappings',
+  ]);
 }
 
 Future<void> _expectDatabaseHealthy(GeneratedDatabase database) async {
   expect(
-    (await database.customSelect('PRAGMA foreign_keys').getSingle())
-        .read<int>('foreign_keys'),
+    (await database.customSelect('PRAGMA foreign_keys').getSingle()).read<int>(
+      'foreign_keys',
+    ),
     1,
   );
   expect(

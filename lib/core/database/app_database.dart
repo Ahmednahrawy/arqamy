@@ -895,7 +895,6 @@ class LegacyPartyReviewDecisions extends Table {
   ];
 }
 
-
 class LegacyInvoiceImportRuns extends Table {
   @override
   String get tableName => 'legacy_invoice_import_runs';
@@ -904,8 +903,10 @@ class LegacyInvoiceImportRuns extends Table {
   TextColumn get parentRunId => text().named('parent_run_id').nullable()();
   TextColumn get snapshotSha256 => text().named('snapshot_sha256')();
   IntColumn get snapshotByteLength => integer().named('snapshot_byte_length')();
-  IntColumn get snapshotSourceExists => integer().named('snapshot_source_exists')();
-  IntColumn get snapshotFormatVersion => integer().named('snapshot_format_version')();
+  IntColumn get snapshotSourceExists =>
+      integer().named('snapshot_source_exists')();
+  IntColumn get snapshotFormatVersion =>
+      integer().named('snapshot_format_version')();
   IntColumn get migrationVersion => integer().named('migration_version')();
   IntColumn get occurrenceIdentityVersion =>
       integer().named('occurrence_identity_version')();
@@ -971,8 +972,9 @@ class LegacyInvoiceImportOccurrences extends Table {
   TextColumn get executionStatus => text().named('execution_status')();
   TextColumn get destinationInvoiceId =>
       text().named('destination_invoice_id').nullable()();
-  IntColumn get currentAttemptNumber =>
-      integer().named('current_attempt_number').withDefault(const Constant(0))();
+  IntColumn get currentAttemptNumber => integer()
+      .named('current_attempt_number')
+      .withDefault(const Constant(0))();
   TextColumn get activeClaimTokenHash =>
       text().named('active_claim_token_hash').nullable()();
   IntColumn get activeClaimExpiresAt =>
@@ -1104,8 +1106,7 @@ class LegacyInvoiceOccurrenceMappings extends Table {
   @override
   String get tableName => 'legacy_invoice_occurrence_mappings';
 
-  TextColumn get sourceOccurrenceKey =>
-      text().named('source_occurrence_key')();
+  TextColumn get sourceOccurrenceKey => text().named('source_occurrence_key')();
   TextColumn get sourceSnapshotSha256 =>
       text().named('source_snapshot_sha256')();
   IntColumn get occurrenceIdentityVersion =>
@@ -1504,7 +1505,6 @@ class AppDatabase extends _$AppDatabase {
       );
     }
   }
-
 
   Future<void> _createLegacyInvoiceImportJournalIndexesAndTriggers() async {
     await customStatement(

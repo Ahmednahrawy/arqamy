@@ -1,0 +1,377 @@
+--- a/lib/core/database/app_database.dart
++++ b/lib/core/database/app_database.dart
+@@ -88,6 +88,12 @@
+   TextColumn get legacyInvoiceId =>
+       text().named('legacy_invoice_id').nullable()();
+   TextColumn get sourceJson => text().named('source_json').nullable()();
++  TextColumn get customerNameSnapshot =>
++      text().named('customer_name_snapshot').nullable()();
++  TextColumn get formattedDateSnapshot =>
++      text().named('formatted_date_snapshot').nullable()();
++  TextColumn get formattedTimeSnapshot =>
++      text().named('formatted_time_snapshot').nullable()();
+   TextColumn get partyId => text().named('party_id').nullable()();
+   TextColumn get partyRole => text().named('party_role').nullable()();
+   TextColumn get financialAccountId =>
+@@ -96,10 +102,18 @@
+   TextColumn get action => text()
+       .named('action')
+       .customConstraint(
+-        'NOT NULL CHECK ("action" IN (\'sale\', \'purchase\', \'storage\', \'unknown\'))',
++        'NOT NULL CHECK ("action" IN (\'sale\', \'purchase\', \'storage\', \'manufacture\', \'unknown\'))',
+       )();
+   TextColumn get legacyAction => text().named('legacy_action').nullable()();
+   IntColumn get totalMinor => integer().named('total_minor').nullable()();
++  IntColumn get subtotalMinor => integer().named('subtotal_minor').nullable()();
++  TextColumn get discountType =>
++      text().named('discount_type').nullable()();
++  TextColumn get discountInputValueDecimal =>
++      text().named('discount_input_value_decimal').nullable()();
++  IntColumn get discountAmountMinor =>
++      integer().named('discount_amount_minor').nullable()();
++  IntColumn get displayOrder => integer().named('display_order').nullable()();
+   TextColumn get legacyTotalValue =>
+       text().named('legacy_total_value').nullable()();
+   TextColumn get legacyPaidValue =>
+@@ -122,6 +136,10 @@
+   @override
+   List<String> get customConstraints => [
+     'CHECK (total_minor IS NULL OR total_minor >= 0)',
++    'CHECK (subtotal_minor IS NULL OR subtotal_minor >= 0)',
++    'CHECK (discount_amount_minor IS NULL OR discount_amount_minor >= 0)',
++    "CHECK (discount_type IS NULL OR discount_type IN ('amount', 'percent'))",
++    'CHECK (display_order IS NULL OR display_order >= 0)',
+     'CHECK ((financial_account_id IS NULL AND party_id IS NULL AND party_role IS NULL) OR '
+         '(financial_account_id IS NOT NULL AND party_id IS NOT NULL AND party_role IS NOT NULL AND currency_code IS NOT NULL))',
+     'FOREIGN KEY (party_id, party_role) REFERENCES party_roles (party_id, role)',
+@@ -1185,7 +1203,7 @@
+   AppDatabase._(super.executor);
+ 
+   @override
+-  int get schemaVersion => 8;
++  int get schemaVersion => 9;
+ 
+   @override
+   MigrationStrategy get migration => MigrationStrategy(
+@@ -1252,9 +1270,93 @@
+         }
+         await _createLegacyInvoiceImportJournalIndexesAndTriggers();
+       }
++
++      if (from < 9 && to >= 9) {
++        await _migrateV8ToV9();
++      }
+     }),
+   );
+ 
++  /// Rebuilds invoices to add the v9 operational snapshots and discount fields.
++  /// Existing values that cannot be recovered from the v8 schema remain null.
++  /// The action constraint is expanded to include manufacture.
++  Future<void> _migrateV8ToV9() async {
++    await customStatement('''
++      CREATE TABLE invoices_v9 (
++        invoice_id TEXT NOT NULL PRIMARY KEY,
++        invoice_serial TEXT NOT NULL,
++        legacy_record_key TEXT,
++        legacy_invoice_id TEXT,
++        source_json TEXT,
++        customer_name_snapshot TEXT,
++        formatted_date_snapshot TEXT,
++        formatted_time_snapshot TEXT,
++        party_id TEXT,
++        party_role TEXT,
++        financial_account_id TEXT,
++        currency_code TEXT,
++        action TEXT NOT NULL CHECK (
++          action IN ('sale', 'purchase', 'storage', 'manufacture', 'unknown')
++        ),
++        legacy_action TEXT,
++        total_minor INTEGER,
++        subtotal_minor INTEGER,
++        discount_type TEXT,
++        discount_input_value_decimal TEXT,
++        discount_amount_minor INTEGER,
++        display_order INTEGER,
++        legacy_total_value TEXT,
++        legacy_paid_value TEXT,
++        legacy_remaining_value TEXT,
++        issued_at INTEGER,
++        created_at INTEGER NOT NULL,
++        updated_at INTEGER NOT NULL,
++        UNIQUE (legacy_record_key),
++        UNIQUE (invoice_id, currency_code),
++        CHECK (total_minor IS NULL OR total_minor >= 0),
++        CHECK (subtotal_minor IS NULL OR subtotal_minor >= 0),
++        CHECK (discount_amount_minor IS NULL OR discount_amount_minor >= 0),
++        CHECK (discount_type IS NULL OR discount_type IN ('amount', 'percent')),
++        CHECK (display_order IS NULL OR display_order >= 0),
++        CHECK (
++          (financial_account_id IS NULL AND party_id IS NULL AND party_role IS NULL)
++          OR
++          (financial_account_id IS NOT NULL AND party_id IS NOT NULL
++            AND party_role IS NOT NULL AND currency_code IS NOT NULL)
++        ),
++        FOREIGN KEY (party_id, party_role)
++          REFERENCES party_roles (party_id, role),
++        FOREIGN KEY (financial_account_id, party_id, party_role, currency_code)
++          REFERENCES financial_accounts (account_id, party_id, role, currency_code),
++        FOREIGN KEY (currency_code) REFERENCES currencies (currency_code)
++      )
++    ''');
++
++    await customStatement('''
++      INSERT INTO invoices_v9 (
++        invoice_id, invoice_serial, legacy_record_key, legacy_invoice_id,
++        source_json, party_id, party_role, financial_account_id, currency_code,
++        action, legacy_action, total_minor, legacy_total_value,
++        legacy_paid_value, legacy_remaining_value, issued_at, created_at,
++        updated_at
++      )
++      SELECT
++        invoice_id, invoice_serial, legacy_record_key, legacy_invoice_id,
++        source_json, party_id, party_role, financial_account_id, currency_code,
++        action, legacy_action, total_minor, legacy_total_value,
++        legacy_paid_value, legacy_remaining_value, issued_at, created_at,
++        updated_at
++      FROM invoices
++    ''');
++
++    // Child tables continue to reference the stable name `invoices`. Deferred
++    // foreign-key checks are enabled by the outer migration transaction, so
++    // the parent can be replaced atomically before those checks are evaluated.
++    await customStatement('DROP TABLE invoices');
++    await customStatement('ALTER TABLE invoices_v9 RENAME TO invoices');
++    await _createStage4IndexesAndTriggers();
++  }
++
+   Future<void> _runMigrationAtomically(Future<void> Function() migrate) async {
+     await transaction(() async {
+       final foreignKeysEnabled = (await customSelect(
+--- a/test/core/database/app_database_test.dart
++++ b/test/core/database/app_database_test.dart
+@@ -51,9 +51,142 @@
+     await temporaryDirectory.delete(recursive: true);
+   });
+ 
+-  test('initializes the ledger schema with version 8', () async {
+-    expect(database.schemaVersion, 8);
+-    expect(await database.storedSchemaVersion, 8);
++
++  test('v9 invoice schema supports snapshots, discounts, order, and manufacture', () async {
++    final columns = await database
++        .customSelect('PRAGMA table_info(invoices)')
++        .map((row) => row.read<String>('name'))
++        .get();
++    expect(
++      columns,
++      containsAll([
++        'customer_name_snapshot',
++        'formatted_date_snapshot',
++        'formatted_time_snapshot',
++        'subtotal_minor',
++        'discount_type',
++        'discount_input_value_decimal',
++        'discount_amount_minor',
++        'display_order',
++      ]),
++    );
++
++    await database.customStatement('''
++      INSERT INTO invoices (
++        invoice_id, invoice_serial, action, created_at, updated_at
++      ) VALUES ('manufacture-1', 'M-1', 'manufacture', 1, 1)
++    ''');
++    final action = await database.customSelect(
++      "SELECT action FROM invoices WHERE invoice_id = 'manufacture-1'",
++    ).getSingle();
++    expect(action.read<String>('action'), 'manufacture');
++
++    await expectLater(
++      database.customStatement('''
++        INSERT INTO invoices (
++          invoice_id, invoice_serial, action, created_at, updated_at
++        ) VALUES ('invalid-1', 'X-1', 'invalid', 1, 1)
++      '''),
++      throwsA(anything),
++    );
++  });
++
++  test('upgrades a v8 invoices table to v9 without inventing historical values', () async {
++    await database.transaction(() async {
++      await database.customStatement('PRAGMA defer_foreign_keys = ON');
++      await database.customStatement('''
++        CREATE TABLE invoices_v8 (
++          invoice_id TEXT NOT NULL PRIMARY KEY,
++          invoice_serial TEXT NOT NULL,
++          legacy_record_key TEXT,
++          legacy_invoice_id TEXT,
++          source_json TEXT,
++          party_id TEXT,
++          party_role TEXT,
++          financial_account_id TEXT,
++          currency_code TEXT,
++          action TEXT NOT NULL CHECK (
++            action IN ('sale', 'purchase', 'storage', 'unknown')
++          ),
++          legacy_action TEXT,
++          total_minor INTEGER,
++          legacy_total_value TEXT,
++          legacy_paid_value TEXT,
++          legacy_remaining_value TEXT,
++          issued_at INTEGER,
++          created_at INTEGER NOT NULL,
++          updated_at INTEGER NOT NULL,
++          UNIQUE (legacy_record_key),
++          UNIQUE (invoice_id, currency_code),
++          CHECK (total_minor IS NULL OR total_minor >= 0),
++          CHECK (
++            (financial_account_id IS NULL AND party_id IS NULL AND party_role IS NULL)
++            OR
++            (financial_account_id IS NOT NULL AND party_id IS NOT NULL
++              AND party_role IS NOT NULL AND currency_code IS NOT NULL)
++          ),
++          FOREIGN KEY (party_id, party_role)
++            REFERENCES party_roles (party_id, role),
++          FOREIGN KEY (financial_account_id, party_id, party_role, currency_code)
++            REFERENCES financial_accounts (account_id, party_id, role, currency_code),
++          FOREIGN KEY (currency_code) REFERENCES currencies (currency_code)
++        )
++      ''');
++      await database.customStatement('''
++        INSERT INTO invoices_v8 (
++          invoice_id, invoice_serial, action, legacy_action,
++          legacy_total_value, legacy_paid_value, legacy_remaining_value,
++          created_at, updated_at
++        ) VALUES (
++          'legacy-v8-1', 'OLD-1', 'sale', 'بيع', '12.50', '2.50', '10.00', 1, 1
++        )
++      ''');
++      await database.customStatement('DROP TABLE invoices');
++      await database.customStatement('ALTER TABLE invoices_v8 RENAME TO invoices');
++      await database.customStatement('''
++        INSERT INTO invoice_lines (
++          invoice_line_id, invoice_id, line_index, product_name
++        ) VALUES ('legacy-line-v8-1', 'legacy-v8-1', 0, 'Legacy item')
++      ''');
++      expect(await database.customSelect('PRAGMA foreign_key_check').get(), isEmpty);
++      await database.customStatement('PRAGMA defer_foreign_keys = OFF');
++      await database.customStatement('PRAGMA user_version = 8');
++    });
++
++    await database.close();
++    database = await AppDatabase.open(path: databasePath);
++
++    expect(await database.storedSchemaVersion, 9);
++    final migrated = await database.customSelect(
++      "SELECT * FROM invoices WHERE invoice_id = 'legacy-v8-1'",
++    ).getSingle();
++    expect(migrated.read<String>('action'), 'sale');
++    expect(migrated.read<String>('legacy_action'), 'بيع');
++    expect(migrated.read<String>('legacy_total_value'), '12.50');
++    expect(migrated.read<String?>('customer_name_snapshot'), isNull);
++    expect(migrated.read<String?>('formatted_date_snapshot'), isNull);
++    expect(migrated.read<String?>('formatted_time_snapshot'), isNull);
++    expect(migrated.read<int?>('subtotal_minor'), isNull);
++    expect(migrated.read<String?>('discount_type'), isNull);
++    expect(migrated.read<String?>('discount_input_value_decimal'), isNull);
++    expect(migrated.read<int?>('discount_amount_minor'), isNull);
++    expect(migrated.read<int?>('display_order'), isNull);
++    final migratedLine = await database.customSelect(
++      "SELECT * FROM invoice_lines WHERE invoice_line_id = 'legacy-line-v8-1'",
++    ).getSingle();
++    expect(migratedLine.read<String>('invoice_id'), 'legacy-v8-1');
++
++    await database.customStatement('''
++      INSERT INTO invoices (
++        invoice_id, invoice_serial, action, created_at, updated_at
++      ) VALUES ('manufacture-after-upgrade', 'M-2', 'manufacture', 2, 2)
++    ''');
++    expect(await database.customSelect('PRAGMA foreign_key_check').get(), isEmpty);
++  });
++
++  test('initializes the ledger schema with version 9', () async {
++    expect(database.schemaVersion, 9);
++    expect(await database.storedSchemaVersion, 9);
+ 
+     final tables = await database
+         .customSelect(
+@@ -266,7 +399,7 @@
+ 
+     database = await AppDatabase.open(path: databasePath);
+ 
+-    expect(await database.storedSchemaVersion, 8);
++    expect(await database.storedSchemaVersion, 9);
+     final tables = await database
+         .customSelect(
+           "SELECT COUNT(*) AS count FROM sqlite_master "
+@@ -374,7 +507,7 @@
+ 
+     database = await AppDatabase.open(path: databasePath);
+ 
+-    expect(await database.storedSchemaVersion, 8);
++    expect(await database.storedSchemaVersion, 9);
+     expect(
+       await database
+           .customSelect('SELECT * FROM currencies')
+--- a/test/core/database/app_database_stage4_test.dart
++++ b/test/core/database/app_database_stage4_test.dart
+@@ -75,7 +75,7 @@
+     await temporaryDirectory.delete(recursive: true);
+   });
+ 
+-  test('upgrades a v1 empty database to schema v8', () async {
++  test('upgrades a v1 empty database to schema v9', () async {
+     final fixture = _Version1FixtureDatabase(
+       NativeDatabase(
+         File(databasePath),
+@@ -87,12 +87,12 @@
+ 
+     database = await AppDatabase.open(path: databasePath);
+ 
+-    expect(await database!.storedSchemaVersion, 8);
++    expect(await database!.storedSchemaVersion, 9);
+     await _expectD4Tables(database!);
+     await _expectDatabaseHealthy(database!);
+   });
+ 
+-  test('upgrades a v2 base schema to v8 and preserves existing rows', () async {
++  test('upgrades a v2 base schema to v9 and preserves existing rows', () async {
+     final fixture = _Version2FixtureDatabase(
+       NativeDatabase(
+         File(databasePath),
+@@ -108,7 +108,7 @@
+ 
+     database = await AppDatabase.open(path: databasePath);
+ 
+-    expect(await database!.storedSchemaVersion, 8);
++    expect(await database!.storedSchemaVersion, 9);
+     await _expectD4Tables(database!);
+     expect(
+       await database!
+@@ -143,7 +143,7 @@
+ 
+       database = await AppDatabase.open(path: databasePath);
+ 
+-      expect(await database!.storedSchemaVersion, 8);
++      expect(await database!.storedSchemaVersion, 9);
+       expect(await _snapshotVersion3Tables(database!), before);
+       expect(
+         await database!
+@@ -202,7 +202,7 @@
+       final beforeReopen = await _snapshotVersion3Tables(database!);
+       await database!.close();
+       database = await AppDatabase.open(path: databasePath);
+-      expect(await database!.storedSchemaVersion, 8);
++      expect(await database!.storedSchemaVersion, 9);
+       expect(await _snapshotVersion3Tables(database!), beforeReopen);
+     },
+   );
+@@ -284,7 +284,7 @@
+ 
+       database = await AppDatabase.open(path: databasePath);
+ 
+-      expect(await database!.storedSchemaVersion, 8);
++      expect(await database!.storedSchemaVersion, 9);
+       final migratedRows = await database!
+           .customSelect(
+             'SELECT * FROM allocation_reversals '
