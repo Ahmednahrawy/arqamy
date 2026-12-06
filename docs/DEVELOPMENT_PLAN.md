@@ -2,7 +2,7 @@
 
 **Repository:** `Ahmednahrawy/arqamy`  
 **Branch:** `main`  
-**Current main baseline:** D4 occurrence-aware mapper, schema-v8 execution journal, occurrence-level atomic invoice importer, verified raw-snapshot export/staging restore, read-only source-to-destination occurrence reconciliation, and immutable migration evidence-bundle export/staging restore are implemented. Owner reports CI green for the evidence-bundle stage; Drift schema version **8**.  
+**Current main baseline:** D4 occurrence-aware mapper, schema-v8 execution journal, occurrence-level atomic invoice importer, verified raw-snapshot export/staging restore, read-only source-to-destination occurrence reconciliation, immutable migration evidence-bundle export/staging restore, and the v8-to-v9 invoice schema migration are implemented. GitHub Actions CI is green for commit `3f657b9`; Drift schema version **9**.  
 **Product direction:** Global, modular business management SaaS  
 **Status:** Approved roadmap — implementation remains phase-gated and requires separate approval for code/schema changes
 
@@ -45,13 +45,13 @@ iOS, Windows, and macOS remain future platform targets.
 
 ## 2. Current repository baseline
 
-**Verified baseline:** `main` at `1fe16c6` (2026-12-04); Drift schema version **8**.
+**Verified baseline:** `main` at `3f657b9` (2026-12-06); Drift schema version **9**.
 
 The repository currently contains:
 
 - Flutter application using Provider.
 - SharedPreferences key `saved_invoices` remains the operational invoice source of truth.
-- Drift/SQLite database at schema version **8**.
+- Drift/SQLite database at schema version **9**. The v8-to-v9 migration adds operational invoice snapshots, discount metadata, display ordering, and the `manufacture` action while leaving unrecoverable historical values null.
 - Financial ledger domain, repositories, and invoice import planner/executor.
 - Customer/party registry and role model.
 - Legacy invoice raw-snapshot, record-level preflight, deterministic source-occurrence identity, party-resolution planning, persistent party-review journal, occurrence-aware import planner, and atomic importer with focused integrity tests.
@@ -77,7 +77,7 @@ The legacy invoice store is **not yet migrated**. Drift currently supports the l
 - Invoice-level historical `paid` and `rest` aggregates must not be converted into cash events or allocations without separate evidence and authorization.
 - The read-only reconciliation service checks source occurrence identity and coverage, journal and attempt state, destination invoice/line content and fingerprints, party/account references, unexpected allocations, and SQLite/foreign-key integrity. It produces an auditable report but does not constitute formal owner acceptance or authorize cutover.
 - The Drift import path still needs a production invoice repository, lifecycle integration, a complete evidence bundle, formal owner acceptance, and a post-cutover rollback strategy.
-- The latest local full test run passed 362 tests, but Drift emits multiple-database warnings in payment-ledger concurrency tests. These warnings remain an investigation item; they were not suppressed.
+- On commit `3f657b9`, the owner reports `flutter analyze`, both focused database test files, and the full `flutter test` suite passed. GitHub Actions CI completed successfully. Local Drift code generation completed with non-fatal parser warnings for existing custom table constraints; payment-ledger multiple-database warnings also remain an investigation item and were not suppressed.
 
 ## 3. Target architecture
 
@@ -551,7 +551,7 @@ Do not create speculative infrastructure for future modules before a concrete de
 
 ## 8. Immediate next sequence
 
-The D4 schema v8 foundation, I3 preflight rules, occurrence-aware planner, source-fragment-aware mapper, occurrence-aware execution-journal repository, atomic importer, and raw-snapshot export/staging-restore path are implemented. The mapper preserves exact invoice and product-line JSON; the importer verifies the actual snapshot bytes and source occurrence, revalidates the active claim and effective party decision, and commits the invoice, ordered lines, successful attempt, imported occurrence projection, and unique mapping in one Drift transaction. The snapshot package preserves the exact raw source bytes and manifest and verifies the exported/restored bytes by digest and length. The owner reports CI green for the snapshot export/restore stage.
+The D4 schema-v8 execution journal, v9 invoice schema extension, I3 preflight rules, occurrence-aware planner, source-fragment-aware mapper, occurrence-aware execution-journal repository, atomic importer, raw-snapshot export/staging-restore path, read-only reconciliation, and complete evidence-bundle export/staging-restore path are implemented. The mapper preserves exact invoice and product-line JSON; the importer verifies the actual snapshot bytes and source occurrence, revalidates the active claim and effective party decision, and commits the invoice, ordered lines, successful attempt, imported occurrence projection, and unique mapping in one Drift transaction. The snapshot package preserves the exact raw source bytes and manifest and verifies the exported/restored bytes by digest and length. The owner reports CI green for the snapshot export/restore stage.
 
 1. Review the exported evidence bundle and reconciliation report; record formal owner acceptance only after reviewing a real migration run.
 2. Integrate a Drift-backed operational invoice repository and define post-cutover rollback/recovery.
@@ -559,7 +559,7 @@ The D4 schema v8 foundation, I3 preflight rules, occurrence-aware planner, sourc
 
 Security-key remediation remains a parallel open risk and must not be represented as complete.
 
-**Current migration milestone:** The atomic occurrence import primitive, independently recoverable raw-snapshot package, read-only reconciliation, and complete verifiable evidence-bundle export/staging restore are implemented. This is not production migration authorization: formal owner acceptance, operational repository integration, post-cutover recovery, and separately approved cutover remain outstanding.
+**Current migration milestone:** The atomic occurrence import primitive, independently recoverable raw-snapshot package, read-only reconciliation, complete verifiable evidence-bundle export/staging restore, and v8-to-v9 invoice schema migration are implemented. This is not production migration authorization: formal owner acceptance, operational repository integration, post-cutover recovery, and separately approved cutover remain outstanding.
 
 ---
 
