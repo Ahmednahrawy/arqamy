@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:arqamy/core/database/app_database.dart';
+import 'package:arqamy/core/database/app_database.dart' hide Invoice;
 import 'package:arqamy/core/helpers/invoice_action.dart';
 import 'package:arqamy/core/helpers/invoice_discount.dart';
 import 'package:arqamy/features/orderscreen/data/models/invoice.dart';
