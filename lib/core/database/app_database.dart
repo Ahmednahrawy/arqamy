@@ -1349,12 +1349,26 @@ class AppDatabase extends _$AppDatabase {
       FROM invoices
     ''');
 
+    // SQLite validates trigger bodies while renaming a table. These triggers
+    // reference `invoices`, which is briefly absent during the rebuild, so
+    // remove them first and recreate them against the renamed table below.
+    await customStatement(
+      'DROP TRIGGER IF EXISTS invoice_allocations_validate_insert',
+    );
+    await customStatement(
+      'DROP TRIGGER IF EXISTS payment_refunds_validate_insert',
+    );
+    await customStatement(
+      'DROP TRIGGER IF EXISTS legacy_invoice_occurrence_mappings_validate_insert',
+    );
+
     // Child tables continue to reference the stable name `invoices`. Deferred
     // foreign-key checks are enabled by the outer migration transaction, so
     // the parent can be replaced atomically before those checks are evaluated.
     await customStatement('DROP TABLE invoices');
     await customStatement('ALTER TABLE invoices_v9 RENAME TO invoices');
     await _createStage4IndexesAndTriggers();
+    await _createLegacyInvoiceImportJournalIndexesAndTriggers();
   }
 
   Future<void> _runMigrationAtomically(Future<void> Function() migrate) async {

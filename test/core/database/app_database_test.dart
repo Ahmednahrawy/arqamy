@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:arqamy/core/database/app_database.dart';
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -147,9 +147,26 @@ void main() {
           'legacy-v8-1', 'OLD-1', 'sale', 'بيع', '12.50', '2.50', '10.00', 1, 1
         )
       ''');
+        // These triggers reference the invoices table, so SQLite rejects
+        // dropping and renaming it while they exist. Production migrations
+        // recreate them, so remove them while simulating the v8 schema.
+        for (final trigger in [
+          'invoice_allocations_validate_insert',
+          'payment_refunds_validate_insert',
+          'legacy_invoice_occurrence_mappings_validate_insert',
+        ]) {
+          await database.customStatement('DROP TRIGGER IF EXISTS $trigger');
+        }
         await database.customStatement('DROP TABLE invoices');
         await database.customStatement(
           'ALTER TABLE invoices_v8 RENAME TO invoices',
+        );
+        // Dropping the v9 invoices table also dropped this unique index, which
+        // payment_refunds depends on. Production migrations recreate it.
+        await database.customStatement(
+          'CREATE UNIQUE INDEX invoices_identity_for_allocations '
+          'ON invoices (invoice_id, financial_account_id, party_id, '
+          'party_role, currency_code)',
         );
         await database.customStatement('''
         INSERT INTO invoice_lines (
@@ -582,6 +599,10 @@ void main() {
       'legacy_record_key': 'source-occurrence-002',
       'legacy_invoice_id': 'legacy-002',
       'source_json': '{"evidence":"preserve"}',
+      // v9 columns are added by the migration without inventing values.
+      'customer_name_snapshot': null,
+      'formatted_date_snapshot': null,
+      'formatted_time_snapshot': null,
       'party_id': 'party-v2',
       'party_role': 'customer',
       'financial_account_id': 'account-v2',
@@ -589,6 +610,11 @@ void main() {
       'action': 'sale',
       'legacy_action': 'sale',
       'total_minor': 123456,
+      'subtotal_minor': null,
+      'discount_type': null,
+      'discount_input_value_decimal': null,
+      'discount_amount_minor': null,
+      'display_order': null,
       'legacy_total_value': '1234.56',
       'legacy_paid_value': '100.00',
       'legacy_remaining_value': '1134.56',

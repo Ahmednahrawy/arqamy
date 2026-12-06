@@ -40,8 +40,8 @@ void main() {
   test(
     'creates the three persistent journal tables on a fresh database',
     () async {
-      expect(database.schemaVersion, 8);
-      expect(await database.storedSchemaVersion, 8);
+      expect(database.schemaVersion, 9);
+      expect(await database.storedSchemaVersion, 9);
 
       final tables = await database
           .customSelect(
@@ -342,8 +342,8 @@ void main() {
 
       database = await AppDatabase.open(path: databasePath);
 
-      expect(database.schemaVersion, 8);
-      expect(await database.storedSchemaVersion, 8);
+      expect(database.schemaVersion, 9);
+      expect(await database.storedSchemaVersion, 9);
       final preserved = await database
           .customSelect(
             'SELECT COUNT(*) AS count FROM legacy_party_review_decisions '
@@ -468,7 +468,7 @@ void main() {
     await inspector.close();
 
     database = await AppDatabase.open(path: databasePath);
-    expect(await database.storedSchemaVersion, 8);
+    expect(await database.storedSchemaVersion, 9);
   });
 
   test(
@@ -505,7 +505,7 @@ void main() {
 
       database = await AppDatabase.open(path: databasePath);
 
-      expect(await database.storedSchemaVersion, 8);
+      expect(await database.storedSchemaVersion, 9);
       expect(
         await database
             .customSelect(

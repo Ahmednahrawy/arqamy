@@ -591,7 +591,7 @@ void main() {
       // Open AppDatabase without letting Drift migrate the legacy fixture.
       // AppDatabase has a private constructor, so temporarily advertise its
       // current version during open, then restore the real legacy version.
-      await fixture.customStatement('PRAGMA user_version = 8');
+      await fixture.customStatement('PRAGMA user_version = 9');
       await fixture.close();
       database = await AppDatabase.open(path: databasePath);
       await database!.customStatement('PRAGMA user_version = 3');
@@ -673,7 +673,7 @@ void main() {
       final dataBeforeFailure = await _snapshotAllTableData(fixture);
       final schemaBeforeFailure = await _snapshotSchemaObjects(fixture);
 
-      await fixture.customStatement('PRAGMA user_version = 8');
+      await fixture.customStatement('PRAGMA user_version = 9');
       await fixture.close();
       database = await AppDatabase.open(path: databasePath);
       await database!.customStatement('PRAGMA user_version = 4');
@@ -1647,16 +1647,35 @@ Future<Map<String, List<Map<String, Object?>>>> _snapshotVersion3Tables(
     'suspense_resolutions',
     'suspense_entries',
   ];
-  return {
-    for (final table in tables)
-      table: [
-        for (final row
-            in await database
-                .customSelect('SELECT * FROM $table ORDER BY rowid')
-                .get())
-          row.data,
-      ],
+  // The v9 migration adds columns to invoices. They are null for legacy rows
+  // and are asserted separately, so omit them when comparing v3 snapshots.
+  const v9InvoiceColumns = {
+    'customer_name_snapshot',
+    'formatted_date_snapshot',
+    'formatted_time_snapshot',
+    'subtotal_minor',
+    'discount_type',
+    'discount_input_value_decimal',
+    'discount_amount_minor',
+    'display_order',
   };
+  final snapshot = <String, List<Map<String, Object?>>>{};
+  for (final table in tables) {
+    final rows = await database
+        .customSelect('SELECT * FROM $table ORDER BY rowid')
+        .get();
+    snapshot[table] = [
+      for (final row in rows)
+        if (table == 'invoices')
+          {
+            for (final entry in row.data.entries)
+              if (!v9InvoiceColumns.contains(entry.key)) entry.key: entry.value,
+          }
+        else
+          row.data,
+    ];
+  }
+  return snapshot;
 }
 
 Future<void> _verifyStage4Constraints(AppDatabase database) async {
