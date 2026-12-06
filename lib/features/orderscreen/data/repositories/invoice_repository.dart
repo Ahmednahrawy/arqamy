@@ -272,6 +272,10 @@ class DriftInvoiceRepository implements InvoiceRepository {
       );
     }
 
+    for (var index = 0; index < invoice.products.length; index++) {
+      _validateProduct(invoice.products[index], index);
+    }
+
     final total = _money(invoice.totalCost, 'invoice.totalCost');
     final subtotal = _money(
       invoice.subtotalCost ?? invoice.totalCost,
@@ -359,17 +363,16 @@ class DriftInvoiceRepository implements InvoiceRepository {
     if (product.name.trim().isEmpty) {
       throw ArgumentError('Invoice line $index requires a product name.');
     }
-    for (final value in [
-      product.weight,
+    _validateWeight(product.weight, 'invoice line $index weight');
+    _validateWeight(
       product.packageWeight,
-      product.price,
-    ]) {
-      if (!value.isFinite || value < 0) {
-        throw ArgumentError('Invoice line $index contains an invalid value.');
-      }
+      'invoice line $index package weight',
+    );
+    if (product.numberPackage < 0) {
+      throw ArgumentError('Invoice line $index has an invalid package count.');
     }
-    if (product.numberPackage < 0 ||
-        product.packageWeight * product.numberPackage > product.weight) {
+    final packedWeight = product.packageWeight * product.numberPackage;
+    if (!packedWeight.isFinite || packedWeight > product.weight) {
       throw ArgumentError('Invoice line $index has invalid package quantities.');
     }
     _money(product.price, 'invoice line $index price');
@@ -444,6 +447,25 @@ class DriftInvoiceRepository implements InvoiceRepository {
       discount: discount,
       customerId: row.partyRole == 'customer' ? row.partyId as String? : null,
     );
+  }
+
+  static void _validateWeight(double value, String field) {
+    if (!value.isFinite || value < 0 || value >= 1e12) {
+      throw ArgumentError.value(
+        value,
+        field,
+        'Must be finite, non-negative, and within the supported safety limit.',
+      );
+    }
+    final hundredths = value * 100;
+    if (!hundredths.isFinite ||
+        (hundredths - hundredths.roundToDouble()).abs() > 1e-6) {
+      throw ArgumentError.value(
+        value,
+        field,
+        'Weight must be representable to 0.01 kg without rounding.',
+      );
+    }
   }
 
   static InvoiceAction? _actionFromStorage(String value) {
