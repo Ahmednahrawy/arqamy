@@ -51,9 +51,161 @@ void main() {
     await temporaryDirectory.delete(recursive: true);
   });
 
-  test('initializes the ledger schema with version 8', () async {
-    expect(database.schemaVersion, 8);
-    expect(await database.storedSchemaVersion, 8);
+  test(
+    'v9 invoice schema supports snapshots, discounts, order, and manufacture',
+    () async {
+      final columns = await database
+          .customSelect('PRAGMA table_info(invoices)')
+          .map((row) => row.read<String>('name'))
+          .get();
+      expect(
+        columns,
+        containsAll([
+          'customer_name_snapshot',
+          'formatted_date_snapshot',
+          'formatted_time_snapshot',
+          'subtotal_minor',
+          'discount_type',
+          'discount_input_value_decimal',
+          'discount_amount_minor',
+          'display_order',
+        ]),
+      );
+
+      await database.customStatement('''
+      INSERT INTO invoices (
+        invoice_id, invoice_serial, action, created_at, updated_at
+      ) VALUES ('manufacture-1', 'M-1', 'manufacture', 1, 1)
+    ''');
+      final action = await database
+          .customSelect(
+            "SELECT action FROM invoices WHERE invoice_id = 'manufacture-1'",
+          )
+          .getSingle();
+      expect(action.read<String>('action'), 'manufacture');
+
+      await expectLater(
+        database.customStatement('''
+        INSERT INTO invoices (
+          invoice_id, invoice_serial, action, created_at, updated_at
+        ) VALUES ('invalid-1', 'X-1', 'invalid', 1, 1)
+      '''),
+        throwsA(anything),
+      );
+    },
+  );
+
+  test(
+    'upgrades a v8 invoices table to v9 without inventing historical values',
+    () async {
+      await database.transaction(() async {
+        await database.customStatement('PRAGMA defer_foreign_keys = ON');
+        await database.customStatement('''
+        CREATE TABLE invoices_v8 (
+          invoice_id TEXT NOT NULL PRIMARY KEY,
+          invoice_serial TEXT NOT NULL,
+          legacy_record_key TEXT,
+          legacy_invoice_id TEXT,
+          source_json TEXT,
+          party_id TEXT,
+          party_role TEXT,
+          financial_account_id TEXT,
+          currency_code TEXT,
+          action TEXT NOT NULL CHECK (
+            action IN ('sale', 'purchase', 'storage', 'unknown')
+          ),
+          legacy_action TEXT,
+          total_minor INTEGER,
+          legacy_total_value TEXT,
+          legacy_paid_value TEXT,
+          legacy_remaining_value TEXT,
+          issued_at INTEGER,
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL,
+          UNIQUE (legacy_record_key),
+          UNIQUE (invoice_id, currency_code),
+          CHECK (total_minor IS NULL OR total_minor >= 0),
+          CHECK (
+            (financial_account_id IS NULL AND party_id IS NULL AND party_role IS NULL)
+            OR
+            (financial_account_id IS NOT NULL AND party_id IS NOT NULL
+              AND party_role IS NOT NULL AND currency_code IS NOT NULL)
+          ),
+          FOREIGN KEY (party_id, party_role)
+            REFERENCES party_roles (party_id, role),
+          FOREIGN KEY (financial_account_id, party_id, party_role, currency_code)
+            REFERENCES financial_accounts (account_id, party_id, role, currency_code),
+          FOREIGN KEY (currency_code) REFERENCES currencies (currency_code)
+        )
+      ''');
+        await database.customStatement('''
+        INSERT INTO invoices_v8 (
+          invoice_id, invoice_serial, action, legacy_action,
+          legacy_total_value, legacy_paid_value, legacy_remaining_value,
+          created_at, updated_at
+        ) VALUES (
+          'legacy-v8-1', 'OLD-1', 'sale', 'بيع', '12.50', '2.50', '10.00', 1, 1
+        )
+      ''');
+        await database.customStatement('DROP TABLE invoices');
+        await database.customStatement(
+          'ALTER TABLE invoices_v8 RENAME TO invoices',
+        );
+        await database.customStatement('''
+        INSERT INTO invoice_lines (
+          invoice_line_id, invoice_id, line_index, product_name
+        ) VALUES ('legacy-line-v8-1', 'legacy-v8-1', 0, 'Legacy item')
+      ''');
+        expect(
+          await database.customSelect('PRAGMA foreign_key_check').get(),
+          isEmpty,
+        );
+        await database.customStatement('PRAGMA defer_foreign_keys = OFF');
+        await database.customStatement('PRAGMA user_version = 8');
+      });
+
+      await database.close();
+      database = await AppDatabase.open(path: databasePath);
+
+      expect(await database.storedSchemaVersion, 9);
+      final migrated = await database
+          .customSelect(
+            "SELECT * FROM invoices WHERE invoice_id = 'legacy-v8-1'",
+          )
+          .getSingle();
+      expect(migrated.read<String>('action'), 'sale');
+      expect(migrated.read<String>('legacy_action'), 'بيع');
+      expect(migrated.read<String>('legacy_total_value'), '12.50');
+      expect(migrated.read<String?>('customer_name_snapshot'), isNull);
+      expect(migrated.read<String?>('formatted_date_snapshot'), isNull);
+      expect(migrated.read<String?>('formatted_time_snapshot'), isNull);
+      expect(migrated.read<int?>('subtotal_minor'), isNull);
+      expect(migrated.read<String?>('discount_type'), isNull);
+      expect(migrated.read<String?>('discount_input_value_decimal'), isNull);
+      expect(migrated.read<int?>('discount_amount_minor'), isNull);
+      expect(migrated.read<int?>('display_order'), isNull);
+      final migratedLine = await database
+          .customSelect(
+            "SELECT * FROM invoice_lines WHERE invoice_line_id = 'legacy-line-v8-1'",
+          )
+          .getSingle();
+      expect(migratedLine.read<String>('invoice_id'), 'legacy-v8-1');
+
+      await database.customStatement('''
+      INSERT INTO invoices (
+        invoice_id, invoice_serial, action, created_at, updated_at
+      ) VALUES ('manufacture-after-upgrade', 'M-2', 'manufacture', 2, 2)
+    ''');
+      expect(
+        await database.customSelect('PRAGMA foreign_key_check').get(),
+        isEmpty,
+      );
+    },
+  );
+
+  test('initializes the ledger schema with version 9', () async {
+    expect(database.schemaVersion, 9);
+    expect(await database.storedSchemaVersion, 9);
 
     final tables = await database
         .customSelect(
@@ -266,7 +418,7 @@ void main() {
 
     database = await AppDatabase.open(path: databasePath);
 
-    expect(await database.storedSchemaVersion, 8);
+    expect(await database.storedSchemaVersion, 9);
     final tables = await database
         .customSelect(
           "SELECT COUNT(*) AS count FROM sqlite_master "
@@ -374,7 +526,7 @@ void main() {
 
     database = await AppDatabase.open(path: databasePath);
 
-    expect(await database.storedSchemaVersion, 8);
+    expect(await database.storedSchemaVersion, 9);
     expect(
       await database
           .customSelect('SELECT * FROM currencies')

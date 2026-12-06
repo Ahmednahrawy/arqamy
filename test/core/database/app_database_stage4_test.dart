@@ -75,7 +75,7 @@ void main() {
     await temporaryDirectory.delete(recursive: true);
   });
 
-  test('upgrades a v1 empty database to schema v8', () async {
+  test('upgrades a v1 empty database to schema v9', () async {
     final fixture = _Version1FixtureDatabase(
       NativeDatabase(
         File(databasePath),
@@ -87,12 +87,12 @@ void main() {
 
     database = await AppDatabase.open(path: databasePath);
 
-    expect(await database!.storedSchemaVersion, 8);
+    expect(await database!.storedSchemaVersion, 9);
     await _expectD4Tables(database!);
     await _expectDatabaseHealthy(database!);
   });
 
-  test('upgrades a v2 base schema to v8 and preserves existing rows', () async {
+  test('upgrades a v2 base schema to v9 and preserves existing rows', () async {
     final fixture = _Version2FixtureDatabase(
       NativeDatabase(
         File(databasePath),
@@ -108,7 +108,7 @@ void main() {
 
     database = await AppDatabase.open(path: databasePath);
 
-    expect(await database!.storedSchemaVersion, 8);
+    expect(await database!.storedSchemaVersion, 9);
     await _expectD4Tables(database!);
     expect(
       await database!
@@ -143,7 +143,7 @@ void main() {
 
       database = await AppDatabase.open(path: databasePath);
 
-      expect(await database!.storedSchemaVersion, 8);
+      expect(await database!.storedSchemaVersion, 9);
       expect(await _snapshotVersion3Tables(database!), before);
       expect(
         await database!
@@ -202,7 +202,7 @@ void main() {
       final beforeReopen = await _snapshotVersion3Tables(database!);
       await database!.close();
       database = await AppDatabase.open(path: databasePath);
-      expect(await database!.storedSchemaVersion, 8);
+      expect(await database!.storedSchemaVersion, 9);
       expect(await _snapshotVersion3Tables(database!), beforeReopen);
     },
   );
@@ -284,7 +284,7 @@ void main() {
 
       database = await AppDatabase.open(path: databasePath);
 
-      expect(await database!.storedSchemaVersion, 8);
+      expect(await database!.storedSchemaVersion, 9);
       final migratedRows = await database!
           .customSelect(
             'SELECT * FROM allocation_reversals '

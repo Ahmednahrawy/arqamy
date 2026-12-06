@@ -88,6 +88,12 @@ class Invoices extends Table {
   TextColumn get legacyInvoiceId =>
       text().named('legacy_invoice_id').nullable()();
   TextColumn get sourceJson => text().named('source_json').nullable()();
+  TextColumn get customerNameSnapshot =>
+      text().named('customer_name_snapshot').nullable()();
+  TextColumn get formattedDateSnapshot =>
+      text().named('formatted_date_snapshot').nullable()();
+  TextColumn get formattedTimeSnapshot =>
+      text().named('formatted_time_snapshot').nullable()();
   TextColumn get partyId => text().named('party_id').nullable()();
   TextColumn get partyRole => text().named('party_role').nullable()();
   TextColumn get financialAccountId =>
@@ -96,10 +102,17 @@ class Invoices extends Table {
   TextColumn get action => text()
       .named('action')
       .customConstraint(
-        'NOT NULL CHECK ("action" IN (\'sale\', \'purchase\', \'storage\', \'unknown\'))',
+        'NOT NULL CHECK ("action" IN (\'sale\', \'purchase\', \'storage\', \'manufacture\', \'unknown\'))',
       )();
   TextColumn get legacyAction => text().named('legacy_action').nullable()();
   IntColumn get totalMinor => integer().named('total_minor').nullable()();
+  IntColumn get subtotalMinor => integer().named('subtotal_minor').nullable()();
+  TextColumn get discountType => text().named('discount_type').nullable()();
+  TextColumn get discountInputValueDecimal =>
+      text().named('discount_input_value_decimal').nullable()();
+  IntColumn get discountAmountMinor =>
+      integer().named('discount_amount_minor').nullable()();
+  IntColumn get displayOrder => integer().named('display_order').nullable()();
   TextColumn get legacyTotalValue =>
       text().named('legacy_total_value').nullable()();
   TextColumn get legacyPaidValue =>
@@ -122,6 +135,10 @@ class Invoices extends Table {
   @override
   List<String> get customConstraints => [
     'CHECK (total_minor IS NULL OR total_minor >= 0)',
+    'CHECK (subtotal_minor IS NULL OR subtotal_minor >= 0)',
+    'CHECK (discount_amount_minor IS NULL OR discount_amount_minor >= 0)',
+    "CHECK (discount_type IS NULL OR discount_type IN ('amount', 'percent'))",
+    'CHECK (display_order IS NULL OR display_order >= 0)',
     'CHECK ((financial_account_id IS NULL AND party_id IS NULL AND party_role IS NULL) OR '
         '(financial_account_id IS NOT NULL AND party_id IS NOT NULL AND party_role IS NOT NULL AND currency_code IS NOT NULL))',
     'FOREIGN KEY (party_id, party_role) REFERENCES party_roles (party_id, role)',
@@ -1186,7 +1203,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase._(super.executor);
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -1253,8 +1270,92 @@ class AppDatabase extends _$AppDatabase {
         }
         await _createLegacyInvoiceImportJournalIndexesAndTriggers();
       }
+
+      if (from < 9 && to >= 9) {
+        await _migrateV8ToV9();
+      }
     }),
   );
+
+  /// Rebuilds invoices to add the v9 operational snapshots and discount fields.
+  /// Existing values that cannot be recovered from the v8 schema remain null.
+  /// The action constraint is expanded to include manufacture.
+  Future<void> _migrateV8ToV9() async {
+    await customStatement('''
+      CREATE TABLE invoices_v9 (
+        invoice_id TEXT NOT NULL PRIMARY KEY,
+        invoice_serial TEXT NOT NULL,
+        legacy_record_key TEXT,
+        legacy_invoice_id TEXT,
+        source_json TEXT,
+        customer_name_snapshot TEXT,
+        formatted_date_snapshot TEXT,
+        formatted_time_snapshot TEXT,
+        party_id TEXT,
+        party_role TEXT,
+        financial_account_id TEXT,
+        currency_code TEXT,
+        action TEXT NOT NULL CHECK (
+          action IN ('sale', 'purchase', 'storage', 'manufacture', 'unknown')
+        ),
+        legacy_action TEXT,
+        total_minor INTEGER,
+        subtotal_minor INTEGER,
+        discount_type TEXT,
+        discount_input_value_decimal TEXT,
+        discount_amount_minor INTEGER,
+        display_order INTEGER,
+        legacy_total_value TEXT,
+        legacy_paid_value TEXT,
+        legacy_remaining_value TEXT,
+        issued_at INTEGER,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        UNIQUE (legacy_record_key),
+        UNIQUE (invoice_id, currency_code),
+        CHECK (total_minor IS NULL OR total_minor >= 0),
+        CHECK (subtotal_minor IS NULL OR subtotal_minor >= 0),
+        CHECK (discount_amount_minor IS NULL OR discount_amount_minor >= 0),
+        CHECK (discount_type IS NULL OR discount_type IN ('amount', 'percent')),
+        CHECK (display_order IS NULL OR display_order >= 0),
+        CHECK (
+          (financial_account_id IS NULL AND party_id IS NULL AND party_role IS NULL)
+          OR
+          (financial_account_id IS NOT NULL AND party_id IS NOT NULL
+            AND party_role IS NOT NULL AND currency_code IS NOT NULL)
+        ),
+        FOREIGN KEY (party_id, party_role)
+          REFERENCES party_roles (party_id, role),
+        FOREIGN KEY (financial_account_id, party_id, party_role, currency_code)
+          REFERENCES financial_accounts (account_id, party_id, role, currency_code),
+        FOREIGN KEY (currency_code) REFERENCES currencies (currency_code)
+      )
+    ''');
+
+    await customStatement('''
+      INSERT INTO invoices_v9 (
+        invoice_id, invoice_serial, legacy_record_key, legacy_invoice_id,
+        source_json, party_id, party_role, financial_account_id, currency_code,
+        action, legacy_action, total_minor, legacy_total_value,
+        legacy_paid_value, legacy_remaining_value, issued_at, created_at,
+        updated_at
+      )
+      SELECT
+        invoice_id, invoice_serial, legacy_record_key, legacy_invoice_id,
+        source_json, party_id, party_role, financial_account_id, currency_code,
+        action, legacy_action, total_minor, legacy_total_value,
+        legacy_paid_value, legacy_remaining_value, issued_at, created_at,
+        updated_at
+      FROM invoices
+    ''');
+
+    // Child tables continue to reference the stable name `invoices`. Deferred
+    // foreign-key checks are enabled by the outer migration transaction, so
+    // the parent can be replaced atomically before those checks are evaluated.
+    await customStatement('DROP TABLE invoices');
+    await customStatement('ALTER TABLE invoices_v9 RENAME TO invoices');
+    await _createStage4IndexesAndTriggers();
+  }
 
   Future<void> _runMigrationAtomically(Future<void> Function() migrate) async {
     await transaction(() async {

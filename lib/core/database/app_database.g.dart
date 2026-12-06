@@ -1233,6 +1233,39 @@ class $InvoicesTable extends Invoices with TableInfo<$InvoicesTable, Invoice> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _customerNameSnapshotMeta =
+      const VerificationMeta('customerNameSnapshot');
+  @override
+  late final GeneratedColumn<String> customerNameSnapshot =
+      GeneratedColumn<String>(
+        'customer_name_snapshot',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _formattedDateSnapshotMeta =
+      const VerificationMeta('formattedDateSnapshot');
+  @override
+  late final GeneratedColumn<String> formattedDateSnapshot =
+      GeneratedColumn<String>(
+        'formatted_date_snapshot',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _formattedTimeSnapshotMeta =
+      const VerificationMeta('formattedTimeSnapshot');
+  @override
+  late final GeneratedColumn<String> formattedTimeSnapshot =
+      GeneratedColumn<String>(
+        'formatted_time_snapshot',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   static const VerificationMeta _partyIdMeta = const VerificationMeta(
     'partyId',
   );
@@ -1286,7 +1319,7 @@ class $InvoicesTable extends Invoices with TableInfo<$InvoicesTable, Invoice> {
     type: DriftSqlType.string,
     requiredDuringInsert: true,
     $customConstraints:
-        'NOT NULL CHECK ("action" IN (\'sale\', \'purchase\', \'storage\', \'unknown\'))',
+        'NOT NULL CHECK ("action" IN (\'sale\', \'purchase\', \'storage\', \'manufacture\', \'unknown\'))',
   );
   static const VerificationMeta _legacyActionMeta = const VerificationMeta(
     'legacyAction',
@@ -1305,6 +1338,60 @@ class $InvoicesTable extends Invoices with TableInfo<$InvoicesTable, Invoice> {
   @override
   late final GeneratedColumn<int> totalMinor = GeneratedColumn<int>(
     'total_minor',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _subtotalMinorMeta = const VerificationMeta(
+    'subtotalMinor',
+  );
+  @override
+  late final GeneratedColumn<int> subtotalMinor = GeneratedColumn<int>(
+    'subtotal_minor',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _discountTypeMeta = const VerificationMeta(
+    'discountType',
+  );
+  @override
+  late final GeneratedColumn<String> discountType = GeneratedColumn<String>(
+    'discount_type',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _discountInputValueDecimalMeta =
+      const VerificationMeta('discountInputValueDecimal');
+  @override
+  late final GeneratedColumn<String> discountInputValueDecimal =
+      GeneratedColumn<String>(
+        'discount_input_value_decimal',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _discountAmountMinorMeta =
+      const VerificationMeta('discountAmountMinor');
+  @override
+  late final GeneratedColumn<int> discountAmountMinor = GeneratedColumn<int>(
+    'discount_amount_minor',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _displayOrderMeta = const VerificationMeta(
+    'displayOrder',
+  );
+  @override
+  late final GeneratedColumn<int> displayOrder = GeneratedColumn<int>(
+    'display_order',
     aliasedName,
     true,
     type: DriftSqlType.int,
@@ -1383,6 +1470,9 @@ class $InvoicesTable extends Invoices with TableInfo<$InvoicesTable, Invoice> {
     legacyRecordKey,
     legacyInvoiceId,
     sourceJson,
+    customerNameSnapshot,
+    formattedDateSnapshot,
+    formattedTimeSnapshot,
     partyId,
     partyRole,
     financialAccountId,
@@ -1390,6 +1480,11 @@ class $InvoicesTable extends Invoices with TableInfo<$InvoicesTable, Invoice> {
     action,
     legacyAction,
     totalMinor,
+    subtotalMinor,
+    discountType,
+    discountInputValueDecimal,
+    discountAmountMinor,
+    displayOrder,
     legacyTotalValue,
     legacyPaidValue,
     legacyRemainingValue,
@@ -1449,6 +1544,33 @@ class $InvoicesTable extends Invoices with TableInfo<$InvoicesTable, Invoice> {
         sourceJson.isAcceptableOrUnknown(data['source_json']!, _sourceJsonMeta),
       );
     }
+    if (data.containsKey('customer_name_snapshot')) {
+      context.handle(
+        _customerNameSnapshotMeta,
+        customerNameSnapshot.isAcceptableOrUnknown(
+          data['customer_name_snapshot']!,
+          _customerNameSnapshotMeta,
+        ),
+      );
+    }
+    if (data.containsKey('formatted_date_snapshot')) {
+      context.handle(
+        _formattedDateSnapshotMeta,
+        formattedDateSnapshot.isAcceptableOrUnknown(
+          data['formatted_date_snapshot']!,
+          _formattedDateSnapshotMeta,
+        ),
+      );
+    }
+    if (data.containsKey('formatted_time_snapshot')) {
+      context.handle(
+        _formattedTimeSnapshotMeta,
+        formattedTimeSnapshot.isAcceptableOrUnknown(
+          data['formatted_time_snapshot']!,
+          _formattedTimeSnapshotMeta,
+        ),
+      );
+    }
     if (data.containsKey('party_id')) {
       context.handle(
         _partyIdMeta,
@@ -1500,6 +1622,51 @@ class $InvoicesTable extends Invoices with TableInfo<$InvoicesTable, Invoice> {
       context.handle(
         _totalMinorMeta,
         totalMinor.isAcceptableOrUnknown(data['total_minor']!, _totalMinorMeta),
+      );
+    }
+    if (data.containsKey('subtotal_minor')) {
+      context.handle(
+        _subtotalMinorMeta,
+        subtotalMinor.isAcceptableOrUnknown(
+          data['subtotal_minor']!,
+          _subtotalMinorMeta,
+        ),
+      );
+    }
+    if (data.containsKey('discount_type')) {
+      context.handle(
+        _discountTypeMeta,
+        discountType.isAcceptableOrUnknown(
+          data['discount_type']!,
+          _discountTypeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('discount_input_value_decimal')) {
+      context.handle(
+        _discountInputValueDecimalMeta,
+        discountInputValueDecimal.isAcceptableOrUnknown(
+          data['discount_input_value_decimal']!,
+          _discountInputValueDecimalMeta,
+        ),
+      );
+    }
+    if (data.containsKey('discount_amount_minor')) {
+      context.handle(
+        _discountAmountMinorMeta,
+        discountAmountMinor.isAcceptableOrUnknown(
+          data['discount_amount_minor']!,
+          _discountAmountMinorMeta,
+        ),
+      );
+    }
+    if (data.containsKey('display_order')) {
+      context.handle(
+        _displayOrderMeta,
+        displayOrder.isAcceptableOrUnknown(
+          data['display_order']!,
+          _displayOrderMeta,
+        ),
       );
     }
     if (data.containsKey('legacy_total_value')) {
@@ -1585,6 +1752,18 @@ class $InvoicesTable extends Invoices with TableInfo<$InvoicesTable, Invoice> {
         DriftSqlType.string,
         data['${effectivePrefix}source_json'],
       ),
+      customerNameSnapshot: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}customer_name_snapshot'],
+      ),
+      formattedDateSnapshot: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}formatted_date_snapshot'],
+      ),
+      formattedTimeSnapshot: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}formatted_time_snapshot'],
+      ),
       partyId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}party_id'],
@@ -1612,6 +1791,26 @@ class $InvoicesTable extends Invoices with TableInfo<$InvoicesTable, Invoice> {
       totalMinor: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}total_minor'],
+      ),
+      subtotalMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}subtotal_minor'],
+      ),
+      discountType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}discount_type'],
+      ),
+      discountInputValueDecimal: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}discount_input_value_decimal'],
+      ),
+      discountAmountMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}discount_amount_minor'],
+      ),
+      displayOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}display_order'],
       ),
       legacyTotalValue: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
@@ -1652,6 +1851,9 @@ class Invoice extends DataClass implements Insertable<Invoice> {
   final String? legacyRecordKey;
   final String? legacyInvoiceId;
   final String? sourceJson;
+  final String? customerNameSnapshot;
+  final String? formattedDateSnapshot;
+  final String? formattedTimeSnapshot;
   final String? partyId;
   final String? partyRole;
   final String? financialAccountId;
@@ -1659,6 +1861,11 @@ class Invoice extends DataClass implements Insertable<Invoice> {
   final String action;
   final String? legacyAction;
   final int? totalMinor;
+  final int? subtotalMinor;
+  final String? discountType;
+  final String? discountInputValueDecimal;
+  final int? discountAmountMinor;
+  final int? displayOrder;
   final String? legacyTotalValue;
   final String? legacyPaidValue;
   final String? legacyRemainingValue;
@@ -1671,6 +1878,9 @@ class Invoice extends DataClass implements Insertable<Invoice> {
     this.legacyRecordKey,
     this.legacyInvoiceId,
     this.sourceJson,
+    this.customerNameSnapshot,
+    this.formattedDateSnapshot,
+    this.formattedTimeSnapshot,
     this.partyId,
     this.partyRole,
     this.financialAccountId,
@@ -1678,6 +1888,11 @@ class Invoice extends DataClass implements Insertable<Invoice> {
     required this.action,
     this.legacyAction,
     this.totalMinor,
+    this.subtotalMinor,
+    this.discountType,
+    this.discountInputValueDecimal,
+    this.discountAmountMinor,
+    this.displayOrder,
     this.legacyTotalValue,
     this.legacyPaidValue,
     this.legacyRemainingValue,
@@ -1699,6 +1914,15 @@ class Invoice extends DataClass implements Insertable<Invoice> {
     if (!nullToAbsent || sourceJson != null) {
       map['source_json'] = Variable<String>(sourceJson);
     }
+    if (!nullToAbsent || customerNameSnapshot != null) {
+      map['customer_name_snapshot'] = Variable<String>(customerNameSnapshot);
+    }
+    if (!nullToAbsent || formattedDateSnapshot != null) {
+      map['formatted_date_snapshot'] = Variable<String>(formattedDateSnapshot);
+    }
+    if (!nullToAbsent || formattedTimeSnapshot != null) {
+      map['formatted_time_snapshot'] = Variable<String>(formattedTimeSnapshot);
+    }
     if (!nullToAbsent || partyId != null) {
       map['party_id'] = Variable<String>(partyId);
     }
@@ -1717,6 +1941,23 @@ class Invoice extends DataClass implements Insertable<Invoice> {
     }
     if (!nullToAbsent || totalMinor != null) {
       map['total_minor'] = Variable<int>(totalMinor);
+    }
+    if (!nullToAbsent || subtotalMinor != null) {
+      map['subtotal_minor'] = Variable<int>(subtotalMinor);
+    }
+    if (!nullToAbsent || discountType != null) {
+      map['discount_type'] = Variable<String>(discountType);
+    }
+    if (!nullToAbsent || discountInputValueDecimal != null) {
+      map['discount_input_value_decimal'] = Variable<String>(
+        discountInputValueDecimal,
+      );
+    }
+    if (!nullToAbsent || discountAmountMinor != null) {
+      map['discount_amount_minor'] = Variable<int>(discountAmountMinor);
+    }
+    if (!nullToAbsent || displayOrder != null) {
+      map['display_order'] = Variable<int>(displayOrder);
     }
     if (!nullToAbsent || legacyTotalValue != null) {
       map['legacy_total_value'] = Variable<String>(legacyTotalValue);
@@ -1748,6 +1989,15 @@ class Invoice extends DataClass implements Insertable<Invoice> {
       sourceJson: sourceJson == null && nullToAbsent
           ? const Value.absent()
           : Value(sourceJson),
+      customerNameSnapshot: customerNameSnapshot == null && nullToAbsent
+          ? const Value.absent()
+          : Value(customerNameSnapshot),
+      formattedDateSnapshot: formattedDateSnapshot == null && nullToAbsent
+          ? const Value.absent()
+          : Value(formattedDateSnapshot),
+      formattedTimeSnapshot: formattedTimeSnapshot == null && nullToAbsent
+          ? const Value.absent()
+          : Value(formattedTimeSnapshot),
       partyId: partyId == null && nullToAbsent
           ? const Value.absent()
           : Value(partyId),
@@ -1767,6 +2017,22 @@ class Invoice extends DataClass implements Insertable<Invoice> {
       totalMinor: totalMinor == null && nullToAbsent
           ? const Value.absent()
           : Value(totalMinor),
+      subtotalMinor: subtotalMinor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(subtotalMinor),
+      discountType: discountType == null && nullToAbsent
+          ? const Value.absent()
+          : Value(discountType),
+      discountInputValueDecimal:
+          discountInputValueDecimal == null && nullToAbsent
+          ? const Value.absent()
+          : Value(discountInputValueDecimal),
+      discountAmountMinor: discountAmountMinor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(discountAmountMinor),
+      displayOrder: displayOrder == null && nullToAbsent
+          ? const Value.absent()
+          : Value(displayOrder),
       legacyTotalValue: legacyTotalValue == null && nullToAbsent
           ? const Value.absent()
           : Value(legacyTotalValue),
@@ -1795,6 +2061,15 @@ class Invoice extends DataClass implements Insertable<Invoice> {
       legacyRecordKey: serializer.fromJson<String?>(json['legacyRecordKey']),
       legacyInvoiceId: serializer.fromJson<String?>(json['legacyInvoiceId']),
       sourceJson: serializer.fromJson<String?>(json['sourceJson']),
+      customerNameSnapshot: serializer.fromJson<String?>(
+        json['customerNameSnapshot'],
+      ),
+      formattedDateSnapshot: serializer.fromJson<String?>(
+        json['formattedDateSnapshot'],
+      ),
+      formattedTimeSnapshot: serializer.fromJson<String?>(
+        json['formattedTimeSnapshot'],
+      ),
       partyId: serializer.fromJson<String?>(json['partyId']),
       partyRole: serializer.fromJson<String?>(json['partyRole']),
       financialAccountId: serializer.fromJson<String?>(
@@ -1804,6 +2079,15 @@ class Invoice extends DataClass implements Insertable<Invoice> {
       action: serializer.fromJson<String>(json['action']),
       legacyAction: serializer.fromJson<String?>(json['legacyAction']),
       totalMinor: serializer.fromJson<int?>(json['totalMinor']),
+      subtotalMinor: serializer.fromJson<int?>(json['subtotalMinor']),
+      discountType: serializer.fromJson<String?>(json['discountType']),
+      discountInputValueDecimal: serializer.fromJson<String?>(
+        json['discountInputValueDecimal'],
+      ),
+      discountAmountMinor: serializer.fromJson<int?>(
+        json['discountAmountMinor'],
+      ),
+      displayOrder: serializer.fromJson<int?>(json['displayOrder']),
       legacyTotalValue: serializer.fromJson<String?>(json['legacyTotalValue']),
       legacyPaidValue: serializer.fromJson<String?>(json['legacyPaidValue']),
       legacyRemainingValue: serializer.fromJson<String?>(
@@ -1823,6 +2107,13 @@ class Invoice extends DataClass implements Insertable<Invoice> {
       'legacyRecordKey': serializer.toJson<String?>(legacyRecordKey),
       'legacyInvoiceId': serializer.toJson<String?>(legacyInvoiceId),
       'sourceJson': serializer.toJson<String?>(sourceJson),
+      'customerNameSnapshot': serializer.toJson<String?>(customerNameSnapshot),
+      'formattedDateSnapshot': serializer.toJson<String?>(
+        formattedDateSnapshot,
+      ),
+      'formattedTimeSnapshot': serializer.toJson<String?>(
+        formattedTimeSnapshot,
+      ),
       'partyId': serializer.toJson<String?>(partyId),
       'partyRole': serializer.toJson<String?>(partyRole),
       'financialAccountId': serializer.toJson<String?>(financialAccountId),
@@ -1830,6 +2121,13 @@ class Invoice extends DataClass implements Insertable<Invoice> {
       'action': serializer.toJson<String>(action),
       'legacyAction': serializer.toJson<String?>(legacyAction),
       'totalMinor': serializer.toJson<int?>(totalMinor),
+      'subtotalMinor': serializer.toJson<int?>(subtotalMinor),
+      'discountType': serializer.toJson<String?>(discountType),
+      'discountInputValueDecimal': serializer.toJson<String?>(
+        discountInputValueDecimal,
+      ),
+      'discountAmountMinor': serializer.toJson<int?>(discountAmountMinor),
+      'displayOrder': serializer.toJson<int?>(displayOrder),
       'legacyTotalValue': serializer.toJson<String?>(legacyTotalValue),
       'legacyPaidValue': serializer.toJson<String?>(legacyPaidValue),
       'legacyRemainingValue': serializer.toJson<String?>(legacyRemainingValue),
@@ -1845,6 +2143,9 @@ class Invoice extends DataClass implements Insertable<Invoice> {
     Value<String?> legacyRecordKey = const Value.absent(),
     Value<String?> legacyInvoiceId = const Value.absent(),
     Value<String?> sourceJson = const Value.absent(),
+    Value<String?> customerNameSnapshot = const Value.absent(),
+    Value<String?> formattedDateSnapshot = const Value.absent(),
+    Value<String?> formattedTimeSnapshot = const Value.absent(),
     Value<String?> partyId = const Value.absent(),
     Value<String?> partyRole = const Value.absent(),
     Value<String?> financialAccountId = const Value.absent(),
@@ -1852,6 +2153,11 @@ class Invoice extends DataClass implements Insertable<Invoice> {
     String? action,
     Value<String?> legacyAction = const Value.absent(),
     Value<int?> totalMinor = const Value.absent(),
+    Value<int?> subtotalMinor = const Value.absent(),
+    Value<String?> discountType = const Value.absent(),
+    Value<String?> discountInputValueDecimal = const Value.absent(),
+    Value<int?> discountAmountMinor = const Value.absent(),
+    Value<int?> displayOrder = const Value.absent(),
     Value<String?> legacyTotalValue = const Value.absent(),
     Value<String?> legacyPaidValue = const Value.absent(),
     Value<String?> legacyRemainingValue = const Value.absent(),
@@ -1868,6 +2174,15 @@ class Invoice extends DataClass implements Insertable<Invoice> {
         ? legacyInvoiceId.value
         : this.legacyInvoiceId,
     sourceJson: sourceJson.present ? sourceJson.value : this.sourceJson,
+    customerNameSnapshot: customerNameSnapshot.present
+        ? customerNameSnapshot.value
+        : this.customerNameSnapshot,
+    formattedDateSnapshot: formattedDateSnapshot.present
+        ? formattedDateSnapshot.value
+        : this.formattedDateSnapshot,
+    formattedTimeSnapshot: formattedTimeSnapshot.present
+        ? formattedTimeSnapshot.value
+        : this.formattedTimeSnapshot,
     partyId: partyId.present ? partyId.value : this.partyId,
     partyRole: partyRole.present ? partyRole.value : this.partyRole,
     financialAccountId: financialAccountId.present
@@ -1877,6 +2192,17 @@ class Invoice extends DataClass implements Insertable<Invoice> {
     action: action ?? this.action,
     legacyAction: legacyAction.present ? legacyAction.value : this.legacyAction,
     totalMinor: totalMinor.present ? totalMinor.value : this.totalMinor,
+    subtotalMinor: subtotalMinor.present
+        ? subtotalMinor.value
+        : this.subtotalMinor,
+    discountType: discountType.present ? discountType.value : this.discountType,
+    discountInputValueDecimal: discountInputValueDecimal.present
+        ? discountInputValueDecimal.value
+        : this.discountInputValueDecimal,
+    discountAmountMinor: discountAmountMinor.present
+        ? discountAmountMinor.value
+        : this.discountAmountMinor,
+    displayOrder: displayOrder.present ? displayOrder.value : this.displayOrder,
     legacyTotalValue: legacyTotalValue.present
         ? legacyTotalValue.value
         : this.legacyTotalValue,
@@ -1903,6 +2229,15 @@ class Invoice extends DataClass implements Insertable<Invoice> {
       sourceJson: data.sourceJson.present
           ? data.sourceJson.value
           : this.sourceJson,
+      customerNameSnapshot: data.customerNameSnapshot.present
+          ? data.customerNameSnapshot.value
+          : this.customerNameSnapshot,
+      formattedDateSnapshot: data.formattedDateSnapshot.present
+          ? data.formattedDateSnapshot.value
+          : this.formattedDateSnapshot,
+      formattedTimeSnapshot: data.formattedTimeSnapshot.present
+          ? data.formattedTimeSnapshot.value
+          : this.formattedTimeSnapshot,
       partyId: data.partyId.present ? data.partyId.value : this.partyId,
       partyRole: data.partyRole.present ? data.partyRole.value : this.partyRole,
       financialAccountId: data.financialAccountId.present
@@ -1918,6 +2253,21 @@ class Invoice extends DataClass implements Insertable<Invoice> {
       totalMinor: data.totalMinor.present
           ? data.totalMinor.value
           : this.totalMinor,
+      subtotalMinor: data.subtotalMinor.present
+          ? data.subtotalMinor.value
+          : this.subtotalMinor,
+      discountType: data.discountType.present
+          ? data.discountType.value
+          : this.discountType,
+      discountInputValueDecimal: data.discountInputValueDecimal.present
+          ? data.discountInputValueDecimal.value
+          : this.discountInputValueDecimal,
+      discountAmountMinor: data.discountAmountMinor.present
+          ? data.discountAmountMinor.value
+          : this.discountAmountMinor,
+      displayOrder: data.displayOrder.present
+          ? data.displayOrder.value
+          : this.displayOrder,
       legacyTotalValue: data.legacyTotalValue.present
           ? data.legacyTotalValue.value
           : this.legacyTotalValue,
@@ -1941,6 +2291,9 @@ class Invoice extends DataClass implements Insertable<Invoice> {
           ..write('legacyRecordKey: $legacyRecordKey, ')
           ..write('legacyInvoiceId: $legacyInvoiceId, ')
           ..write('sourceJson: $sourceJson, ')
+          ..write('customerNameSnapshot: $customerNameSnapshot, ')
+          ..write('formattedDateSnapshot: $formattedDateSnapshot, ')
+          ..write('formattedTimeSnapshot: $formattedTimeSnapshot, ')
           ..write('partyId: $partyId, ')
           ..write('partyRole: $partyRole, ')
           ..write('financialAccountId: $financialAccountId, ')
@@ -1948,6 +2301,11 @@ class Invoice extends DataClass implements Insertable<Invoice> {
           ..write('action: $action, ')
           ..write('legacyAction: $legacyAction, ')
           ..write('totalMinor: $totalMinor, ')
+          ..write('subtotalMinor: $subtotalMinor, ')
+          ..write('discountType: $discountType, ')
+          ..write('discountInputValueDecimal: $discountInputValueDecimal, ')
+          ..write('discountAmountMinor: $discountAmountMinor, ')
+          ..write('displayOrder: $displayOrder, ')
           ..write('legacyTotalValue: $legacyTotalValue, ')
           ..write('legacyPaidValue: $legacyPaidValue, ')
           ..write('legacyRemainingValue: $legacyRemainingValue, ')
@@ -1959,12 +2317,15 @@ class Invoice extends DataClass implements Insertable<Invoice> {
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     serial,
     legacyRecordKey,
     legacyInvoiceId,
     sourceJson,
+    customerNameSnapshot,
+    formattedDateSnapshot,
+    formattedTimeSnapshot,
     partyId,
     partyRole,
     financialAccountId,
@@ -1972,13 +2333,18 @@ class Invoice extends DataClass implements Insertable<Invoice> {
     action,
     legacyAction,
     totalMinor,
+    subtotalMinor,
+    discountType,
+    discountInputValueDecimal,
+    discountAmountMinor,
+    displayOrder,
     legacyTotalValue,
     legacyPaidValue,
     legacyRemainingValue,
     issuedAt,
     createdAt,
     updatedAt,
-  );
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1988,6 +2354,9 @@ class Invoice extends DataClass implements Insertable<Invoice> {
           other.legacyRecordKey == this.legacyRecordKey &&
           other.legacyInvoiceId == this.legacyInvoiceId &&
           other.sourceJson == this.sourceJson &&
+          other.customerNameSnapshot == this.customerNameSnapshot &&
+          other.formattedDateSnapshot == this.formattedDateSnapshot &&
+          other.formattedTimeSnapshot == this.formattedTimeSnapshot &&
           other.partyId == this.partyId &&
           other.partyRole == this.partyRole &&
           other.financialAccountId == this.financialAccountId &&
@@ -1995,6 +2364,11 @@ class Invoice extends DataClass implements Insertable<Invoice> {
           other.action == this.action &&
           other.legacyAction == this.legacyAction &&
           other.totalMinor == this.totalMinor &&
+          other.subtotalMinor == this.subtotalMinor &&
+          other.discountType == this.discountType &&
+          other.discountInputValueDecimal == this.discountInputValueDecimal &&
+          other.discountAmountMinor == this.discountAmountMinor &&
+          other.displayOrder == this.displayOrder &&
           other.legacyTotalValue == this.legacyTotalValue &&
           other.legacyPaidValue == this.legacyPaidValue &&
           other.legacyRemainingValue == this.legacyRemainingValue &&
@@ -2009,6 +2383,9 @@ class InvoicesCompanion extends UpdateCompanion<Invoice> {
   final Value<String?> legacyRecordKey;
   final Value<String?> legacyInvoiceId;
   final Value<String?> sourceJson;
+  final Value<String?> customerNameSnapshot;
+  final Value<String?> formattedDateSnapshot;
+  final Value<String?> formattedTimeSnapshot;
   final Value<String?> partyId;
   final Value<String?> partyRole;
   final Value<String?> financialAccountId;
@@ -2016,6 +2393,11 @@ class InvoicesCompanion extends UpdateCompanion<Invoice> {
   final Value<String> action;
   final Value<String?> legacyAction;
   final Value<int?> totalMinor;
+  final Value<int?> subtotalMinor;
+  final Value<String?> discountType;
+  final Value<String?> discountInputValueDecimal;
+  final Value<int?> discountAmountMinor;
+  final Value<int?> displayOrder;
   final Value<String?> legacyTotalValue;
   final Value<String?> legacyPaidValue;
   final Value<String?> legacyRemainingValue;
@@ -2029,6 +2411,9 @@ class InvoicesCompanion extends UpdateCompanion<Invoice> {
     this.legacyRecordKey = const Value.absent(),
     this.legacyInvoiceId = const Value.absent(),
     this.sourceJson = const Value.absent(),
+    this.customerNameSnapshot = const Value.absent(),
+    this.formattedDateSnapshot = const Value.absent(),
+    this.formattedTimeSnapshot = const Value.absent(),
     this.partyId = const Value.absent(),
     this.partyRole = const Value.absent(),
     this.financialAccountId = const Value.absent(),
@@ -2036,6 +2421,11 @@ class InvoicesCompanion extends UpdateCompanion<Invoice> {
     this.action = const Value.absent(),
     this.legacyAction = const Value.absent(),
     this.totalMinor = const Value.absent(),
+    this.subtotalMinor = const Value.absent(),
+    this.discountType = const Value.absent(),
+    this.discountInputValueDecimal = const Value.absent(),
+    this.discountAmountMinor = const Value.absent(),
+    this.displayOrder = const Value.absent(),
     this.legacyTotalValue = const Value.absent(),
     this.legacyPaidValue = const Value.absent(),
     this.legacyRemainingValue = const Value.absent(),
@@ -2050,6 +2440,9 @@ class InvoicesCompanion extends UpdateCompanion<Invoice> {
     this.legacyRecordKey = const Value.absent(),
     this.legacyInvoiceId = const Value.absent(),
     this.sourceJson = const Value.absent(),
+    this.customerNameSnapshot = const Value.absent(),
+    this.formattedDateSnapshot = const Value.absent(),
+    this.formattedTimeSnapshot = const Value.absent(),
     this.partyId = const Value.absent(),
     this.partyRole = const Value.absent(),
     this.financialAccountId = const Value.absent(),
@@ -2057,6 +2450,11 @@ class InvoicesCompanion extends UpdateCompanion<Invoice> {
     required String action,
     this.legacyAction = const Value.absent(),
     this.totalMinor = const Value.absent(),
+    this.subtotalMinor = const Value.absent(),
+    this.discountType = const Value.absent(),
+    this.discountInputValueDecimal = const Value.absent(),
+    this.discountAmountMinor = const Value.absent(),
+    this.displayOrder = const Value.absent(),
     this.legacyTotalValue = const Value.absent(),
     this.legacyPaidValue = const Value.absent(),
     this.legacyRemainingValue = const Value.absent(),
@@ -2075,6 +2473,9 @@ class InvoicesCompanion extends UpdateCompanion<Invoice> {
     Expression<String>? legacyRecordKey,
     Expression<String>? legacyInvoiceId,
     Expression<String>? sourceJson,
+    Expression<String>? customerNameSnapshot,
+    Expression<String>? formattedDateSnapshot,
+    Expression<String>? formattedTimeSnapshot,
     Expression<String>? partyId,
     Expression<String>? partyRole,
     Expression<String>? financialAccountId,
@@ -2082,6 +2483,11 @@ class InvoicesCompanion extends UpdateCompanion<Invoice> {
     Expression<String>? action,
     Expression<String>? legacyAction,
     Expression<int>? totalMinor,
+    Expression<int>? subtotalMinor,
+    Expression<String>? discountType,
+    Expression<String>? discountInputValueDecimal,
+    Expression<int>? discountAmountMinor,
+    Expression<int>? displayOrder,
     Expression<String>? legacyTotalValue,
     Expression<String>? legacyPaidValue,
     Expression<String>? legacyRemainingValue,
@@ -2096,6 +2502,12 @@ class InvoicesCompanion extends UpdateCompanion<Invoice> {
       if (legacyRecordKey != null) 'legacy_record_key': legacyRecordKey,
       if (legacyInvoiceId != null) 'legacy_invoice_id': legacyInvoiceId,
       if (sourceJson != null) 'source_json': sourceJson,
+      if (customerNameSnapshot != null)
+        'customer_name_snapshot': customerNameSnapshot,
+      if (formattedDateSnapshot != null)
+        'formatted_date_snapshot': formattedDateSnapshot,
+      if (formattedTimeSnapshot != null)
+        'formatted_time_snapshot': formattedTimeSnapshot,
       if (partyId != null) 'party_id': partyId,
       if (partyRole != null) 'party_role': partyRole,
       if (financialAccountId != null)
@@ -2104,6 +2516,13 @@ class InvoicesCompanion extends UpdateCompanion<Invoice> {
       if (action != null) 'action': action,
       if (legacyAction != null) 'legacy_action': legacyAction,
       if (totalMinor != null) 'total_minor': totalMinor,
+      if (subtotalMinor != null) 'subtotal_minor': subtotalMinor,
+      if (discountType != null) 'discount_type': discountType,
+      if (discountInputValueDecimal != null)
+        'discount_input_value_decimal': discountInputValueDecimal,
+      if (discountAmountMinor != null)
+        'discount_amount_minor': discountAmountMinor,
+      if (displayOrder != null) 'display_order': displayOrder,
       if (legacyTotalValue != null) 'legacy_total_value': legacyTotalValue,
       if (legacyPaidValue != null) 'legacy_paid_value': legacyPaidValue,
       if (legacyRemainingValue != null)
@@ -2121,6 +2540,9 @@ class InvoicesCompanion extends UpdateCompanion<Invoice> {
     Value<String?>? legacyRecordKey,
     Value<String?>? legacyInvoiceId,
     Value<String?>? sourceJson,
+    Value<String?>? customerNameSnapshot,
+    Value<String?>? formattedDateSnapshot,
+    Value<String?>? formattedTimeSnapshot,
     Value<String?>? partyId,
     Value<String?>? partyRole,
     Value<String?>? financialAccountId,
@@ -2128,6 +2550,11 @@ class InvoicesCompanion extends UpdateCompanion<Invoice> {
     Value<String>? action,
     Value<String?>? legacyAction,
     Value<int?>? totalMinor,
+    Value<int?>? subtotalMinor,
+    Value<String?>? discountType,
+    Value<String?>? discountInputValueDecimal,
+    Value<int?>? discountAmountMinor,
+    Value<int?>? displayOrder,
     Value<String?>? legacyTotalValue,
     Value<String?>? legacyPaidValue,
     Value<String?>? legacyRemainingValue,
@@ -2142,6 +2569,11 @@ class InvoicesCompanion extends UpdateCompanion<Invoice> {
       legacyRecordKey: legacyRecordKey ?? this.legacyRecordKey,
       legacyInvoiceId: legacyInvoiceId ?? this.legacyInvoiceId,
       sourceJson: sourceJson ?? this.sourceJson,
+      customerNameSnapshot: customerNameSnapshot ?? this.customerNameSnapshot,
+      formattedDateSnapshot:
+          formattedDateSnapshot ?? this.formattedDateSnapshot,
+      formattedTimeSnapshot:
+          formattedTimeSnapshot ?? this.formattedTimeSnapshot,
       partyId: partyId ?? this.partyId,
       partyRole: partyRole ?? this.partyRole,
       financialAccountId: financialAccountId ?? this.financialAccountId,
@@ -2149,6 +2581,12 @@ class InvoicesCompanion extends UpdateCompanion<Invoice> {
       action: action ?? this.action,
       legacyAction: legacyAction ?? this.legacyAction,
       totalMinor: totalMinor ?? this.totalMinor,
+      subtotalMinor: subtotalMinor ?? this.subtotalMinor,
+      discountType: discountType ?? this.discountType,
+      discountInputValueDecimal:
+          discountInputValueDecimal ?? this.discountInputValueDecimal,
+      discountAmountMinor: discountAmountMinor ?? this.discountAmountMinor,
+      displayOrder: displayOrder ?? this.displayOrder,
       legacyTotalValue: legacyTotalValue ?? this.legacyTotalValue,
       legacyPaidValue: legacyPaidValue ?? this.legacyPaidValue,
       legacyRemainingValue: legacyRemainingValue ?? this.legacyRemainingValue,
@@ -2177,6 +2615,21 @@ class InvoicesCompanion extends UpdateCompanion<Invoice> {
     if (sourceJson.present) {
       map['source_json'] = Variable<String>(sourceJson.value);
     }
+    if (customerNameSnapshot.present) {
+      map['customer_name_snapshot'] = Variable<String>(
+        customerNameSnapshot.value,
+      );
+    }
+    if (formattedDateSnapshot.present) {
+      map['formatted_date_snapshot'] = Variable<String>(
+        formattedDateSnapshot.value,
+      );
+    }
+    if (formattedTimeSnapshot.present) {
+      map['formatted_time_snapshot'] = Variable<String>(
+        formattedTimeSnapshot.value,
+      );
+    }
     if (partyId.present) {
       map['party_id'] = Variable<String>(partyId.value);
     }
@@ -2197,6 +2650,23 @@ class InvoicesCompanion extends UpdateCompanion<Invoice> {
     }
     if (totalMinor.present) {
       map['total_minor'] = Variable<int>(totalMinor.value);
+    }
+    if (subtotalMinor.present) {
+      map['subtotal_minor'] = Variable<int>(subtotalMinor.value);
+    }
+    if (discountType.present) {
+      map['discount_type'] = Variable<String>(discountType.value);
+    }
+    if (discountInputValueDecimal.present) {
+      map['discount_input_value_decimal'] = Variable<String>(
+        discountInputValueDecimal.value,
+      );
+    }
+    if (discountAmountMinor.present) {
+      map['discount_amount_minor'] = Variable<int>(discountAmountMinor.value);
+    }
+    if (displayOrder.present) {
+      map['display_order'] = Variable<int>(displayOrder.value);
     }
     if (legacyTotalValue.present) {
       map['legacy_total_value'] = Variable<String>(legacyTotalValue.value);
@@ -2232,6 +2702,9 @@ class InvoicesCompanion extends UpdateCompanion<Invoice> {
           ..write('legacyRecordKey: $legacyRecordKey, ')
           ..write('legacyInvoiceId: $legacyInvoiceId, ')
           ..write('sourceJson: $sourceJson, ')
+          ..write('customerNameSnapshot: $customerNameSnapshot, ')
+          ..write('formattedDateSnapshot: $formattedDateSnapshot, ')
+          ..write('formattedTimeSnapshot: $formattedTimeSnapshot, ')
           ..write('partyId: $partyId, ')
           ..write('partyRole: $partyRole, ')
           ..write('financialAccountId: $financialAccountId, ')
@@ -2239,6 +2712,11 @@ class InvoicesCompanion extends UpdateCompanion<Invoice> {
           ..write('action: $action, ')
           ..write('legacyAction: $legacyAction, ')
           ..write('totalMinor: $totalMinor, ')
+          ..write('subtotalMinor: $subtotalMinor, ')
+          ..write('discountType: $discountType, ')
+          ..write('discountInputValueDecimal: $discountInputValueDecimal, ')
+          ..write('discountAmountMinor: $discountAmountMinor, ')
+          ..write('displayOrder: $displayOrder, ')
           ..write('legacyTotalValue: $legacyTotalValue, ')
           ..write('legacyPaidValue: $legacyPaidValue, ')
           ..write('legacyRemainingValue: $legacyRemainingValue, ')
@@ -21410,6 +21888,9 @@ typedef $$InvoicesTableCreateCompanionBuilder =
       Value<String?> legacyRecordKey,
       Value<String?> legacyInvoiceId,
       Value<String?> sourceJson,
+      Value<String?> customerNameSnapshot,
+      Value<String?> formattedDateSnapshot,
+      Value<String?> formattedTimeSnapshot,
       Value<String?> partyId,
       Value<String?> partyRole,
       Value<String?> financialAccountId,
@@ -21417,6 +21898,11 @@ typedef $$InvoicesTableCreateCompanionBuilder =
       required String action,
       Value<String?> legacyAction,
       Value<int?> totalMinor,
+      Value<int?> subtotalMinor,
+      Value<String?> discountType,
+      Value<String?> discountInputValueDecimal,
+      Value<int?> discountAmountMinor,
+      Value<int?> displayOrder,
       Value<String?> legacyTotalValue,
       Value<String?> legacyPaidValue,
       Value<String?> legacyRemainingValue,
@@ -21432,6 +21918,9 @@ typedef $$InvoicesTableUpdateCompanionBuilder =
       Value<String?> legacyRecordKey,
       Value<String?> legacyInvoiceId,
       Value<String?> sourceJson,
+      Value<String?> customerNameSnapshot,
+      Value<String?> formattedDateSnapshot,
+      Value<String?> formattedTimeSnapshot,
       Value<String?> partyId,
       Value<String?> partyRole,
       Value<String?> financialAccountId,
@@ -21439,6 +21928,11 @@ typedef $$InvoicesTableUpdateCompanionBuilder =
       Value<String> action,
       Value<String?> legacyAction,
       Value<int?> totalMinor,
+      Value<int?> subtotalMinor,
+      Value<String?> discountType,
+      Value<String?> discountInputValueDecimal,
+      Value<int?> discountAmountMinor,
+      Value<int?> displayOrder,
       Value<String?> legacyTotalValue,
       Value<String?> legacyPaidValue,
       Value<String?> legacyRemainingValue,
@@ -21482,6 +21976,21 @@ class $$InvoicesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get customerNameSnapshot => $composableBuilder(
+    column: $table.customerNameSnapshot,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get formattedDateSnapshot => $composableBuilder(
+    column: $table.formattedDateSnapshot,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get formattedTimeSnapshot => $composableBuilder(
+    column: $table.formattedTimeSnapshot,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get partyId => $composableBuilder(
     column: $table.partyId,
     builder: (column) => ColumnFilters(column),
@@ -21514,6 +22023,31 @@ class $$InvoicesTableFilterComposer
 
   ColumnFilters<int> get totalMinor => $composableBuilder(
     column: $table.totalMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get subtotalMinor => $composableBuilder(
+    column: $table.subtotalMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get discountType => $composableBuilder(
+    column: $table.discountType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get discountInputValueDecimal => $composableBuilder(
+    column: $table.discountInputValueDecimal,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get discountAmountMinor => $composableBuilder(
+    column: $table.discountAmountMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get displayOrder => $composableBuilder(
+    column: $table.displayOrder,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -21582,6 +22116,21 @@ class $$InvoicesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get customerNameSnapshot => $composableBuilder(
+    column: $table.customerNameSnapshot,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get formattedDateSnapshot => $composableBuilder(
+    column: $table.formattedDateSnapshot,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get formattedTimeSnapshot => $composableBuilder(
+    column: $table.formattedTimeSnapshot,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get partyId => $composableBuilder(
     column: $table.partyId,
     builder: (column) => ColumnOrderings(column),
@@ -21614,6 +22163,31 @@ class $$InvoicesTableOrderingComposer
 
   ColumnOrderings<int> get totalMinor => $composableBuilder(
     column: $table.totalMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get subtotalMinor => $composableBuilder(
+    column: $table.subtotalMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get discountType => $composableBuilder(
+    column: $table.discountType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get discountInputValueDecimal => $composableBuilder(
+    column: $table.discountInputValueDecimal,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get discountAmountMinor => $composableBuilder(
+    column: $table.discountAmountMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get displayOrder => $composableBuilder(
+    column: $table.displayOrder,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -21678,6 +22252,21 @@ class $$InvoicesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get customerNameSnapshot => $composableBuilder(
+    column: $table.customerNameSnapshot,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get formattedDateSnapshot => $composableBuilder(
+    column: $table.formattedDateSnapshot,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get formattedTimeSnapshot => $composableBuilder(
+    column: $table.formattedTimeSnapshot,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get partyId =>
       $composableBuilder(column: $table.partyId, builder: (column) => column);
 
@@ -21704,6 +22293,31 @@ class $$InvoicesTableAnnotationComposer
 
   GeneratedColumn<int> get totalMinor => $composableBuilder(
     column: $table.totalMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get subtotalMinor => $composableBuilder(
+    column: $table.subtotalMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get discountType => $composableBuilder(
+    column: $table.discountType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get discountInputValueDecimal => $composableBuilder(
+    column: $table.discountInputValueDecimal,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get discountAmountMinor => $composableBuilder(
+    column: $table.discountAmountMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get displayOrder => $composableBuilder(
+    column: $table.displayOrder,
     builder: (column) => column,
   );
 
@@ -21765,6 +22379,9 @@ class $$InvoicesTableTableManager
                 Value<String?> legacyRecordKey = const Value.absent(),
                 Value<String?> legacyInvoiceId = const Value.absent(),
                 Value<String?> sourceJson = const Value.absent(),
+                Value<String?> customerNameSnapshot = const Value.absent(),
+                Value<String?> formattedDateSnapshot = const Value.absent(),
+                Value<String?> formattedTimeSnapshot = const Value.absent(),
                 Value<String?> partyId = const Value.absent(),
                 Value<String?> partyRole = const Value.absent(),
                 Value<String?> financialAccountId = const Value.absent(),
@@ -21772,6 +22389,11 @@ class $$InvoicesTableTableManager
                 Value<String> action = const Value.absent(),
                 Value<String?> legacyAction = const Value.absent(),
                 Value<int?> totalMinor = const Value.absent(),
+                Value<int?> subtotalMinor = const Value.absent(),
+                Value<String?> discountType = const Value.absent(),
+                Value<String?> discountInputValueDecimal = const Value.absent(),
+                Value<int?> discountAmountMinor = const Value.absent(),
+                Value<int?> displayOrder = const Value.absent(),
                 Value<String?> legacyTotalValue = const Value.absent(),
                 Value<String?> legacyPaidValue = const Value.absent(),
                 Value<String?> legacyRemainingValue = const Value.absent(),
@@ -21785,6 +22407,9 @@ class $$InvoicesTableTableManager
                 legacyRecordKey: legacyRecordKey,
                 legacyInvoiceId: legacyInvoiceId,
                 sourceJson: sourceJson,
+                customerNameSnapshot: customerNameSnapshot,
+                formattedDateSnapshot: formattedDateSnapshot,
+                formattedTimeSnapshot: formattedTimeSnapshot,
                 partyId: partyId,
                 partyRole: partyRole,
                 financialAccountId: financialAccountId,
@@ -21792,6 +22417,11 @@ class $$InvoicesTableTableManager
                 action: action,
                 legacyAction: legacyAction,
                 totalMinor: totalMinor,
+                subtotalMinor: subtotalMinor,
+                discountType: discountType,
+                discountInputValueDecimal: discountInputValueDecimal,
+                discountAmountMinor: discountAmountMinor,
+                displayOrder: displayOrder,
                 legacyTotalValue: legacyTotalValue,
                 legacyPaidValue: legacyPaidValue,
                 legacyRemainingValue: legacyRemainingValue,
@@ -21807,6 +22437,9 @@ class $$InvoicesTableTableManager
                 Value<String?> legacyRecordKey = const Value.absent(),
                 Value<String?> legacyInvoiceId = const Value.absent(),
                 Value<String?> sourceJson = const Value.absent(),
+                Value<String?> customerNameSnapshot = const Value.absent(),
+                Value<String?> formattedDateSnapshot = const Value.absent(),
+                Value<String?> formattedTimeSnapshot = const Value.absent(),
                 Value<String?> partyId = const Value.absent(),
                 Value<String?> partyRole = const Value.absent(),
                 Value<String?> financialAccountId = const Value.absent(),
@@ -21814,6 +22447,11 @@ class $$InvoicesTableTableManager
                 required String action,
                 Value<String?> legacyAction = const Value.absent(),
                 Value<int?> totalMinor = const Value.absent(),
+                Value<int?> subtotalMinor = const Value.absent(),
+                Value<String?> discountType = const Value.absent(),
+                Value<String?> discountInputValueDecimal = const Value.absent(),
+                Value<int?> discountAmountMinor = const Value.absent(),
+                Value<int?> displayOrder = const Value.absent(),
                 Value<String?> legacyTotalValue = const Value.absent(),
                 Value<String?> legacyPaidValue = const Value.absent(),
                 Value<String?> legacyRemainingValue = const Value.absent(),
@@ -21827,6 +22465,9 @@ class $$InvoicesTableTableManager
                 legacyRecordKey: legacyRecordKey,
                 legacyInvoiceId: legacyInvoiceId,
                 sourceJson: sourceJson,
+                customerNameSnapshot: customerNameSnapshot,
+                formattedDateSnapshot: formattedDateSnapshot,
+                formattedTimeSnapshot: formattedTimeSnapshot,
                 partyId: partyId,
                 partyRole: partyRole,
                 financialAccountId: financialAccountId,
@@ -21834,6 +22475,11 @@ class $$InvoicesTableTableManager
                 action: action,
                 legacyAction: legacyAction,
                 totalMinor: totalMinor,
+                subtotalMinor: subtotalMinor,
+                discountType: discountType,
+                discountInputValueDecimal: discountInputValueDecimal,
+                discountAmountMinor: discountAmountMinor,
+                displayOrder: displayOrder,
                 legacyTotalValue: legacyTotalValue,
                 legacyPaidValue: legacyPaidValue,
                 legacyRemainingValue: legacyRemainingValue,
