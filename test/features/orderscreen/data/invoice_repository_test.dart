@@ -245,6 +245,38 @@ void main() {
     );
   });
 
+  test('rejects weight precision finer than 0.01 kg without writing', () async {
+    final valid = sampleInvoice();
+    final invalid = Invoice(
+      id: valid.id,
+      customerName: valid.customerName,
+      products: [
+        Product(
+          name: 'Fine precision',
+          weight: 7.801,
+          packageWeight: 0,
+          numberPackage: 0,
+          price: 5,
+        ),
+        valid.products[1],
+      ],
+      totalCost: valid.totalCost,
+      paid: valid.paid,
+      rest: valid.rest,
+      formattedDate: valid.formattedDate,
+      formattedTime: valid.formattedTime,
+      invoiceAction: valid.invoiceAction,
+      invoiceSerial: valid.invoiceSerial,
+    );
+
+    await expectLater(
+      repository.insert(invalid),
+      throwsA(isA<ArgumentError>()),
+    );
+    expect(await database.select(database.invoices).get(), isEmpty);
+    expect(await database.select(database.invoiceLines).get(), isEmpty);
+  });
+
   test('rejects a discount whose resolved amount does not match the total',
       () async {
     const discount = InvoiceDiscount(
