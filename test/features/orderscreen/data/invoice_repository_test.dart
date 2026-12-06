@@ -48,13 +48,14 @@ void main() {
     double rest = 38,
     String date = '07/12/2026',
   }) {
+    final subtotalValue = subtotal ?? total;
     return Invoice(
       id: id,
       customerName: 'Customer snapshot',
       products: [
         Product(
           name: 'Product A',
-          weight: 10,
+          weight: (subtotalValue - 9) / 5,
           packageWeight: 0,
           numberPackage: 0,
           price: 5,
@@ -109,7 +110,7 @@ void main() {
       'Product A',
       'Product B',
     ]);
-    expect(loaded.products.map((line) => line.lineTotal.toDouble()), [50, 9]);
+    expect(loaded.products.map((line) => line.lineTotal.toDouble()), [39, 9]);
     expect((await repository.getAll()).map((invoice) => invoice.id), [
       'invoice-1',
     ]);
