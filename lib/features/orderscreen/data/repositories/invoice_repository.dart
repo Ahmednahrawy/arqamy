@@ -415,7 +415,7 @@ class DriftInvoiceRepository implements InvoiceRepository {
       if (row.discountType == null ||
           row.discountInputValueDecimal == null ||
           row.discountAmountMinor == null) {
-        throw FormatException('Stored invoice discount data is incomplete.');
+        throw const FormatException('Stored invoice discount data is incomplete.');
       }
       discount = InvoiceDiscount(
         type: InvoiceDiscountTypeStorage.fromStorage(row.discountType),
@@ -471,7 +471,7 @@ class DriftInvoiceRepository implements InvoiceRepository {
 
   static double _parseLegacyMoney(String? value) {
     if (value == null) {
-      throw FormatException('A required stored legacy invoice amount is missing.');
+      throw const FormatException('A required stored legacy invoice amount is missing.');
     }
     final parsed = double.tryParse(value);
     if (parsed == null || !parsed.isFinite) {
