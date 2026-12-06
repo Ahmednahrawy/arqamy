@@ -475,7 +475,7 @@ class DriftInvoiceRepository implements InvoiceRepository {
     }
     final parsed = double.tryParse(value);
     if (parsed == null || !parsed.isFinite) {
-      throw FormatException('Invalid stored legacy invoice amount.');
+      throw const FormatException('Invalid stored legacy invoice amount.');
     }
     return parsed;
   }
