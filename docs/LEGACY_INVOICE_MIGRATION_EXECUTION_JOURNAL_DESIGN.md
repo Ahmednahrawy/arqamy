@@ -3,7 +3,7 @@
 **Repository:** Ahmednahrawy/arqamy  
 **Branch:** main  
 **Design status:** D4 execution contract approved; schema v8 design approved  
-**Implementation status:** Schema v8, occurrence-aware journal repository, occurrence-level atomic importer, and verified raw-snapshot export/staging restore implemented; complete evidence-bundle export, reconciliation, and production migration remain excluded  
+**Implementation status:** D4 execution journal schema v8 and invoice schema v9, occurrence-aware journal repository, occurrence-level atomic importer, verified raw-snapshot export/staging restore, read-only reconciliation, and complete evidence-bundle export/staging restore implemented; operational repository integration, formal owner acceptance, and production migration remain excluded  
 **Scope:** Durable execution, occurrence-key idempotency, retry/recovery, and import-state accounting for migration from SharedPreferences saved_invoices to Drift.
 
 ---
@@ -690,3 +690,20 @@ The bundle manifest records its format version, D3/D4 run identifiers, snapshot 
 Restore validates required component coverage, relative-path safety, every component digest and length, raw-snapshot identity, D3/D4 run and contract linkage, and matching occurrence identities/counts across preflight, occurrence index, D3 registrations, and D4 registrations. It then copies the verified package into a separate staging directory. The restore operation does not write to Drift, SharedPreferences, journal state, or the live source package.
 
 This is evidence packaging and staging restore only. It does not import restored journal records, change the operational invoice repository, create historical cash events/allocations/refunds/reversals/suspense/accounting postings, or authorize production migration or cutover. The remaining migration gates are generation and review of the bundle for the actual migration run, formal owner acceptance, Drift-backed operational invoice repository/lifecycle integration, post-cutover recovery, and separately approved cutover.
+
+
+## 19. Implementation status update — invoice schema v9
+
+The invoice schema v8-to-v9 migration is implemented on `main` in commit `3f657b9` (2026-12-06).
+
+The migration advances Drift's schema version to 9 and rebuilds the `invoices` table to add:
+
+- `customer_name_snapshot`, `formatted_date_snapshot`, and `formatted_time_snapshot`;
+- `subtotal_minor`, `discount_type`, `discount_input_value_decimal`, and `discount_amount_minor`;
+- `display_order`.
+
+It expands the invoice action constraint to include `manufacture`. Existing v8 invoice values are copied into the replacement table. Values unavailable in the historical schema remain null; the migration does not infer customer-name/date/time snapshots, subtotal/discount metadata, or historical display order. The migration recreates invoice-related indexes and validation triggers inside the existing atomic migration boundary and relies on the database's foreign-key and integrity checks.
+
+The focused v8-to-v9 upgrade test covers an existing invoice and invoice line, preservation of legacy values, null values for unrecoverable v9 fields, and acceptance of a manufacture invoice after upgrade. The owner reports `flutter analyze`, focused database tests, and the full `flutter test` suite passed. GitHub Actions CI for commit `3f657b9` completed successfully.
+
+**Scope boundary:** This schema migration does not implement or integrate the operational invoice repository, change the SharedPreferences invoice source of truth, perform live invoice migration/cutover, or create stock, cash, allocation, refund, reversal, suspense, or accounting effects. Production cutover remains separately gated by operational repository/lifecycle integration, formal owner acceptance, post-cutover recovery, and explicit approval.
