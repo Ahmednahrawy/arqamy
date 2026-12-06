@@ -78,12 +78,11 @@ class DriftInvoiceRepository implements InvoiceRepository {
       await _validateCurrency();
       final now = _clock();
       final party = await _resolveCustomerParty(invoice);
+      final maxDisplayOrder = _database.invoices.displayOrder.max();
       final lastOrder = await (_database.selectOnly(_database.invoices)
-            ..addColumns([_database.invoices.displayOrder.max()])
-          )
+            ..addColumns([maxDisplayOrder]))
           .getSingle();
-      final displayOrder =
-          (lastOrder.read(_database.invoices.displayOrder.max()) ?? -1) + 1;
+      final displayOrder = (lastOrder.read(maxDisplayOrder) ?? -1) + 1;
 
       await _database.into(_database.invoices).insert(
         _invoiceCompanion(
@@ -167,7 +166,7 @@ class DriftInvoiceRepository implements InvoiceRepository {
         if (row == null || row.partyId != null) continue;
 
         final action = _actionFromStorage(row.action);
-        if (action == InvoiceAction.purchase) continue;
+        if (action == null || action == InvoiceAction.purchase) continue;
 
         final party = await _resolvePartyAndAccount(entry.value);
         await (_database.update(_database.invoices)
@@ -286,10 +285,23 @@ class DriftInvoiceRepository implements InvoiceRepository {
     if (total.isNegative || subtotal.isNegative || discountAmount.isNegative) {
       throw ArgumentError('Invoice totals and discount must not be negative.');
     }
+    final lineSubtotal = Money.sum(
+      invoice.products.map((product) => product.lineTotal),
+    );
+    if (lineSubtotal != subtotal) {
+      throw ArgumentError(
+        'Invoice subtotal must equal the sum of its stored product lines.',
+      );
+    }
     if (subtotal - discountAmount != total) {
       throw ArgumentError(
         'Invoice total must equal subtotal minus the resolved discount.',
       );
+    }
+    _money(invoice.paid, 'invoice.paid');
+    _money(invoice.rest, 'invoice.rest');
+    if (invoice.id.trim().isEmpty || invoice.invoiceSerial.trim().isEmpty) {
+      throw ArgumentError('Invoice ID and serial must not be empty.');
     }
 
     return InvoicesCompanion.insert(
@@ -395,25 +407,25 @@ class DriftInvoiceRepository implements InvoiceRepository {
     }
 
     final action = _actionFromStorage(row.action);
-    final discountType = row.discountType == null
-        ? null
-        : InvoiceDiscountTypeStorage.fromStorage(row.discountType);
-    final discountValue = row.discountInputValueDecimal == null
-        ? null
-        : _parseDecimal(
-            row.discountInputValueDecimal,
-            'invoice discount input',
-          );
-    final discountAmountMinor = row.discountAmountMinor;
-    final discount = discountType == null ||
-            discountValue == null ||
-            discountAmountMinor == null
-        ? null
-        : InvoiceDiscount(
-            type: discountType,
-            value: discountValue,
-            amount: Money.fromMinorUnits(discountAmountMinor).toDouble(),
-          );
+    final hasDiscountData = row.discountType != null ||
+        row.discountInputValueDecimal != null ||
+        row.discountAmountMinor != null;
+    InvoiceDiscount? discount;
+    if (hasDiscountData) {
+      if (row.discountType == null ||
+          row.discountInputValueDecimal == null ||
+          row.discountAmountMinor == null) {
+        throw FormatException('Stored invoice discount data is incomplete.');
+      }
+      discount = InvoiceDiscount(
+        type: InvoiceDiscountTypeStorage.fromStorage(row.discountType),
+        value: _parseDecimal(
+          row.discountInputValueDecimal,
+          'invoice discount input',
+        ),
+        amount: Money.fromMinorUnits(row.discountAmountMinor as int).toDouble(),
+      );
+    }
 
     return model.Invoice(
       id: row.id as String,
@@ -424,7 +436,7 @@ class DriftInvoiceRepository implements InvoiceRepository {
       rest: _parseLegacyMoney(row.legacyRemainingValue),
       formattedDate: (row.formattedDateSnapshot as String?) ?? '',
       formattedTime: (row.formattedTimeSnapshot as String?) ?? '',
-      invoiceAction: (row.legacyAction as String?) ?? action.storedValue,
+      invoiceAction: (row.legacyAction as String?) ?? action?.storedValue,
       invoiceSerial: row.serial as String,
       subtotalCost: row.subtotalMinor == null
           ? null
@@ -434,11 +446,11 @@ class DriftInvoiceRepository implements InvoiceRepository {
     );
   }
 
-  static InvoiceAction _actionFromStorage(String value) {
+  static InvoiceAction? _actionFromStorage(String value) {
     for (final action in InvoiceAction.values) {
       if (action.name == value) return action;
     }
-    throw FormatException('Unsupported operational invoice action: $value');
+    return null;
   }
 
   static Money _money(double value, String field) {
@@ -458,7 +470,9 @@ class DriftInvoiceRepository implements InvoiceRepository {
   }
 
   static double _parseLegacyMoney(String? value) {
-    if (value == null) return 0;
+    if (value == null) {
+      throw FormatException('A required stored legacy invoice amount is missing.');
+    }
     final parsed = double.tryParse(value);
     if (parsed == null || !parsed.isFinite) {
       throw FormatException('Invalid stored legacy invoice amount.');
