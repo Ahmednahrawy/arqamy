@@ -324,7 +324,9 @@ class DriftInvoiceRepository implements InvoiceRepository {
       subtotalMinor: Value(subtotal.minorUnits),
       discountType: Value(discount?.type.storageValue),
       discountInputValueDecimal: Value(discount?.value.toString()),
-      discountAmountMinor: Value(discountAmount.minorUnits),
+      discountAmountMinor: Value(
+        discount == null ? null : discountAmount.minorUnits,
+      ),
       displayOrder: Value(displayOrder),
       legacyTotalValue: Value(invoice.totalCost.toString()),
       legacyPaidValue: Value(invoice.paid.toString()),
