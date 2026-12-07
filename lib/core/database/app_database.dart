@@ -2100,6 +2100,16 @@ class AppDatabase extends _$AppDatabase {
     }
   }
 
+  Future<void> ensureInitialCurrency() async {
+    await into(currencies).insertOnConflictUpdate(
+      CurrenciesCompanion.insert(
+        code: 'EGP',
+        minorUnitScale: 2,
+        displayName: 'Egyptian Pound',
+      ),
+    );
+  }
+
   Future<int> get storedSchemaVersion async {
     final row = await customSelect('PRAGMA user_version').getSingle();
     return row.read<int>('user_version');
