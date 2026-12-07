@@ -470,6 +470,8 @@
   "printer_path_help": "عادةً /ipp/print. يُتجاهل عند إدخال عنوان كامل.",
   "printer_direct": "الطباعة مباشرة إلى طابعة الشبكة",
   "printer_direct_desc": "عند توفره، يُرسل ملف PDF مباشرة إلى العنوان أعلاه، وإلا تُفتح نافذة الطباعة في النظام.",
+  "printer_print_on_send": "الطباعة مباشرة مع زر الإرسال",
+  "printer_print_on_send_desc": "طباعة الفاتورة تلقائيًا بعد إرسالها.",
   "printer_address": "عنوان الطابعة",
   "print_test_connection": "اختبار الاتصال",
   "print_connection_ok": "الطابعة متاحة",

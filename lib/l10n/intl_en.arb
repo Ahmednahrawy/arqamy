@@ -477,6 +477,8 @@
   "printer_path_help": "Usually /ipp/print. Ignored when the host is a full URL.",
   "printer_direct": "Print directly to the network printer",
   "printer_direct_desc": "When supported, sends the PDF straight to the address above. Otherwise the system print dialog opens.",
+  "printer_print_on_send": "Print directly with send button",
+  "printer_print_on_send_desc": "Automatically print the invoice after it is sent.",
   "printer_address": "Printer address",
   "print_test_connection": "Test connection",
   "print_connection_ok": "Printer is reachable",

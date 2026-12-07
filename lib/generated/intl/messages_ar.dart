@@ -942,6 +942,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "printer_direct_desc": MessageLookupByLibrary.simpleMessage(
       "عند توفره، يُرسل ملف PDF مباشرة إلى العنوان أعلاه، وإلا تُفتح نافذة الطباعة في النظام.",
     ),
+    "printer_print_on_send": MessageLookupByLibrary.simpleMessage(
+      "الطباعة مباشرة مع زر الإرسال",
+    ),
+    "printer_print_on_send_desc": MessageLookupByLibrary.simpleMessage(
+      "طباعة الفاتورة تلقائيًا بعد إرسالها.",
+    ),
     "printer_address": MessageLookupByLibrary.simpleMessage("عنوان الطابعة"),
     "print_test_connection": MessageLookupByLibrary.simpleMessage(
       "اختبار الاتصال",

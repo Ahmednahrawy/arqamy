@@ -28,6 +28,7 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
   PrintPaperSize _paperSize = PrintPaperSize.a4;
   PrintOrientation _orientation = PrintOrientation.portrait;
   bool _directPrint = false;
+  bool _printOnSend = false;
 
   @override
   void initState() {
@@ -45,6 +46,7 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
     _paperSize = settings.printPaperSize;
     _orientation = settings.printOrientation;
     _directPrint = settings.printDirect;
+    _printOnSend = settings.printOnSend;
     if (mounted) setState(() {});
   }
 
@@ -58,6 +60,7 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
         printProtocol: _protocol,
         printerPath: _pathController.text,
         printDirect: _directPrint,
+        printOnSend: _printOnSend,
         printPaperSize: _paperSize,
         printOrientation: _orientation,
         printCopies: int.parse(_copiesController.text.trim()),
@@ -376,6 +379,13 @@ class _PrintSettingsScreenState extends State<PrintSettingsScreen> {
               subtitle: Text(strings.printer_direct_desc),
               value: _directPrint,
               onChanged: (value) => setState(() => _directPrint = value),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(strings.printer_print_on_send),
+              subtitle: Text(strings.printer_print_on_send_desc),
+              value: _printOnSend,
+              onChanged: (value) => setState(() => _printOnSend = value),
             ),
             if (settings.hasNetworkPrinter) ...[
               const SizedBox(height: 8),

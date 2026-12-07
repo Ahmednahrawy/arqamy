@@ -4010,6 +4010,26 @@ class S {
     );
   }
 
+  /// `Print directly with send button`
+  String get printer_print_on_send {
+    return Intl.message(
+      'Print directly with send button',
+      name: 'printer_print_on_send',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Automatically print the invoice after it is sent.`
+  String get printer_print_on_send_desc {
+    return Intl.message(
+      'Automatically print the invoice after it is sent.',
+      name: 'printer_print_on_send_desc',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Printer address`
   String get printer_address {
     return Intl.message(

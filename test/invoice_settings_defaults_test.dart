@@ -30,6 +30,7 @@ void main() {
     expect(settings.printProtocol, PrintProtocol.ipp);
     expect(settings.printerPath, '/ipp/print');
     expect(settings.printDirect, isFalse);
+    expect(settings.printOnSend, isFalse);
     expect(settings.printPaperSize, PrintPaperSize.a4);
     expect(settings.printOrientation, PrintOrientation.portrait);
     expect(settings.printCopies, 1);
@@ -46,6 +47,7 @@ void main() {
       printProtocol: PrintProtocol.ipps,
       printerPath: '/ipp/print',
       printDirect: true,
+      printOnSend: true,
       printPaperSize: PrintPaperSize.a5,
       printOrientation: PrintOrientation.landscape,
       printCopies: 3,
@@ -58,6 +60,7 @@ void main() {
     expect(reloaded.printerHost, '192.168.1.50');
     expect(reloaded.printerUrl, 'ipps://192.168.1.50:631/ipp/print');
     expect(reloaded.printDirect, isTrue);
+    expect(reloaded.printOnSend, isTrue);
     expect(reloaded.printPaperSize, PrintPaperSize.a5);
     expect(reloaded.printOrientation, PrintOrientation.landscape);
     expect(reloaded.printCopies, 3);
@@ -67,6 +70,7 @@ void main() {
     expect(reloaded.managerName, 'Ahmed');
     expect(reloaded.printerUrl, isEmpty);
     expect(reloaded.printDirect, isFalse);
+    expect(reloaded.printOnSend, isFalse);
     expect(reloaded.printPaperSize, PrintPaperSize.a4);
     expect(reloaded.printCopies, 1);
   });

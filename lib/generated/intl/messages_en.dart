@@ -976,6 +976,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "printer_direct_desc": MessageLookupByLibrary.simpleMessage(
       "When supported, sends the PDF straight to the address above. Otherwise the system print dialog opens.",
     ),
+    "printer_print_on_send": MessageLookupByLibrary.simpleMessage(
+      "Print directly with send button",
+    ),
+    "printer_print_on_send_desc": MessageLookupByLibrary.simpleMessage(
+      "Automatically print the invoice after it is sent.",
+    ),
     "printer_address": MessageLookupByLibrary.simpleMessage("Printer address"),
     "print_test_connection": MessageLookupByLibrary.simpleMessage(
       "Test connection",

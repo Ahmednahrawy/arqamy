@@ -34,6 +34,7 @@ void main() {
     String id = 'drift-invoice-1',
     double total = 20,
     double paid = 0,
+    double price = 10,
     String action = 'بيع',
   }) {
     return Invoice(
@@ -45,7 +46,7 @@ void main() {
           weight: 2,
           packageWeight: 0,
           numberPackage: 0,
-          price: 10,
+          price: price,
         ),
       ],
       totalCost: total,
@@ -67,7 +68,7 @@ void main() {
     expect(provider.invoices.single.id, 'drift-invoice-1');
     expect((await repository.getAll()).single.totalCost, 20);
 
-    await provider.updateInvoice(invoice(total: 30, paid: 5));
+    await provider.updateInvoice(invoice(total: 30, paid: 5, price: 15));
     expect(provider.invoices.single.totalCost, 30);
     expect((await repository.getById('drift-invoice-1'))!.rest, 25);
 

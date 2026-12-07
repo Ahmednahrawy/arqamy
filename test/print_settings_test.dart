@@ -44,12 +44,16 @@ void main() {
     await tester.enterText(field('Printer IP or host'), '10.0.0.25');
     await tester.enterText(field('Port'), '631');
     await tester.enterText(field('Copies'), '2');
+    await tester.ensureVisible(find.text('Print directly with send button'));
+    await tester.tap(find.text('Print directly with send button'));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ElevatedButton, 'Save'));
     await tester.pumpAndSettle();
 
     expect(settings.printerHost, '10.0.0.25');
     expect(settings.printerPort, 631);
     expect(settings.printCopies, 2);
+    expect(settings.printOnSend, isTrue);
     expect(settings.printerUrl, 'ipp://10.0.0.25:631/ipp/print');
     expect(tester.takeException(), isNull);
   });

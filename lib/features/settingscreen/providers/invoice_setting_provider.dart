@@ -33,6 +33,7 @@ class InvoiceSettingsProvider extends ChangeNotifier {
   static const String _printProtocolKey = 'printProtocol';
   static const String _printerPathKey = 'printerPath';
   static const String _printDirectKey = 'printDirect';
+  static const String _printOnSendKey = 'printOnSend';
   static const String _printPaperSizeKey = 'printPaperSize';
   static const String _printOrientationKey = 'printOrientation';
   static const String _printCopiesKey = 'printCopies';
@@ -57,6 +58,7 @@ class InvoiceSettingsProvider extends ChangeNotifier {
   PrintProtocol _printProtocol = PrintProtocol.ipp;
   String _printerPath = defaultPrinterPath;
   bool _printDirect = false;
+  bool _printOnSend = false;
   PrintPaperSize _printPaperSize = PrintPaperSize.a4;
   PrintOrientation _printOrientation = PrintOrientation.portrait;
   int _printCopies = 1;
@@ -79,6 +81,7 @@ class InvoiceSettingsProvider extends ChangeNotifier {
   PrintProtocol get printProtocol => _printProtocol;
   String get printerPath => _printerPath;
   bool get printDirect => _printDirect;
+  bool get printOnSend => _printOnSend;
   PrintPaperSize get printPaperSize => _printPaperSize;
   PrintOrientation get printOrientation => _printOrientation;
   int get printCopies => _printCopies;
@@ -146,6 +149,7 @@ class InvoiceSettingsProvider extends ChangeNotifier {
     );
     _printerPath = _readPath(prefs.get(_printerPathKey));
     _printDirect = _readBool(prefs.get(_printDirectKey), false);
+    _printOnSend = _readBool(prefs.get(_printOnSendKey), false);
     _printPaperSize = PrintPaperSize.fromName(
       prefs.get(_printPaperSizeKey),
       PrintPaperSize.a4,
@@ -191,6 +195,7 @@ class InvoiceSettingsProvider extends ChangeNotifier {
     PrintProtocol? printProtocol,
     String? printerPath,
     bool? printDirect,
+    bool? printOnSend,
     PrintPaperSize? printPaperSize,
     PrintOrientation? printOrientation,
     int? printCopies,
@@ -323,6 +328,11 @@ class InvoiceSettingsProvider extends ChangeNotifier {
       await prefs.setBool(_printDirectKey, printDirect);
       changed = true;
     }
+    if (printOnSend != null) {
+      _printOnSend = printOnSend;
+      await prefs.setBool(_printOnSendKey, printOnSend);
+      changed = true;
+    }
     if (printPaperSize != null) {
       _printPaperSize = printPaperSize;
       await prefs.setString(_printPaperSizeKey, printPaperSize.name);
@@ -432,6 +442,7 @@ class InvoiceSettingsProvider extends ChangeNotifier {
       printProtocol: PrintProtocol.ipp,
       printerPath: defaultPrinterPath,
       printDirect: false,
+      printOnSend: false,
       printPaperSize: PrintPaperSize.a4,
       printOrientation: PrintOrientation.portrait,
       printCopies: 1,

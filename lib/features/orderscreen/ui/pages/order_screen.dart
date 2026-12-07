@@ -176,7 +176,10 @@ class _OrderscreenState extends State<Orderscreen>
     );
   }
 
-  Future<void> _saveInvoice({_InvoiceShareTarget? shareTarget}) async {
+  Future<void> _saveInvoice({
+    _InvoiceShareTarget? shareTarget,
+    bool printAfterSend = false,
+  }) async {
     final provider = context.read<InvoiceProvider>();
     final locale = Localizations.localeOf(context).languageCode;
     if (!_validateInvoice(provider)) return;
@@ -257,8 +260,31 @@ class _OrderscreenState extends State<Orderscreen>
         return;
       }
     }
+
+    if (!mounted) return;
+    Object? printError;
+    if (printAfterSend) {
+      try {
+        printed = await InvoicePrintService.printInvoice(
+          provider: provider,
+          settings: context.read<InvoiceSettingsProvider>(),
+          invoice: invoice,
+          locale: locale,
+        );
+      } catch (error) {
+        printError = error;
+      }
+    }
+
     if (!mounted) return;
     Navigator.of(context).pop();
+    if (printError != null) {
+      _showToast(
+        '${S.of(context).print_invoice_failed}: $printError',
+        isError: true,
+      );
+      return;
+    }
     if (shareTarget == _InvoiceShareTarget.excel) {
       _showToast(S.of(context).invoice_exported_to_excel);
     } else if (shareTarget == _InvoiceShareTarget.print) {
@@ -267,6 +293,12 @@ class _OrderscreenState extends State<Orderscreen>
             ? S.of(context).print_cancelled
             : S.of(context).invoice_printed_successfully,
       );
+    } else if (printAfterSend) {
+      _showToast(
+        printed == false
+            ? S.of(context).print_cancelled
+            : S.of(context).invoice_sent_successfully,
+      );
     } else if (shareTarget != null) {
       _showToast(S.of(context).invoice_sent_successfully);
     } else {
@@ -274,8 +306,10 @@ class _OrderscreenState extends State<Orderscreen>
     }
   }
 
-  Future<void> _shareInvoice() =>
-      _saveInvoice(shareTarget: _InvoiceShareTarget.allApps);
+  Future<void> _shareInvoice() => _saveInvoice(
+    shareTarget: _InvoiceShareTarget.allApps,
+    printAfterSend: context.read<InvoiceSettingsProvider>().printOnSend,
+  );
 
   Future<void> _exportInvoiceToExcel() =>
       _saveInvoice(shareTarget: _InvoiceShareTarget.excel);
