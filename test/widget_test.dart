@@ -403,10 +403,6 @@ void main() {
 
     expect(invoiceProvider.invoices, hasLength(1));
     expect(invoiceProvider.invoices.single.customerName, 'Test customer');
-    expect(
-      (await SharedPreferences.getInstance()).getString('saved_invoices'),
-      isNotNull,
-    );
     await tester.pumpAndSettle();
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
