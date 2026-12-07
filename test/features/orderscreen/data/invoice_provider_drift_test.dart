@@ -34,6 +34,7 @@ void main() {
     String id = 'drift-invoice-1',
     double total = 20,
     double paid = 0,
+    String action = 'بيع',
   }) {
     return Invoice(
       id: id,
@@ -52,7 +53,7 @@ void main() {
       rest: total - paid,
       formattedDate: '08/12/2026',
       formattedTime: '10:00',
-      invoiceAction: 'بيع',
+      invoiceAction: action,
       invoiceSerial: 'SERIAL-$id',
     );
   }
@@ -94,7 +95,7 @@ void main() {
 
     await expectLater(
       provider.saveInvoice(
-        invoice(total: 20).copyWith(invoiceAction: 'unsupported-action'),
+        invoice(total: 20, action: 'unsupported-action'),
       ),
       throwsA(anything),
     );
