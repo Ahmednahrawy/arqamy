@@ -92,6 +92,20 @@ void main() {
     expect(secondProvider.invoices.single.customerName, 'Drift customer');
   });
 
+  test('Drift provider ignores the legacy invoice preference', () async {
+    const legacyValue = 'not-a-valid-invoice-store';
+    SharedPreferences.setMockInitialValues({'saved_invoices': legacyValue});
+    final provider = InvoiceProvider.withRepository(repository);
+
+    await provider.loadInvoices();
+    expect(provider.invoices, isEmpty);
+
+    await provider.saveInvoice(invoice());
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getString('saved_invoices'), legacyValue);
+    expect(await repository.getAll(), hasLength(1));
+  });
+
   test('initial currency is seeded as two-decimal EGP', () async {
     final currency = await database.select(database.currencies).getSingle();
     expect(currency.code, 'EGP');
