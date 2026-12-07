@@ -109,6 +109,12 @@ class _ControlledInvoiceStorage {
   }
 }
 
+InvoiceProvider _providerWithStorage(_ControlledInvoiceStorage storage) =>
+    InvoiceProvider.withStorageWriter(
+      storage.write,
+      invoiceStorageReader: storage.read,
+    );
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test('caches product summaries and invalidates them after changes', () {
@@ -244,7 +250,8 @@ void main() {
   });
   test('deleting an invoice removes it from persistent storage', () async {
     SharedPreferences.setMockInitialValues({});
-    final provider = InvoiceProvider();
+    final storage = _ControlledInvoiceStorage();
+    final provider = _providerWithStorage(storage);
     final invoice = Invoice(
       id: 'invoice-1',
       customerName: 'Customer',
@@ -268,7 +275,7 @@ void main() {
     await provider.saveInvoice(invoice);
     await provider.deleteInvoice(invoice.id);
 
-    final reloadedProvider = InvoiceProvider();
+    final reloadedProvider = _providerWithStorage(storage);
     await reloadedProvider.loadInvoices();
     expect(reloadedProvider.invoices, isEmpty);
   });
@@ -278,7 +285,8 @@ void main() {
     () async {
       SharedPreferences.setMockInitialValues({});
       const sameSecondSerial = '20261028123456';
-      final provider = InvoiceProvider();
+      final storage = _ControlledInvoiceStorage();
+      final provider = _providerWithStorage(storage);
       provider.prepareDraft();
       final firstId = provider.draftInvoiceId;
       provider.setCustomerName('Customer');
@@ -313,7 +321,7 @@ void main() {
       await provider.saveInvoice(first);
       await provider.saveInvoice(second);
 
-      final reloadedProvider = InvoiceProvider();
+      final reloadedProvider = _providerWithStorage(storage);
       await reloadedProvider.loadInvoices();
       expect(reloadedProvider.invoices, hasLength(2));
       expect(reloadedProvider.invoices.map((invoice) => invoice.id).toSet(), {
@@ -344,6 +352,7 @@ void main() {
   );
 
   test('cold-start save preserves invoices already in storage', () async {
+    final storage = _ControlledInvoiceStorage();
     final existing = _invoice(id: 'existing', serial: '1001');
     final added = _invoice(id: 'added', serial: '1002');
     SharedPreferences.setMockInitialValues({
@@ -352,10 +361,10 @@ void main() {
 
     // Match the production startup path: a fresh provider saves without
     // first visiting a screen that explicitly calls loadInvoices().
-    final provider = InvoiceProvider();
+    final provider = _providerWithStorage(storage);
     await provider.saveInvoice(added);
 
-    final reloadedProvider = InvoiceProvider();
+    final reloadedProvider = _providerWithStorage(storage);
     await reloadedProvider.loadInvoices();
     expect(reloadedProvider.invoices.map((invoice) => invoice.id).toSet(), {
       'existing',
@@ -388,7 +397,7 @@ void main() {
 
       // A transient read failure must not mark the provider as loaded.
       await provider.saveInvoice(added);
-      final reloadedProvider = InvoiceProvider();
+      final reloadedProvider = _providerWithStorage(storage);
       await reloadedProvider.loadInvoices();
       expect(reloadedProvider.invoices.map((invoice) => invoice.id).toSet(), {
         'existing',
@@ -414,7 +423,7 @@ void main() {
     storage.releaseWrite();
     await Future.wait([firstSave, secondSave]);
 
-    final reloadedProvider = InvoiceProvider();
+    final reloadedProvider = _providerWithStorage(storage);
     await reloadedProvider.loadInvoices();
     expect(reloadedProvider.invoices.map((invoice) => invoice.id).toSet(), {
       'invoice-1',
@@ -446,7 +455,7 @@ void main() {
       storage.releaseRead();
       await Future.wait([save, load]);
 
-      final reloadedProvider = InvoiceProvider();
+      final reloadedProvider = _providerWithStorage(storage);
       await reloadedProvider.loadInvoices();
       expect(
         provider.invoices.map((invoice) => invoice.toJson()).toList(),
@@ -484,7 +493,7 @@ void main() {
       storage.releaseRead();
       await Future.wait([update, load]);
 
-      final reloadedProvider = InvoiceProvider();
+      final reloadedProvider = _providerWithStorage(storage);
       await reloadedProvider.loadInvoices();
       expect(
         provider.invoices.map((invoice) => invoice.toJson()).toList(),
@@ -515,7 +524,7 @@ void main() {
     storage.releaseRead();
     await Future.wait([delete, load]);
 
-    final reloadedProvider = InvoiceProvider();
+    final reloadedProvider = _providerWithStorage(storage);
     await reloadedProvider.loadInvoices();
     expect(provider.invoices, isEmpty);
     expect(
@@ -539,7 +548,7 @@ void main() {
     expect(provider.invoices, [existing]);
     await provider.saveInvoice(_invoice(id: 'after-load-failure', serial: '2'));
 
-    final reloadedProvider = InvoiceProvider();
+    final reloadedProvider = _providerWithStorage(storage);
     await reloadedProvider.loadInvoices();
     expect(
       provider.invoices.map((invoice) => invoice.toJson()).toList(),
@@ -571,7 +580,7 @@ void main() {
       expect(prefs.getString('saved_invoices'), originalJson);
 
       await provider.saveInvoice(_invoice(id: 'later', serial: '3'));
-      final reloadedProvider = InvoiceProvider();
+      final reloadedProvider = _providerWithStorage(storage);
       await reloadedProvider.loadInvoices();
       expect(
         provider.invoices.map((invoice) => invoice.toJson()).toList(),
@@ -612,7 +621,7 @@ void main() {
     storage.releaseWrite();
     await Future.wait([firstUpdate, secondUpdate]);
 
-    final reloadedProvider = InvoiceProvider();
+    final reloadedProvider = _providerWithStorage(storage);
     await reloadedProvider.loadInvoices();
     expect(
       reloadedProvider.invoices.map((invoice) => invoice.customerName).toSet(),
@@ -635,7 +644,7 @@ void main() {
     storage.releaseWrite();
     await Future.wait([save, delete]);
 
-    final reloadedProvider = InvoiceProvider();
+    final reloadedProvider = _providerWithStorage(storage);
     await reloadedProvider.loadInvoices();
     expect(reloadedProvider.invoices.map((invoice) => invoice.id), ['added']);
   });
@@ -662,7 +671,7 @@ void main() {
     await expectLater(failedUpdate, throwsA(isA<StateError>()));
     await laterSave;
 
-    final reloadedProvider = InvoiceProvider();
+    final reloadedProvider = _providerWithStorage(storage);
     await reloadedProvider.loadInvoices();
     expect(reloadedProvider.invoices.map((invoice) => invoice.id).toSet(), {
       'original',
@@ -678,7 +687,8 @@ void main() {
 
   test('updating and deleting one invoice preserves the other', () async {
     SharedPreferences.setMockInitialValues({});
-    final provider = InvoiceProvider();
+    final storage = _ControlledInvoiceStorage();
+    final provider = _providerWithStorage(storage);
     final first = _invoice(id: 'invoice-1', serial: '1001');
     final second = _invoice(id: 'invoice-2', serial: '1002');
     await provider.saveInvoice(first);
@@ -703,7 +713,7 @@ void main() {
     expect(provider.invoices.single.id, editedFirst.id);
     expect(provider.invoices.single.invoiceSerial, editedFirst.invoiceSerial);
 
-    final reloadedProvider = InvoiceProvider();
+    final reloadedProvider = _providerWithStorage(storage);
     await reloadedProvider.loadInvoices();
     expect(reloadedProvider.invoices, hasLength(1));
     expect(reloadedProvider.invoices.single.id, editedFirst.id);
@@ -753,7 +763,8 @@ void main() {
       'saved_invoices': json.encode([legacyInvoice.toJson()]),
     });
 
-    final provider = InvoiceProvider();
+    final storage = _ControlledInvoiceStorage();
+    final provider = _providerWithStorage(storage);
     await provider.loadInvoices();
     expect(provider.invoices.single.id, legacyId);
     expect(provider.invoices.single.invoiceSerial, legacySerial);
@@ -765,7 +776,7 @@ void main() {
         customerName: 'Legacy customer edited',
       ),
     );
-    final reloadedProvider = InvoiceProvider();
+    final reloadedProvider = _providerWithStorage(storage);
     await reloadedProvider.loadInvoices();
     expect(reloadedProvider.invoices.single.id, legacyId);
     expect(reloadedProvider.invoices.single.invoiceSerial, legacySerial);
