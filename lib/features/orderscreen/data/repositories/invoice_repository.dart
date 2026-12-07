@@ -57,6 +57,12 @@ class InMemoryInvoiceRepository implements InvoiceRepository {
 
   @override
   Future<void> upsertAll(List<model.Invoice> invoices) async {
+    final ids = <String>{};
+    for (final invoice in invoices) {
+      if (!ids.add(invoice.id)) {
+        throw ArgumentError('Invoice batch contains duplicate ID ${invoice.id}.');
+      }
+    }
     final updated = Map<String, model.Invoice>.of(_invoices);
     for (final invoice in invoices) {
       updated[invoice.id] = invoice;
@@ -194,6 +200,12 @@ class DriftInvoiceRepository implements InvoiceRepository {
 
   @override
   Future<void> upsertAll(List<model.Invoice> invoices) async {
+    final ids = <String>{};
+    for (final invoice in invoices) {
+      if (!ids.add(invoice.id)) {
+        throw ArgumentError('Invoice batch contains duplicate ID ${invoice.id}.');
+      }
+    }
     await _database.transaction(() async {
       await _validateCurrency();
       final maxDisplayOrder = _database.invoices.displayOrder.max();
