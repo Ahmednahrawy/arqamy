@@ -16,7 +16,7 @@ import 'package:arqamy/features/orderscreen/data/repositories/invoice_repository
 
 class InvoiceProvider extends ChangeNotifier {
   InvoiceProvider()
-    : _invoiceRepository = null,
+    : _invoiceRepository = InMemoryInvoiceRepository(),
       _invoiceStorageWriter = null,
       _invoiceStorageReader = null;
 
@@ -269,16 +269,20 @@ class InvoiceProvider extends ChangeNotifier {
     try {
       if (_invoiceRepository != null) {
         _replaceInvoices(await _invoiceRepository.getAll());
-      } else {
-        final String? invoicesJson = _invoiceStorageReader != null
-            ? await _invoiceStorageReader()
-            : (await SharedPreferences.getInstance()).getString('saved_invoices');
+      } else if (_invoiceStorageReader != null) {
+        final invoicesJson = await _invoiceStorageReader();
         if (invoicesJson != null) {
-          final List<dynamic> invoicesList = json.decode(invoicesJson);
+          final invoicesList = json.decode(invoicesJson) as List<dynamic>;
           _replaceInvoices(
-            invoicesList.map((invoiceJson) => Invoice.fromJson(invoiceJson)).toList(),
+            invoicesList
+                .map((invoiceJson) => Invoice.fromJson(invoiceJson))
+                .toList(),
           );
+        } else {
+          _replaceInvoices([]);
         }
+      } else {
+        _replaceInvoices([]);
       }
       _invoicesLoaded = true;
       notifyListeners();
@@ -295,12 +299,11 @@ class InvoiceProvider extends ChangeNotifier {
     final invoicesJson = json.encode(
       invoices.map((invoice) => invoice.toJson()).toList(),
     );
-    final saved = _invoiceStorageWriter != null
-        ? await _invoiceStorageWriter(invoicesJson)
-        : await (await SharedPreferences.getInstance()).setString(
-            'saved_invoices',
-            invoicesJson,
-          );
+    final writer = _invoiceStorageWriter;
+    if (writer == null) {
+      throw StateError('Invoice persistence requires an injected repository.');
+    }
+    final saved = await writer(invoicesJson);
     if (!saved) {
       throw StateError('Failed to save invoices to local storage');
     }
@@ -481,13 +484,7 @@ class InvoiceProvider extends ChangeNotifier {
       }
 
       if (_invoiceRepository != null) {
-        for (final invoice in appliedInvoices) {
-          if (replacedInvoices.any((saved) => saved.id == invoice.id)) {
-            await _invoiceRepository.update(invoice);
-          } else {
-            await _invoiceRepository.insert(invoice);
-          }
-        }
+        await _invoiceRepository.upsertAll(appliedInvoices);
       } else {
         await _saveInvoicesToStorage(updatedInvoices);
       }
