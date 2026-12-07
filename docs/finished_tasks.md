@@ -202,7 +202,7 @@ Implemented on `main` in commit `3f657b9` (2026-12-06).
 - [x] Updated historical schema-upgrade expectations to v9.
 - [x] Owner reports `flutter analyze`, focused database tests, and the full `flutter test` suite passed. GitHub Actions CI for commit `3f657b9` completed successfully.
 
-**Boundary:** This is a database-schema migration only. It does not implement the operational `InvoiceRepository`, integrate `InvoiceProvider`, change SharedPreferences behavior, perform live invoice cutover, or introduce stock/accounting side effects. The local code generator emitted non-fatal parser warnings for existing custom constraints; generation completed and CI passed.
+**Historical boundary at the v8-to-v9 schema stage:** This entry records the schema-only stage before operational cutover. It was superseded by §14, which integrates the Drift repository and provider, seeds EGP, and completes the approved direct cutover. No old saved_invoices import was performed.
 
 
 ## 14. Drift operational invoice persistence cutover

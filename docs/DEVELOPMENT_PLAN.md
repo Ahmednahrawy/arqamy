@@ -45,7 +45,7 @@ iOS, Windows, and macOS remain future platform targets.
 
 ## 2. Current repository baseline
 
-**Verified baseline:** `main` at `3f657b9` (2026-12-06); Drift schema version **9**.
+**Verified baseline:** `main` at `b5b4f51` (2026-12-08); Drift schema version **9**.
 
 The repository currently contains:
 
@@ -235,58 +235,35 @@ Remaining tasks:
 - Architecture rules are documented and testable.
 - CI validates formatting, analysis, tests, and the agreed build targets.
 
-### Phase 2 — Legacy data migration and Drift adoption
+### Phase 2 — Operational invoice persistence and optional legacy import
 
-**Status: Operational Drift cutover completed; legacy source import intentionally skipped by owner decision. The occurrence-aware migration/evidence tooling remains isolated and is not part of the app's operational invoice path.**
+**Status: Operational Drift cutover complete. The old SharedPreferences invoice data is intentionally not imported, by explicit owner decision.**
 
-Completed foundations are tracked in [`finished_tasks.md`](finished_tasks.md):
+Completed foundations are recorded in [finished_tasks.md](finished_tasks.md):
 
-- Verified raw snapshot capture and manifest.
-- Record-level legacy invoice preflight, including I3.10 date/time validation, I3.11 strict action whitelist, and I3.12 non-blocking duplicate-ID visibility.
-- Deterministic source-occurrence identities.
-- Party-resolution planning and human review.
-- Persistent party-review journal (D3.2).
-- Drift invoice schema v9, including historical snapshots/discount/order fields and the `manufacture` action; the v8-to-v9 migration is implemented and CI-verified.
+- Drift schema v9, including invoice snapshots, discount metadata, display ordering, and the manufacture action.
+- DriftInvoiceRepository behind the InvoiceRepository interface.
+- App startup opens the existing ledger database, seeds EGP at a two-decimal scale, and injects the Drift repository into InvoiceProvider.
+- Invoice reads, inserts, updates, deletes, customer-ID assignment, and backup restore use the same authoritative repository.
+- Backup restore uses one database transaction for all restored invoices; failed batches leave persisted and provider state unchanged.
+- Legacy raw-snapshot, occurrence-aware preflight, party-review, execution-journal, reconciliation, and evidence-bundle tools remain available for isolated staging/audit work.
 
-Remaining tasks, in dependency order:
+**Current cutover boundary:**
 
-1. Review and approve the updated [`DRIFT_MIGRATION_DESIGN.md`](DRIFT_MIGRATION_DESIGN.md) as the current design baseline.
-2. [x] Add verified raw-snapshot export and staging restore. The export package preserves the exact raw bytes and manifest, distinguishes a missing key from an empty value, verifies SHA-256/length, and restores only to a separate staging directory. Export/restore does not mutate SharedPreferences or Drift.
-3. [x] Implement the **migration execution journal** separately from the D3 party-review decision journal, including occurrence registration, claims, leases, attempt history, operator dispositions, and audit events.
-4. [x] Implement occurrence-key import idempotency against the complete source-occurrence key and immutable snapshot/processing contract. The atomic importer verifies the source occurrence and destination mapping; keep the older `saved_invoices/{invoice.id}` ID-keyed planner/executor out of the production path and retain its duplicate-ID safeguards.
-5. [x] Carry approved I3 findings and dispositions through the occurrence-aware planner and execution journal so held records remain traceable; the importer accepts only registered ready occurrences and does not re-infer or auto-correct source values.
-6. [x] Implement invoice-plus-lines-plus-successful-attempt-plus-occurrence-state-plus-mapping as one atomic transaction, with retry-safe execution and failure-injection tests.
-7. [x] Implement read-only occurrence reconciliation for source coverage, occurrence/mapping/attempt identity, destination invoice and ordered lines, financial account/party-role references, historical allocation safeguards, and database integrity checks. The owner reports CI green; reconciliation output remains subject to formal owner review and acceptance.
-8. Define and test post-cutover rollback/recovery for writes created after cutover.
-9. [x] Implement a Drift-backed invoice repository behind an application-facing interface.
-10. [x] Integrate app startup, invoice CRUD, customer-ID assignment, and backup restore with the Drift repository as the single operational source of truth.
-11. [x] Complete export of the preflight report, occurrence index, D3 party-review evidence, D4 execution-journal checkpoint, and reconciliation report as a verifiable evidence bundle with separate staging restore.
-12. [x] Owner approved direct Drift cutover with EGP and explicitly accepted that old development invoices in saved_invoices would not be imported.
-13. Legacy raw-snapshot/evidence tools remain available for separate staging work; they are not required for the operational cutover.
+- The app does not read, write, or import the old saved_invoices preference.
+- No dual-write is used. SharedPreferences remains for unrelated settings and product defaults.
+- Old development invoice data is not preserved; this was explicitly accepted by the owner.
+- Existing stock adjustment behavior is retained after successful invoice persistence. No new stock, payment-ledger, or accounting effects were introduced.
+- The older ID-keyed LedgerImportPlanner and the occurrence-aware legacy import tools remain disconnected from normal app invoice operations.
 
-**Migration rules:**
+**Remaining operational hardening:**
 
-- Never assume duplicate legacy IDs are unique source identities.
-- Preserve every source occurrence, including malformed records.
-- Never guess ambiguous customer/supplier mappings.
-- Never silently convert unresolved amounts into a currency.
-- Preserve historical financial values.
-- Never synthesize cash events, payment allocations, refunds, or accounting entries from invoice-level `paid`/`rest` aggregates.
-- Make import idempotent against the immutable occurrence identity and migration version.
-- Do not import or dual-write the old saved_invoices value; the approved cutover is Drift-only.
-- Keep the legacy occurrence importer disconnected from normal invoice operations.
+1. Define a backup-retention and disaster-recovery policy before scaling real business usage.
+2. Continue the next separately approved product stage. Do not add tenant, cloud-sync, payment-ledger, or inventory-model work as part of this completed cutover.
 
-**Acceptance criteria:**
+**Optional legacy-import track (inactive):** The existing source-occurrence import and evidence tooling is not authorized or required for this cutover. Do not resume importing the old preference unless the owner explicitly requests a separate migration project.
 
-- A byte-for-byte recoverable source snapshot is independently verified.
-- Every source occurrence has exactly one accounted-for status.
-- Every imported invoice maps to exactly one source occurrence.
-- Duplicate and malformed records are preserved and explicitly held.
-- Financial totals and line values reconcile under an approved precision policy.
-- No unsupported cash history is synthesized.
-- Repeating the same migration creates no additional business records.
-- Failed migrations can be resumed or safely recovered.
-- Cutover occurs only after reconciliation and explicit owner approval.
+**Verification:** GitHub Actions run [47944217075](https://github.com/Ahmednahrawy/arqamy/actions/runs/47944217075) passed flutter analyze, all 665 tests, and the Android debug build. The repository-wide formatting check remains report-only and still flags formatting differences.
 
 ### Phase 3 — Identity, organizations, and business foundations
 
