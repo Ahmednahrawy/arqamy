@@ -9,8 +9,8 @@ import 'package:uuid/uuid.dart';
 
 /// Persistence boundary for operational invoices.
 ///
-/// The provider remains the application-facing facade until the separately
-/// approved integration stage.
+/// The application provider delegates durable invoice operations through
+/// this interface. App startup injects [DriftInvoiceRepository].
 abstract interface class InvoiceRepository {
   Future<List<model.Invoice>> getAll();
 

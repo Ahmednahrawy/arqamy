@@ -203,3 +203,20 @@ Implemented on `main` in commit `3f657b9` (2026-12-06).
 - [x] Owner reports `flutter analyze`, focused database tests, and the full `flutter test` suite passed. GitHub Actions CI for commit `3f657b9` completed successfully.
 
 **Boundary:** This is a database-schema migration only. It does not implement the operational `InvoiceRepository`, integrate `InvoiceProvider`, change SharedPreferences behavior, perform live invoice cutover, or introduce stock/accounting side effects. The local code generator emitted non-fatal parser warnings for existing custom constraints; generation completed and CI passed.
+
+
+## 14. Drift operational invoice persistence cutover
+
+Implemented on main; verified at commit b5b4f51 and GitHub Actions run [47944217075](https://github.com/Ahmednahrawy/arqamy/actions/runs/47944217075).
+
+- [x] Seed the initial operational currency as EGP with a two-decimal minor-unit scale.
+- [x] Open the existing local Drift database during app startup and inject DriftInvoiceRepository into the application InvoiceProvider.
+- [x] Route normal invoice reads, inserts, updates, deletes, and customer-ID assignment through the repository.
+- [x] Add an atomic repository batch-upsert operation and use it for backup restore; failed batches roll back without publishing provider state or applying stock effects.
+- [x] Remove the operational provider's SharedPreferences saved_invoices read/write fallback. The old key is ignored and not imported, as explicitly accepted by the owner; unrelated SharedPreferences settings remain unchanged.
+- [x] Preserve existing stock adjustment behavior and avoid new payment-ledger or accounting side effects.
+- [x] Add tests for EGP seeding, Drift provider persistence, customer assignment, legacy-key isolation, and backup-restore rollback.
+
+**Verification:** flutter analyze passed; all 665 Flutter tests passed; Android debug APK build passed. The report-only formatting job still flags formatting differences across several repository files and is not a blocking CI job.
+
+**Boundary:** No schema change beyond the previously approved v9 migration; no tenant/business-ID, cloud-sync, payment-ledger, inventory-model, or legacy invoice import work was included.

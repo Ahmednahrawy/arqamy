@@ -12,6 +12,8 @@
 
 ---
 
+> **Operational invoice persistence status update — 2026-12-08:** This audit's finding-by-finding review is a historical snapshot from 2026-11-26. It is superseded for invoice persistence by the approved Drift cutover on main at b5b4f51. Normal app invoice reads/writes, customer-ID assignment, and backup restoration now use DriftInvoiceRepository (schema v9; EGP seeded at scale 2). The saved_invoices SharedPreferences key is no longer read or written by the operational provider and is intentionally not imported; the owner accepted loss of old development data. SharedPreferences remains for unrelated settings/product defaults. GitHub Actions run [47944217075](https://github.com/Ahmednahrawy/arqamy/actions/runs/47944217075) passed analysis, all 665 tests, and the Android debug build. The legacy snapshot/import tools remain isolated and are not connected to the operational store.
+
 ## 1. Summary
 
 The two critical findings from the baseline are no longer open in code:
