@@ -52,7 +52,6 @@ void main() {
       );
       SharedPreferences.setMockInitialValues({
         'languageCode': 'ar',
-        'saved_invoices': jsonEncode([invoice.toJson()]),
         'master_products': jsonEncode(['تمر سيوي']),
       });
 
@@ -63,7 +62,7 @@ void main() {
 
       final invoiceProvider = InvoiceProvider();
       addTearDown(invoiceProvider.dispose);
-      await invoiceProvider.loadInvoices();
+      await invoiceProvider.saveInvoice(invoice);
 
       final expensesProvider = ExpensesProvider();
       addTearDown(expensesProvider.dispose);
