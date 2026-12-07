@@ -20,9 +20,72 @@ abstract interface class InvoiceRepository {
 
   Future<void> update(model.Invoice invoice);
 
+  /// Inserts or replaces a batch atomically. Existing display order is kept.
+  Future<void> upsertAll(List<model.Invoice> invoices);
+
   Future<void> delete(String invoiceId);
 
   Future<int> assignCustomerIds(Map<String, String> customerIdByInvoiceId);
+}
+
+/// Ephemeral repository used by draft-only providers and isolated tests.
+/// The application entry point injects [DriftInvoiceRepository] instead.
+class InMemoryInvoiceRepository implements InvoiceRepository {
+  final Map<String, model.Invoice> _invoices = {};
+
+  @override
+  Future<List<model.Invoice>> getAll() async => List.unmodifiable(_invoices.values);
+
+  @override
+  Future<model.Invoice?> getById(String invoiceId) async => _invoices[invoiceId];
+
+  @override
+  Future<void> insert(model.Invoice invoice) async {
+    if (_invoices.containsKey(invoice.id)) {
+      throw StateError('Invoice ${invoice.id} already exists');
+    }
+    _invoices[invoice.id] = invoice;
+  }
+
+  @override
+  Future<void> update(model.Invoice invoice) async {
+    if (!_invoices.containsKey(invoice.id)) {
+      throw StateError('Invoice ${invoice.id} was not found');
+    }
+    _invoices[invoice.id] = invoice;
+  }
+
+  @override
+  Future<void> upsertAll(List<model.Invoice> invoices) async {
+    final updated = Map<String, model.Invoice>.of(_invoices);
+    for (final invoice in invoices) {
+      updated[invoice.id] = invoice;
+    }
+    _invoices
+      ..clear()
+      ..addAll(updated);
+  }
+
+  @override
+  Future<void> delete(String invoiceId) async {
+    _invoices.remove(invoiceId);
+  }
+
+  @override
+  Future<int> assignCustomerIds(
+    Map<String, String> customerIdByInvoiceId,
+  ) async {
+    var linked = 0;
+    for (final entry in customerIdByInvoiceId.entries) {
+      final invoice = _invoices[entry.key];
+      if (invoice == null || invoice.customerId != null) continue;
+      final action = InvoiceAction.tryParse(invoice.invoiceAction);
+      if (action == null || action == InvoiceAction.purchase) continue;
+      _invoices[entry.key] = invoice.withCustomerId(entry.value);
+      linked++;
+    }
+    return linked;
+  }
 }
 
 /// Drift implementation of [InvoiceRepository].
@@ -126,6 +189,44 @@ class DriftInvoiceRepository implements InvoiceRepository {
         _database.invoiceLines,
       )..where((line) => line.invoiceId.equals(invoice.id))).go();
       await _insertLines(invoice);
+    });
+  }
+
+  @override
+  Future<void> upsertAll(List<model.Invoice> invoices) async {
+    await _database.transaction(() async {
+      await _validateCurrency();
+      final maxDisplayOrder = _database.invoices.displayOrder.max();
+      final lastOrder = await (_database.selectOnly(
+        _database.invoices,
+      )..addColumns([maxDisplayOrder])).getSingle();
+      var nextDisplayOrder = (lastOrder.read(maxDisplayOrder) ?? -1) + 1;
+
+      for (final invoice in invoices) {
+        final existing = await (_database.select(
+          _database.invoices,
+        )..where((row) => row.id.equals(invoice.id))).getSingleOrNull();
+        final now = _clock();
+        final party = await _resolveCustomerParty(invoice);
+        final displayOrder = existing?.displayOrder ?? nextDisplayOrder++;
+        await _database
+            .into(_database.invoices)
+            .insertOnConflictUpdate(
+              _invoiceCompanion(
+                invoice,
+                party: party,
+                displayOrder: displayOrder,
+                createdAt: existing?.createdAt ?? now,
+                updatedAt: now,
+              ),
+            );
+        if (existing != null) {
+          await (_database.delete(
+            _database.invoiceLines,
+          )..where((line) => line.invoiceId.equals(invoice.id))).go();
+        }
+        await _insertLines(invoice);
+      }
     });
   }
 
