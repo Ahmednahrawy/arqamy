@@ -30,6 +30,8 @@ Future<Uint8List> generatePDF(
   double? subtotalCost,
   InvoiceDiscount? discount,
   String locale = 'ar',
+  int copies = 1,
+  bool landscape = false,
 }) async {
   final labels = PdfLabels.forLocale(locale);
   final doc = pw.Document(title: labels.documentTitle, compress: true);
@@ -56,7 +58,7 @@ Future<Uint8List> generatePDF(
   final arabicFont = await rootBundle.load("assets/fonts/Amiri-Regular.ttf");
   final ttf = pw.Font.ttf(arabicFont);
 
-  final pageTheme = _myPageTheme(format, ttf, labels.isRtl);
+  final pageTheme = _myPageTheme(format, ttf, labels.isRtl, landscape);
   final products = provider.products;
   final grouped = provider.groupedProducts;
   final bool hasIdenticalProducts = provider.hasIdenticalProducts;
@@ -70,118 +72,90 @@ Future<Uint8List> generatePDF(
 
   final invoiceName = _invoiceTitle(invoiceAction, labels);
 
-  doc.addPage(
-    pw.MultiPage(
-      pageTheme: pageTheme,
-      header: (final context) => pw.Center(
-        child: pw.Row(
-          children: [
-            pw.Image(logoImage!, fit: pw.BoxFit.contain, width: 100),
-            pw.SizedBox(width: 70),
-            pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.end,
-              children: [
-                pw.Text('${labels.management} : ${settings.managerName}'),
-                pw.Text('${labels.phone} : ${settings.managerPhone}'),
-              ],
-            ),
-            pw.SizedBox(width: 30),
-            pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                pw.Text(
-                  settings.companyName,
-                  style: pw.TextStyle(
-                    fontSize: 16,
-                    fontWeight: pw.FontWeight.bold,
-                    font: ttf,
+  for (var copy = 0; copy < copies; copy++) {
+    doc.addPage(
+      pw.MultiPage(
+        pageTheme: pageTheme,
+        header: (final context) => pw.Center(
+          child: pw.Row(
+            children: [
+              pw.Image(logoImage!, fit: pw.BoxFit.contain, width: 100),
+              pw.SizedBox(width: 70),
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.end,
+                children: [
+                  pw.Text('${labels.management} : ${settings.managerName}'),
+                  pw.Text('${labels.phone} : ${settings.managerPhone}'),
+                ],
+              ),
+              pw.SizedBox(width: 30),
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text(
+                    settings.companyName,
+                    style: pw.TextStyle(
+                      fontSize: 16,
+                      fontWeight: pw.FontWeight.bold,
+                      font: ttf,
+                    ),
                   ),
-                ),
-                pw.Text(settings.companyDescription),
-              ],
-            ),
-            pw.SizedBox(width: 70),
-            pw.BarcodeWidget(
-              data: settings.qrData,
-              width: 50,
-              height: 50,
-              barcode: pw.Barcode.qrCode(),
-              drawText: false,
-            ),
-          ],
+                  pw.Text(settings.companyDescription),
+                ],
+              ),
+              pw.SizedBox(width: 70),
+              pw.BarcodeWidget(
+                data: settings.qrData,
+                width: 50,
+                height: 50,
+                barcode: pw.Barcode.qrCode(),
+                drawText: false,
+              ),
+            ],
+          ),
         ),
-      ),
-      build: (final context) {
-        List<pw.Widget> widgets = [
-          pw.Center(
-            child: pw.Column(
-              children: [
-                pw.Text(
-                  '${labels.invoice}: $invoiceSerial\n$invoiceName',
-                  textAlign: pw.TextAlign.center,
-                  style: pw.TextStyle(
-                    fontSize: 20,
-                    fontWeight: pw.FontWeight.normal,
-                    font: ttf,
-                  ),
-                ),
-                pw.Text(
-                  '${labels.mr}: $customerName',
-                  textAlign: pw.TextAlign.center,
-                  style: pw.TextStyle(
-                    fontSize: 30,
-                    fontWeight: pw.FontWeight.bold,
-                    font: ttf,
-                  ),
-                ),
-                pw.Text(
-                  '${labels.issued}: $formattedDate - $formattedTime',
-                  textAlign: pw.TextAlign.center,
-                  style: pw.TextStyle(
-                    fontSize: 20,
-                    fontWeight: pw.FontWeight.normal,
-                    font: ttf,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // table
-          pw.Align(
-            alignment: pw.AlignmentDirectional.centerStart,
-            child: pw.Container(
-              alignment: pw.Alignment.center,
-              child: PdfMyDataTable(
-                products: products,
-                columns: columns,
-                packageWeightDisplay: packageWeightDisplay,
-                hasPackageProducts: hasPackageProducts,
-                labels: labels,
-              ),
-            ),
-          ),
-          pw.SizedBox(height: 10),
-        ];
-        // grouped table
-        if (hasIdenticalProducts) {
-          widgets.addAll([
+        build: (final context) {
+          List<pw.Widget> widgets = [
             pw.Center(
-              child: pw.Text(
-                labels.productSummary,
-                style: pw.TextStyle(
-                  fontSize: 18,
-                  fontWeight: pw.FontWeight.bold,
-                  font: ttf,
-                ),
+              child: pw.Column(
+                children: [
+                  pw.Text(
+                    '${labels.invoice}: $invoiceSerial\n$invoiceName',
+                    textAlign: pw.TextAlign.center,
+                    style: pw.TextStyle(
+                      fontSize: 20,
+                      fontWeight: pw.FontWeight.normal,
+                      font: ttf,
+                    ),
+                  ),
+                  pw.Text(
+                    '${labels.mr}: $customerName',
+                    textAlign: pw.TextAlign.center,
+                    style: pw.TextStyle(
+                      fontSize: 30,
+                      fontWeight: pw.FontWeight.bold,
+                      font: ttf,
+                    ),
+                  ),
+                  pw.Text(
+                    '${labels.issued}: $formattedDate - $formattedTime',
+                    textAlign: pw.TextAlign.center,
+                    style: pw.TextStyle(
+                      fontSize: 20,
+                      fontWeight: pw.FontWeight.normal,
+                      font: ttf,
+                    ),
+                  ),
+                ],
               ),
             ),
-            pw.SizedBox(height: 10),
+            // table
             pw.Align(
               alignment: pw.AlignmentDirectional.centerStart,
               child: pw.Container(
                 alignment: pw.Alignment.center,
-                child: PdfGroupedDataTable(
-                  groupedProducts: grouped,
+                child: PdfMyDataTable(
+                  products: products,
                   columns: columns,
                   packageWeightDisplay: packageWeightDisplay,
                   hasPackageProducts: hasPackageProducts,
@@ -190,63 +164,93 @@ Future<Uint8List> generatePDF(
               ),
             ),
             pw.SizedBox(height: 10),
-          ]);
-        }
-        if (packageWeightDisplay == PackageWeightDisplay.note &&
-            packageWeights.singleWeight != null) {
-          widgets.addAll([
-            pw.SizedBox(height: 6),
-            pw.Align(
-              alignment: pw.AlignmentDirectional.centerStart,
-              child: pw.Text(
-                labels.packageWeightNote(
-                  AppFormatters.number(packageWeights.singleWeight!),
+          ];
+          // grouped table
+          if (hasIdenticalProducts) {
+            widgets.addAll([
+              pw.Center(
+                child: pw.Text(
+                  labels.productSummary,
+                  style: pw.TextStyle(
+                    fontSize: 18,
+                    fontWeight: pw.FontWeight.bold,
+                    font: ttf,
+                  ),
                 ),
-                textDirection: labels.isRtl
-                    ? pw.TextDirection.rtl
-                    : pw.TextDirection.ltr,
-                style: pw.TextStyle(fontSize: 16, font: ttf),
               ),
-            ),
-          ]);
-        }
-        final totals = <pw.Widget>[];
-        if (discount != null) {
+              pw.SizedBox(height: 10),
+              pw.Align(
+                alignment: pw.AlignmentDirectional.centerStart,
+                child: pw.Container(
+                  alignment: pw.Alignment.center,
+                  child: PdfGroupedDataTable(
+                    groupedProducts: grouped,
+                    columns: columns,
+                    packageWeightDisplay: packageWeightDisplay,
+                    hasPackageProducts: hasPackageProducts,
+                    labels: labels,
+                  ),
+                ),
+              ),
+              pw.SizedBox(height: 10),
+            ]);
+          }
+          if (packageWeightDisplay == PackageWeightDisplay.note &&
+              packageWeights.singleWeight != null) {
+            widgets.addAll([
+              pw.SizedBox(height: 6),
+              pw.Align(
+                alignment: pw.AlignmentDirectional.centerStart,
+                child: pw.Text(
+                  labels.packageWeightNote(
+                    AppFormatters.number(packageWeights.singleWeight!),
+                  ),
+                  textDirection: labels.isRtl
+                      ? pw.TextDirection.rtl
+                      : pw.TextDirection.ltr,
+                  style: pw.TextStyle(fontSize: 16, font: ttf),
+                ),
+              ),
+            ]);
+          }
+          final totals = <pw.Widget>[];
+          if (discount != null) {
+            totals.addAll([
+              pw.Text(
+                '${labels.subtotal} :\n'
+                '${AppFormatters.number(subtotalCost ?? totalCost)} ${labels.currency}',
+                style: const pw.TextStyle(fontSize: 20),
+              ),
+              pw.Text(
+                '${labels.discount} :\n'
+                '${_discountText(discount, labels)}',
+                style: const pw.TextStyle(fontSize: 20),
+              ),
+            ]);
+          }
           totals.addAll([
             pw.Text(
-              '${labels.subtotal} :\n'
-              '${AppFormatters.number(subtotalCost ?? totalCost)} ${labels.currency}',
+              '${labels.invoiceTotal} :\n'
+              '${AppFormatters.number(totalCost)} ${labels.currency}',
               style: const pw.TextStyle(fontSize: 20),
             ),
             pw.Text(
-              '${labels.discount} :\n'
-              '${_discountText(discount, labels)}',
+              '${labels.collected} :\n'
+              '${AppFormatters.number(paid)} ${labels.currency}',
+              style: const pw.TextStyle(fontSize: 20),
+            ),
+            pw.Text(
+              '${labels.remaining} :\n'
+              '${AppFormatters.number(rest)} ${labels.currency}',
               style: const pw.TextStyle(fontSize: 20),
             ),
           ]);
-        }
-        totals.addAll([
-          pw.Text(
-            '${labels.invoiceTotal} :\n'
-            '${AppFormatters.number(totalCost)} ${labels.currency}',
-            style: const pw.TextStyle(fontSize: 20),
-          ),
-          pw.Text(
-            '${labels.collected} :\n'
-            '${AppFormatters.number(paid)} ${labels.currency}',
-            style: const pw.TextStyle(fontSize: 20),
-          ),
-          pw.Text(
-            '${labels.remaining} :\n'
-            '${AppFormatters.number(rest)} ${labels.currency}',
-            style: const pw.TextStyle(fontSize: 20),
-          ),
-        ]);
-        widgets.add(pw.Wrap(spacing: 20, runSpacing: 10, children: totals));
-        return widgets;
-      },
-    ),
-  );
+          widgets.add(pw.Wrap(spacing: 20, runSpacing: 10, children: totals));
+          return widgets;
+        },
+      ),
+    );
+  }
   return doc.save();
 }
 
@@ -273,15 +277,22 @@ String _invoiceTitle(String? invoiceAction, PdfLabels labels) {
   }
 }
 
-pw.PageTheme _myPageTheme(PdfPageFormat format, pw.Font font, bool isRtl) {
+pw.PageTheme _myPageTheme(
+  PdfPageFormat format,
+  pw.Font font,
+  bool isRtl,
+  bool landscape,
+) {
   return pw.PageTheme(
-    pageFormat: PdfPageFormat.a4,
+    pageFormat: format,
     theme: pw.ThemeData.withFont(base: font),
     margin: const pw.EdgeInsets.symmetric(
       horizontal: 1 * PdfPageFormat.cm,
       vertical: 0.5 * PdfPageFormat.cm,
     ),
     textDirection: isRtl ? pw.TextDirection.rtl : pw.TextDirection.ltr,
-    orientation: pw.PageOrientation.portrait,
+    orientation: landscape
+        ? pw.PageOrientation.landscape
+        : pw.PageOrientation.portrait,
   );
 }

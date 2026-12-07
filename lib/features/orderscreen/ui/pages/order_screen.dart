@@ -4,6 +4,7 @@ import 'package:arqamy/features/orderscreen/data/models/invoice.dart';
 import 'package:arqamy/features/orderscreen/providers/invoice_provider.dart';
 import 'package:arqamy/core/services/invoice_service.dart';
 import 'package:arqamy/core/services/invoice_excel_export_service.dart';
+import 'package:arqamy/core/services/invoice_print_service.dart';
 import 'package:arqamy/features/orderscreen/ui/widgets/invoice_summary_bottomsheet.dart';
 import 'package:arqamy/features/orderscreen/ui/widgets/product_input_form.dart';
 import 'package:arqamy/features/settingscreen/providers/invoice_setting_provider.dart';
@@ -27,7 +28,7 @@ import 'package:arqamy/features/orderscreen/ui/widgets/my_data_table.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 
-enum _InvoiceShareTarget { allApps, whatsapp, excel }
+enum _InvoiceShareTarget { allApps, whatsapp, excel, print }
 
 class Orderscreen extends StatefulWidget {
   const Orderscreen({super.key});
@@ -202,6 +203,7 @@ class _OrderscreenState extends State<Orderscreen>
       return;
     }
 
+    bool? printed;
     if (shareTarget != null) {
       try {
         if (shareTarget == _InvoiceShareTarget.excel) {
@@ -209,6 +211,13 @@ class _OrderscreenState extends State<Orderscreen>
             invoice,
             locale: locale,
             excelColumns: context.read<InvoiceSettingsProvider>().excelColumns,
+          );
+        } else if (shareTarget == _InvoiceShareTarget.print) {
+          printed = await InvoicePrintService.printInvoice(
+            provider: provider,
+            settings: context.read<InvoiceSettingsProvider>(),
+            invoice: invoice,
+            locale: locale,
           );
         } else if (shareTarget == _InvoiceShareTarget.whatsapp) {
           await InvoiceService.generateAndShareInvoiceBundleToWhatsApp(
@@ -238,9 +247,12 @@ class _OrderscreenState extends State<Orderscreen>
       } catch (error) {
         if (!mounted) return;
         Navigator.of(context).pop();
-        final failureMessage = shareTarget == _InvoiceShareTarget.excel
-            ? S.of(context).invoice_excel_export_failed
-            : S.of(context).share_invoice_failed;
+        final failureMessage = switch (shareTarget) {
+          _InvoiceShareTarget.excel =>
+            S.of(context).invoice_excel_export_failed,
+          _InvoiceShareTarget.print => S.of(context).print_invoice_failed,
+          _ => S.of(context).share_invoice_failed,
+        };
         _showToast('$failureMessage: $error', isError: true);
         return;
       }
@@ -249,6 +261,12 @@ class _OrderscreenState extends State<Orderscreen>
     Navigator.of(context).pop();
     if (shareTarget == _InvoiceShareTarget.excel) {
       _showToast(S.of(context).invoice_exported_to_excel);
+    } else if (shareTarget == _InvoiceShareTarget.print) {
+      _showToast(
+        printed == false
+            ? S.of(context).print_cancelled
+            : S.of(context).invoice_printed_successfully,
+      );
     } else if (shareTarget != null) {
       _showToast(S.of(context).invoice_sent_successfully);
     } else {
@@ -261,6 +279,9 @@ class _OrderscreenState extends State<Orderscreen>
 
   Future<void> _exportInvoiceToExcel() =>
       _saveInvoice(shareTarget: _InvoiceShareTarget.excel);
+
+  Future<void> _printInvoice() =>
+      _saveInvoice(shareTarget: _InvoiceShareTarget.print);
 
   Future<void> _sendInvoiceToWhatsApp() =>
       _saveInvoice(shareTarget: _InvoiceShareTarget.whatsapp);
@@ -691,14 +712,26 @@ class _OrderscreenState extends State<Orderscreen>
             ],
           ),
           verticalSpace(8),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              key: const ValueKey('export-current-invoice-excel'),
-              onPressed: _exportInvoiceToExcel,
-              icon: const Icon(Icons.table_chart),
-              label: Text(strings.exportToExcel),
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const ValueKey('export-current-invoice-excel'),
+                  onPressed: _exportInvoiceToExcel,
+                  icon: const Icon(Icons.table_chart),
+                  label: Text(strings.exportToExcel),
+                ),
+              ),
+              SizedBox(width: width < 400 ? 8 : 12),
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const ValueKey('print-current-invoice'),
+                  onPressed: _printInvoice,
+                  icon: const Icon(Icons.print_outlined),
+                  label: Text(strings.print),
+                ),
+              ),
+            ],
           ),
           verticalSpace(8),
           SizedBox(

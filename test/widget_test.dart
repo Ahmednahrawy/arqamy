@@ -444,7 +444,13 @@ void main() {
     await tester.pumpAndSettle();
 
     final deleteButton = find.byKey(const ValueKey('delete-saved-invoice'));
+    final excelButton = find.byKey(
+      const ValueKey('export-current-invoice-excel'),
+    );
+    final printButton = find.byKey(const ValueKey('print-current-invoice'));
     expect(deleteButton, findsOneWidget);
+    expect(excelButton, findsOneWidget);
+    expect(printButton, findsOneWidget);
     expect(
       find.descendant(of: find.byType(AppBar), matching: find.byTooltip('حذف')),
       findsNothing,
@@ -458,6 +464,13 @@ void main() {
     expect(tester.widget<OutlinedButton>(deleteButton).onPressed, isNotNull);
 
     await tester.ensureVisible(deleteButton);
+    final excelRect = tester.getRect(excelButton);
+    final printRect = tester.getRect(printButton);
+    final deleteRect = tester.getRect(deleteButton);
+    expect((excelRect.center.dy - printRect.center.dy).abs(), lessThan(1));
+    expect(excelRect.overlaps(printRect), isFalse);
+    expect(deleteRect.top, greaterThan(excelRect.bottom));
+
     await tester.tap(deleteButton);
     await tester.pumpAndSettle();
     expect(find.text('حذف الفاتورة المحفوظة'), findsOneWidget);

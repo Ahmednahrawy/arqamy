@@ -951,5 +951,91 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "yes": MessageLookupByLibrary.simpleMessage("Yes"),
     "yesterday": MessageLookupByLibrary.simpleMessage("Yesterday"),
+    "print": MessageLookupByLibrary.simpleMessage("Print"),
+    "print_invoice": MessageLookupByLibrary.simpleMessage("Print invoice"),
+    "print_settings": MessageLookupByLibrary.simpleMessage("Print settings"),
+    "print_settings_desc": MessageLookupByLibrary.simpleMessage(
+      "Network printer, paper, and print options",
+    ),
+    "network_printer": MessageLookupByLibrary.simpleMessage(
+      "Network printer",
+    ),
+    "printer_protocol": MessageLookupByLibrary.simpleMessage("Protocol"),
+    "printer_host": MessageLookupByLibrary.simpleMessage("Printer IP or host"),
+    "printer_host_help": MessageLookupByLibrary.simpleMessage(
+      "Enter an IP address, host name, or a full ipp:// address.",
+    ),
+    "printer_port": MessageLookupByLibrary.simpleMessage("Port"),
+    "printer_path": MessageLookupByLibrary.simpleMessage("Printer path"),
+    "printer_path_help": MessageLookupByLibrary.simpleMessage(
+      "Usually /ipp/print. Ignored when the host is a full URL.",
+    ),
+    "printer_direct": MessageLookupByLibrary.simpleMessage(
+      "Print directly to the network printer",
+    ),
+    "printer_direct_desc": MessageLookupByLibrary.simpleMessage(
+      "When supported, sends the PDF straight to the address above. Otherwise the system print dialog opens.",
+    ),
+    "printer_address": MessageLookupByLibrary.simpleMessage("Printer address"),
+    "print_test_connection": MessageLookupByLibrary.simpleMessage(
+      "Test connection",
+    ),
+    "print_connection_ok": MessageLookupByLibrary.simpleMessage(
+      "Printer is reachable",
+    ),
+    "print_connection_failed": MessageLookupByLibrary.simpleMessage(
+      "Could not reach the printer",
+    ),
+    "print_find_printers": MessageLookupByLibrary.simpleMessage(
+      "Find printers",
+    ),
+    "print_no_printers": MessageLookupByLibrary.simpleMessage(
+      "No printers found",
+    ),
+    "print_choose_printer": MessageLookupByLibrary.simpleMessage(
+      "Choose a printer",
+    ),
+    "print_settings_saved": MessageLookupByLibrary.simpleMessage(
+      "Print settings saved",
+    ),
+    "print_invoice_failed": MessageLookupByLibrary.simpleMessage(
+      "The invoice was saved, but printing failed",
+    ),
+    "invoice_printed_successfully": MessageLookupByLibrary.simpleMessage(
+      "Invoice sent to the printer",
+    ),
+    "print_cancelled": MessageLookupByLibrary.simpleMessage(
+      "Printing cancelled",
+    ),
+    "reset_print_settings": MessageLookupByLibrary.simpleMessage(
+      "Reset print settings",
+    ),
+    "enter_printer_host": MessageLookupByLibrary.simpleMessage(
+      "Enter the printer IP address or host name",
+    ),
+    "invalid_printer_host": MessageLookupByLibrary.simpleMessage(
+      "Enter a valid IP address, host name, or printer URL",
+    ),
+    "invalid_printer_port": MessageLookupByLibrary.simpleMessage(
+      "Enter a port between 1 and 65535",
+    ),
+    "enter_printer_path": MessageLookupByLibrary.simpleMessage(
+      "Enter the printer path",
+    ),
+    "invalid_printer_path": MessageLookupByLibrary.simpleMessage(
+      "The printer path must start with /",
+    ),
+    "invalid_print_copies": MessageLookupByLibrary.simpleMessage(
+      "Enter 1 to 99 copies",
+    ),
+    "paper_size": MessageLookupByLibrary.simpleMessage("Paper size"),
+    "orientation": MessageLookupByLibrary.simpleMessage("Orientation"),
+    "portrait": MessageLookupByLibrary.simpleMessage("Portrait"),
+    "landscape": MessageLookupByLibrary.simpleMessage("Landscape"),
+    "copies": MessageLookupByLibrary.simpleMessage("Copies"),
+    "print_options": MessageLookupByLibrary.simpleMessage("Print options"),
+    "system_print_dialog_note": MessageLookupByLibrary.simpleMessage(
+      "Without direct printing, the system print dialog opens so you can pick the network printer.",
+    ),
   };
 }

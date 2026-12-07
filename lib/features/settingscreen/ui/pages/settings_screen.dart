@@ -11,6 +11,7 @@ import 'package:arqamy/features/orderscreen/providers/invoice_provider.dart';
 import 'package:arqamy/features/payment_ledger/data/ledger_import_service.dart';
 import 'package:arqamy/features/settingscreen/ui/pages/help_screen.dart';
 import 'package:arqamy/features/settingscreen/ui/pages/invoice_setting.dart';
+import 'package:arqamy/features/settingscreen/ui/pages/print_settings.dart';
 import 'package:arqamy/features/settingscreen/ui/pages/privacy_screen.dart';
 import 'package:arqamy/features/settingscreen/ui/pages/product_management.dart';
 import 'package:arqamy/features/settingscreen/providers/invoice_setting_provider.dart';
@@ -323,6 +324,17 @@ class SettingsScreen extends StatelessWidget {
                 MaterialPageRoute(
                   builder: (_) => const InvoiceSettingsScreen(),
                 ),
+              );
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.print_outlined),
+            title: Text(S.of(context).print_settings),
+            subtitle: Text(S.of(context).print_settings_desc),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const PrintSettingsScreen()),
               );
             },
           ),

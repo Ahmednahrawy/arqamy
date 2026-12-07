@@ -3889,6 +3889,351 @@ class S {
   String get yesterday {
     return Intl.message('Yesterday', name: 'yesterday', desc: '', args: []);
   }
+
+  /// `Print`
+  String get print {
+    return Intl.message('Print', name: 'print', desc: '', args: []);
+  }
+
+  /// `Print invoice`
+  String get print_invoice {
+    return Intl.message(
+      'Print invoice',
+      name: 'print_invoice',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Print settings`
+  String get print_settings {
+    return Intl.message(
+      'Print settings',
+      name: 'print_settings',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Network printer, paper, and print options`
+  String get print_settings_desc {
+    return Intl.message(
+      'Network printer, paper, and print options',
+      name: 'print_settings_desc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Network printer`
+  String get network_printer {
+    return Intl.message(
+      'Network printer',
+      name: 'network_printer',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Protocol`
+  String get printer_protocol {
+    return Intl.message(
+      'Protocol',
+      name: 'printer_protocol',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Printer IP or host`
+  String get printer_host {
+    return Intl.message(
+      'Printer IP or host',
+      name: 'printer_host',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enter an IP address, host name, or a full ipp:// address.`
+  String get printer_host_help {
+    return Intl.message(
+      'Enter an IP address, host name, or a full ipp:// address.',
+      name: 'printer_host_help',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Port`
+  String get printer_port {
+    return Intl.message('Port', name: 'printer_port', desc: '', args: []);
+  }
+
+  /// `Printer path`
+  String get printer_path {
+    return Intl.message(
+      'Printer path',
+      name: 'printer_path',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Usually /ipp/print. Ignored when the host is a full URL.`
+  String get printer_path_help {
+    return Intl.message(
+      'Usually /ipp/print. Ignored when the host is a full URL.',
+      name: 'printer_path_help',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Print directly to the network printer`
+  String get printer_direct {
+    return Intl.message(
+      'Print directly to the network printer',
+      name: 'printer_direct',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `When supported, sends the PDF straight to the address above. Otherwise the system print dialog opens.`
+  String get printer_direct_desc {
+    return Intl.message(
+      'When supported, sends the PDF straight to the address above. Otherwise the system print dialog opens.',
+      name: 'printer_direct_desc',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Printer address`
+  String get printer_address {
+    return Intl.message(
+      'Printer address',
+      name: 'printer_address',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Test connection`
+  String get print_test_connection {
+    return Intl.message(
+      'Test connection',
+      name: 'print_test_connection',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Printer is reachable`
+  String get print_connection_ok {
+    return Intl.message(
+      'Printer is reachable',
+      name: 'print_connection_ok',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not reach the printer`
+  String get print_connection_failed {
+    return Intl.message(
+      'Could not reach the printer',
+      name: 'print_connection_failed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Find printers`
+  String get print_find_printers {
+    return Intl.message(
+      'Find printers',
+      name: 'print_find_printers',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No printers found`
+  String get print_no_printers {
+    return Intl.message(
+      'No printers found',
+      name: 'print_no_printers',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Choose a printer`
+  String get print_choose_printer {
+    return Intl.message(
+      'Choose a printer',
+      name: 'print_choose_printer',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Print settings saved`
+  String get print_settings_saved {
+    return Intl.message(
+      'Print settings saved',
+      name: 'print_settings_saved',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The invoice was saved, but printing failed`
+  String get print_invoice_failed {
+    return Intl.message(
+      'The invoice was saved, but printing failed',
+      name: 'print_invoice_failed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Invoice sent to the printer`
+  String get invoice_printed_successfully {
+    return Intl.message(
+      'Invoice sent to the printer',
+      name: 'invoice_printed_successfully',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Printing cancelled`
+  String get print_cancelled {
+    return Intl.message(
+      'Printing cancelled',
+      name: 'print_cancelled',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Reset print settings`
+  String get reset_print_settings {
+    return Intl.message(
+      'Reset print settings',
+      name: 'reset_print_settings',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enter the printer IP address or host name`
+  String get enter_printer_host {
+    return Intl.message(
+      'Enter the printer IP address or host name',
+      name: 'enter_printer_host',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enter a valid IP address, host name, or printer URL`
+  String get invalid_printer_host {
+    return Intl.message(
+      'Enter a valid IP address, host name, or printer URL',
+      name: 'invalid_printer_host',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enter a port between 1 and 65535`
+  String get invalid_printer_port {
+    return Intl.message(
+      'Enter a port between 1 and 65535',
+      name: 'invalid_printer_port',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enter the printer path`
+  String get enter_printer_path {
+    return Intl.message(
+      'Enter the printer path',
+      name: 'enter_printer_path',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The printer path must start with /`
+  String get invalid_printer_path {
+    return Intl.message(
+      'The printer path must start with /',
+      name: 'invalid_printer_path',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enter 1 to 99 copies`
+  String get invalid_print_copies {
+    return Intl.message(
+      'Enter 1 to 99 copies',
+      name: 'invalid_print_copies',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Paper size`
+  String get paper_size {
+    return Intl.message('Paper size', name: 'paper_size', desc: '', args: []);
+  }
+
+  /// `Orientation`
+  String get orientation {
+    return Intl.message('Orientation', name: 'orientation', desc: '', args: []);
+  }
+
+  /// `Portrait`
+  String get portrait {
+    return Intl.message('Portrait', name: 'portrait', desc: '', args: []);
+  }
+
+  /// `Landscape`
+  String get landscape {
+    return Intl.message('Landscape', name: 'landscape', desc: '', args: []);
+  }
+
+  /// `Copies`
+  String get copies {
+    return Intl.message('Copies', name: 'copies', desc: '', args: []);
+  }
+
+  /// `Print options`
+  String get print_options {
+    return Intl.message(
+      'Print options',
+      name: 'print_options',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Without direct printing, the system print dialog opens so you can pick the network printer.`
+  String get system_print_dialog_note {
+    return Intl.message(
+      'Without direct printing, the system print dialog opens so you can pick the network printer.',
+      name: 'system_print_dialog_note',
+      desc: '',
+      args: [],
+    );
+  }
 }
 
 class AppLocalizationDelegate extends LocalizationsDelegate<S> {

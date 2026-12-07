@@ -917,5 +917,87 @@ class MessageLookup extends MessageLookupByLibrary {
     "weight_required": MessageLookupByLibrary.simpleMessage("رجاء أدخل الوزن"),
     "yes": MessageLookupByLibrary.simpleMessage("نعم"),
     "yesterday": MessageLookupByLibrary.simpleMessage("أمس"),
+    "print": MessageLookupByLibrary.simpleMessage("طباعة"),
+    "print_invoice": MessageLookupByLibrary.simpleMessage("طباعة الفاتورة"),
+    "print_settings": MessageLookupByLibrary.simpleMessage("إعدادات الطباعة"),
+    "print_settings_desc": MessageLookupByLibrary.simpleMessage(
+      "الطابعة الشبكية والورق وخيارات الطباعة",
+    ),
+    "network_printer": MessageLookupByLibrary.simpleMessage("طابعة الشبكة"),
+    "printer_protocol": MessageLookupByLibrary.simpleMessage("البروتوكول"),
+    "printer_host": MessageLookupByLibrary.simpleMessage(
+      "عنوان IP أو اسم الطابعة",
+    ),
+    "printer_host_help": MessageLookupByLibrary.simpleMessage(
+      "أدخل عنوان IP أو اسم الطابعة أو عنوان ipp:// كاملًا.",
+    ),
+    "printer_port": MessageLookupByLibrary.simpleMessage("المنفذ"),
+    "printer_path": MessageLookupByLibrary.simpleMessage("مسار الطابعة"),
+    "printer_path_help": MessageLookupByLibrary.simpleMessage(
+      "عادةً /ipp/print. يُتجاهل عند إدخال عنوان كامل.",
+    ),
+    "printer_direct": MessageLookupByLibrary.simpleMessage(
+      "الطباعة مباشرة إلى طابعة الشبكة",
+    ),
+    "printer_direct_desc": MessageLookupByLibrary.simpleMessage(
+      "عند توفره، يُرسل ملف PDF مباشرة إلى العنوان أعلاه، وإلا تُفتح نافذة الطباعة في النظام.",
+    ),
+    "printer_address": MessageLookupByLibrary.simpleMessage("عنوان الطابعة"),
+    "print_test_connection": MessageLookupByLibrary.simpleMessage(
+      "اختبار الاتصال",
+    ),
+    "print_connection_ok": MessageLookupByLibrary.simpleMessage(
+      "الطابعة متاحة",
+    ),
+    "print_connection_failed": MessageLookupByLibrary.simpleMessage(
+      "تعذر الوصول إلى الطابعة",
+    ),
+    "print_find_printers": MessageLookupByLibrary.simpleMessage(
+      "البحث عن الطابعات",
+    ),
+    "print_no_printers": MessageLookupByLibrary.simpleMessage(
+      "لم يتم العثور على طابعات",
+    ),
+    "print_choose_printer": MessageLookupByLibrary.simpleMessage("اختر طابعة"),
+    "print_settings_saved": MessageLookupByLibrary.simpleMessage(
+      "تم حفظ إعدادات الطباعة",
+    ),
+    "print_invoice_failed": MessageLookupByLibrary.simpleMessage(
+      "تم حفظ الفاتورة ولكن فشلت الطباعة",
+    ),
+    "invoice_printed_successfully": MessageLookupByLibrary.simpleMessage(
+      "تم إرسال الفاتورة إلى الطابعة",
+    ),
+    "print_cancelled": MessageLookupByLibrary.simpleMessage("تم إلغاء الطباعة"),
+    "reset_print_settings": MessageLookupByLibrary.simpleMessage(
+      "إعادة ضبط إعدادات الطباعة",
+    ),
+    "enter_printer_host": MessageLookupByLibrary.simpleMessage(
+      "أدخل عنوان IP أو اسم الطابعة",
+    ),
+    "invalid_printer_host": MessageLookupByLibrary.simpleMessage(
+      "أدخل عنوان IP أو اسم طابعة أو رابط طابعة صالحًا",
+    ),
+    "invalid_printer_port": MessageLookupByLibrary.simpleMessage(
+      "أدخل منفذًا بين 1 و65535",
+    ),
+    "enter_printer_path": MessageLookupByLibrary.simpleMessage(
+      "أدخل مسار الطابعة",
+    ),
+    "invalid_printer_path": MessageLookupByLibrary.simpleMessage(
+      "يجب أن يبدأ مسار الطابعة بـ /",
+    ),
+    "invalid_print_copies": MessageLookupByLibrary.simpleMessage(
+      "أدخل عدد نسخ بين 1 و99",
+    ),
+    "paper_size": MessageLookupByLibrary.simpleMessage("حجم الورق"),
+    "orientation": MessageLookupByLibrary.simpleMessage("اتجاه الصفحة"),
+    "portrait": MessageLookupByLibrary.simpleMessage("عمودي"),
+    "landscape": MessageLookupByLibrary.simpleMessage("أفقي"),
+    "copies": MessageLookupByLibrary.simpleMessage("عدد النسخ"),
+    "print_options": MessageLookupByLibrary.simpleMessage("خيارات الطباعة"),
+    "system_print_dialog_note": MessageLookupByLibrary.simpleMessage(
+      "عند إيقاف الطباعة المباشرة، تُفتح نافذة الطباعة في النظام لاختيار طابعة الشبكة.",
+    ),
   };
 }

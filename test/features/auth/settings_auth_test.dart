@@ -62,6 +62,7 @@ void main() {
     await pumpSettings(tester, signedIn: false);
 
     expect(tile('Profile'), findsOneWidget);
+    expect(tile('Print settings'), findsOneWidget);
     expect(tile('Log out'), findsNothing);
     expect(find.text('a@b.co'), findsNothing);
     expect(tester.takeException(), isNull);

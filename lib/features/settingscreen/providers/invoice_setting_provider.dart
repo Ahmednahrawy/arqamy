@@ -9,9 +9,12 @@ import 'package:path/path.dart' as p;
 import 'package:arqamy/core/helpers/invoice_backup.dart';
 import 'package:arqamy/core/helpers/invoice_export_columns.dart';
 import 'package:arqamy/features/settingscreen/data/models/invoice_settings_snapshot.dart';
+import 'package:arqamy/features/settingscreen/data/models/print_settings.dart';
 
 class InvoiceSettingsProvider extends ChangeNotifier {
   static const String defaultLogoPath = 'assets/images/arqamy.png';
+  static const int defaultPrinterPort = 631;
+  static const String defaultPrinterPath = '/ipp/print';
   static const String _logoKey = 'logoPath';
   static const String _managerNameKey = 'managerName';
   static const String _managerPhoneKey = 'managerPhone';
@@ -25,6 +28,14 @@ class InvoiceSettingsProvider extends ChangeNotifier {
   static const String _showManufactureInvoiceKey = 'showManufactureInvoice';
   static const String _pdfColumnVisibilityKey = 'pdfColumnVisibility';
   static const String _excelColumnVisibilityKey = 'excelColumnVisibility';
+  static const String _printerHostKey = 'printerHost';
+  static const String _printerPortKey = 'printerPort';
+  static const String _printProtocolKey = 'printProtocol';
+  static const String _printerPathKey = 'printerPath';
+  static const String _printDirectKey = 'printDirect';
+  static const String _printPaperSizeKey = 'printPaperSize';
+  static const String _printOrientationKey = 'printOrientation';
+  static const String _printCopiesKey = 'printCopies';
 
   String _logoPath = defaultLogoPath;
   String _managerName = '';
@@ -41,6 +52,14 @@ class InvoiceSettingsProvider extends ChangeNotifier {
       InvoiceColumnVisibility.allVisible;
   InvoiceColumnVisibility _excelColumnVisibility =
       InvoiceColumnVisibility.allVisible;
+  String _printerHost = '';
+  int _printerPort = defaultPrinterPort;
+  PrintProtocol _printProtocol = PrintProtocol.ipp;
+  String _printerPath = defaultPrinterPath;
+  bool _printDirect = false;
+  PrintPaperSize _printPaperSize = PrintPaperSize.a4;
+  PrintOrientation _printOrientation = PrintOrientation.portrait;
+  int _printCopies = 1;
 
   String get logoPath => _logoPath;
   String get managerName => _managerName;
@@ -55,6 +74,30 @@ class InvoiceSettingsProvider extends ChangeNotifier {
   bool get showManufactureInvoice => _showManufactureInvoice;
   InvoiceColumnVisibility get pdfColumns => _pdfColumnVisibility;
   InvoiceColumnVisibility get excelColumns => _excelColumnVisibility;
+  String get printerHost => _printerHost;
+  int get printerPort => _printerPort;
+  PrintProtocol get printProtocol => _printProtocol;
+  String get printerPath => _printerPath;
+  bool get printDirect => _printDirect;
+  PrintPaperSize get printPaperSize => _printPaperSize;
+  PrintOrientation get printOrientation => _printOrientation;
+  int get printCopies => _printCopies;
+  bool get hasNetworkPrinter => _printerHost.trim().isNotEmpty;
+
+  /// The IPP/ipps address built from the saved printer settings.
+  ///
+  /// A full address pasted into the host field (for example from printer
+  /// discovery) is used unchanged.
+  String get printerUrl {
+    final host = _printerHost.trim();
+    if (host.isEmpty) return '';
+    if (host.contains('://') || host.startsWith(r'\\')) return host;
+    final path = _printerPath.trim();
+    final normalizedPath = path.isEmpty
+        ? ''
+        : (path.startsWith('/') ? path : '/$path');
+    return '${_printProtocol.name}://$host:$_printerPort$normalizedPath';
+  }
 
   InvoiceSettingsProvider() {
     loadSettings();
@@ -95,6 +138,23 @@ class InvoiceSettingsProvider extends ChangeNotifier {
     _excelColumnVisibility = InvoiceColumnVisibility.fromJson(
       _readString(prefs.get(_excelColumnVisibilityKey)),
     );
+    _printerHost = _readText(prefs.get(_printerHostKey));
+    _printerPort = _readPort(prefs.get(_printerPortKey));
+    _printProtocol = PrintProtocol.fromName(
+      prefs.get(_printProtocolKey),
+      PrintProtocol.ipp,
+    );
+    _printerPath = _readPath(prefs.get(_printerPathKey));
+    _printDirect = _readBool(prefs.get(_printDirectKey), false);
+    _printPaperSize = PrintPaperSize.fromName(
+      prefs.get(_printPaperSizeKey),
+      PrintPaperSize.a4,
+    );
+    _printOrientation = PrintOrientation.fromName(
+      prefs.get(_printOrientationKey),
+      PrintOrientation.portrait,
+    );
+    _printCopies = _readCopies(prefs.get(_printCopiesKey));
     notifyListeners();
   }
 
@@ -126,6 +186,14 @@ class InvoiceSettingsProvider extends ChangeNotifier {
     bool? showManufactureInvoice,
     InvoiceColumnVisibility? pdfColumnVisibility,
     InvoiceColumnVisibility? excelColumnVisibility,
+    String? printerHost,
+    int? printerPort,
+    PrintProtocol? printProtocol,
+    String? printerPath,
+    bool? printDirect,
+    PrintPaperSize? printPaperSize,
+    PrintOrientation? printOrientation,
+    int? printCopies,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     var changed = false;
@@ -223,6 +291,60 @@ class InvoiceSettingsProvider extends ChangeNotifier {
       );
       changed = true;
     }
+    if (printerHost != null) {
+      _printerHost = printerHost.trim();
+      await prefs.setString(_printerHostKey, _printerHost);
+      changed = true;
+    }
+    if (printerPort != null) {
+      if (printerPort < 1 || printerPort > 65535) {
+        throw ArgumentError.value(
+          printerPort,
+          'printerPort',
+          'must be between 1 and 65535',
+        );
+      }
+      _printerPort = printerPort;
+      await prefs.setInt(_printerPortKey, printerPort);
+      changed = true;
+    }
+    if (printProtocol != null) {
+      _printProtocol = printProtocol;
+      await prefs.setString(_printProtocolKey, printProtocol.name);
+      changed = true;
+    }
+    if (printerPath != null) {
+      _printerPath = _readPath(printerPath);
+      await prefs.setString(_printerPathKey, _printerPath);
+      changed = true;
+    }
+    if (printDirect != null) {
+      _printDirect = printDirect;
+      await prefs.setBool(_printDirectKey, printDirect);
+      changed = true;
+    }
+    if (printPaperSize != null) {
+      _printPaperSize = printPaperSize;
+      await prefs.setString(_printPaperSizeKey, printPaperSize.name);
+      changed = true;
+    }
+    if (printOrientation != null) {
+      _printOrientation = printOrientation;
+      await prefs.setString(_printOrientationKey, printOrientation.name);
+      changed = true;
+    }
+    if (printCopies != null) {
+      if (printCopies < 1 || printCopies > 99) {
+        throw ArgumentError.value(
+          printCopies,
+          'printCopies',
+          'must be between 1 and 99',
+        );
+      }
+      _printCopies = printCopies;
+      await prefs.setInt(_printCopiesKey, printCopies);
+      changed = true;
+    }
     if (changed) {
       notifyListeners();
     }
@@ -302,6 +424,20 @@ class InvoiceSettingsProvider extends ChangeNotifier {
   Future<void> resetToDefaults() =>
       applySnapshot(InvoiceSettingsSnapshot.defaults());
 
+  /// Restores the printer and paper options without touching invoice content.
+  Future<void> resetPrintSettings() async {
+    await updateSettings(
+      printerHost: '',
+      printerPort: defaultPrinterPort,
+      printProtocol: PrintProtocol.ipp,
+      printerPath: defaultPrinterPath,
+      printDirect: false,
+      printPaperSize: PrintPaperSize.a4,
+      printOrientation: PrintOrientation.portrait,
+      printCopies: 1,
+    );
+  }
+
   static String _readLogo(Object? raw) {
     if (raw is! String || raw.trim().isEmpty) return defaultLogoPath;
     if (raw.startsWith('assets/')) return raw;
@@ -323,6 +459,30 @@ class InvoiceSettingsProvider extends ChangeNotifier {
   static bool _readBool(Object? raw, bool fallback) {
     if (raw is! bool) return fallback;
     return raw;
+  }
+
+  static String _readText(Object? raw) {
+    if (raw is! String) return '';
+    return raw.trim();
+  }
+
+  static String _readPath(Object? raw) {
+    if (raw is! String) return defaultPrinterPath;
+    final path = raw.trim();
+    if (path.isEmpty) return defaultPrinterPath;
+    return path.startsWith('/') ? path : '/$path';
+  }
+
+  static int _readPort(Object? raw) {
+    final port = _readInt(raw, defaultPrinterPort);
+    if (port < 1 || port > 65535) return defaultPrinterPort;
+    return port;
+  }
+
+  static int _readCopies(Object? raw) {
+    final copies = _readInt(raw, 1);
+    if (copies < 1 || copies > 99) return 1;
+    return copies;
   }
 
   /// Decodes a JSON string saved by [updateSettings] into visibility data.
