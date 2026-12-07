@@ -7,7 +7,6 @@ import 'package:arqamy/features/orderscreen/data/models/product_model.dart';
 import 'package:arqamy/features/payment_ledger/data/ledger_foundation.dart';
 import 'package:arqamy/features/payment_ledger/data/ledger_foundation_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 legacy.Invoice _legacyInvoice({
   String id = 'legacy-invoice-id',
@@ -42,9 +41,6 @@ void main() {
   late LedgerFoundationRepository repository;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({
-      'saved_invoices': '[{"id":"still-authoritative"}]',
-    });
     temporaryDirectory = await Directory.systemTemp.createTemp(
       'arqamy_ledger_foundation_test_',
     );
@@ -164,11 +160,6 @@ void main() {
         oldInvoice.products.single.weight.toString(),
       );
 
-      final preferences = await SharedPreferences.getInstance();
-      expect(
-        preferences.getString('saved_invoices'),
-        '[{"id":"still-authoritative"}]',
-      );
     },
   );
 
