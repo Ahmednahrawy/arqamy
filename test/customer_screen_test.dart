@@ -1464,7 +1464,10 @@ void main() {
     expect(find.text('تأكيد الحذف'), findsNothing);
     expect(find.text('فاتورة #legacy-serial'), findsNothing);
     expect(provider.invoices, isEmpty);
-    final reloadedProvider = InvoiceProvider();
+    final reloadedProvider = InvoiceProvider.withStorageWriter(
+      storage.write,
+      invoiceStorageReader: storage.read,
+    );
     await reloadedProvider.loadInvoices();
     expect(reloadedProvider.invoices, isEmpty);
   });
