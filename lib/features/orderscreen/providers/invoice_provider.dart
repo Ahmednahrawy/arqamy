@@ -12,18 +12,27 @@ import 'package:flutter/foundation.dart';
 import 'package:arqamy/features/orderscreen/data/models/product_model.dart';
 import 'package:arqamy/features/data/models/product_stock.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:arqamy/features/orderscreen/data/repositories/invoice_repository.dart';
 
 class InvoiceProvider extends ChangeNotifier {
   InvoiceProvider()
-    : _invoiceStorageWriter = null,
+    : _invoiceRepository = null,
+      _invoiceStorageWriter = null,
+      _invoiceStorageReader = null;
+
+  InvoiceProvider.withRepository(InvoiceRepository repository)
+    : _invoiceRepository = repository,
+      _invoiceStorageWriter = null,
       _invoiceStorageReader = null;
 
   @visibleForTesting
   InvoiceProvider.withStorageWriter(
     this._invoiceStorageWriter, {
     Future<String?> Function()? invoiceStorageReader,
-  }) : _invoiceStorageReader = invoiceStorageReader;
+  }) : _invoiceRepository = null,
+       _invoiceStorageReader = invoiceStorageReader;
 
+  final InvoiceRepository? _invoiceRepository;
   final Future<bool> Function(String invoicesJson)? _invoiceStorageWriter;
   final Future<String?> Function()? _invoiceStorageReader;
   Future<void> _invoiceMutationQueue = Future<void>.value();
@@ -186,19 +195,29 @@ class InvoiceProvider extends ChangeNotifier {
   Future<void> saveInvoice(Invoice invoice) {
     return _withInvoiceMutationLock(() async {
       await _ensureInvoicesLoaded();
-      final updatedInvoices = List<Invoice>.of(_invoices);
       final index = _uniqueInvoiceIndex(invoice.id);
-      Invoice? previous;
-      if (index == -1) {
-        updatedInvoices.add(invoice);
+      final previous = index == -1 ? null : _invoices[index];
+      if (_invoiceRepository != null) {
+        if (previous == null) {
+          await _invoiceRepository.insert(invoice);
+        } else {
+          await _invoiceRepository.update(invoice);
+        }
       } else {
-        previous = updatedInvoices[index];
-        updatedInvoices[index] = invoice;
+        final updatedInvoices = List<Invoice>.of(_invoices);
+        if (index == -1) {
+          updatedInvoices.add(invoice);
+        } else {
+          updatedInvoices[index] = invoice;
+        }
+        await _saveInvoicesToStorage(updatedInvoices);
       }
-
-      await _saveInvoicesToStorage(updatedInvoices);
       await _applyInvoiceStockChanges(previous: [?previous], next: [invoice]);
-      _replaceInvoices(updatedInvoices);
+      if (index == -1) {
+        _invoices.add(invoice);
+      } else {
+        _invoices[index] = invoice;
+      }
       notifyListeners();
     });
   }
@@ -206,17 +225,20 @@ class InvoiceProvider extends ChangeNotifier {
   Future<void> updateInvoice(Invoice invoice) {
     return _withInvoiceMutationLock(() async {
       await _ensureInvoicesLoaded();
-      final updatedInvoices = List<Invoice>.of(_invoices);
       final index = _uniqueInvoiceIndex(invoice.id);
       if (index == -1) {
         throw StateError('Invoice ${invoice.id} was not found');
       }
-      final previous = updatedInvoices[index];
-      updatedInvoices[index] = invoice;
-
-      await _saveInvoicesToStorage(updatedInvoices);
+      final previous = _invoices[index];
+      if (_invoiceRepository != null) {
+        await _invoiceRepository.update(invoice);
+      } else {
+        final updatedInvoices = List<Invoice>.of(_invoices)
+          ..[index] = invoice;
+        await _saveInvoicesToStorage(updatedInvoices);
+      }
       await _applyInvoiceStockChanges(previous: [previous], next: [invoice]);
-      _replaceInvoices(updatedInvoices);
+      _invoices[index] = invoice;
       notifyListeners();
     });
   }
@@ -245,16 +267,18 @@ class InvoiceProvider extends ChangeNotifier {
   // Must only be called while holding _invoiceMutationQueue.
   Future<void> _loadInvoicesFromStorage() async {
     try {
-      final String? invoicesJson = _invoiceStorageReader != null
-          ? await _invoiceStorageReader()
-          : (await SharedPreferences.getInstance()).getString('saved_invoices');
-
-      if (invoicesJson != null) {
-        final List<dynamic> invoicesList = json.decode(invoicesJson);
-        final loadedInvoices = invoicesList
-            .map((invoiceJson) => Invoice.fromJson(invoiceJson))
-            .toList();
-        _replaceInvoices(loadedInvoices);
+      if (_invoiceRepository != null) {
+        _replaceInvoices(await _invoiceRepository.getAll());
+      } else {
+        final String? invoicesJson = _invoiceStorageReader != null
+            ? await _invoiceStorageReader()
+            : (await SharedPreferences.getInstance()).getString('saved_invoices');
+        if (invoicesJson != null) {
+          final List<dynamic> invoicesList = json.decode(invoicesJson);
+          _replaceInvoices(
+            invoicesList.map((invoiceJson) => Invoice.fromJson(invoiceJson)).toList(),
+          );
+        }
       }
       _invoicesLoaded = true;
       notifyListeners();
@@ -265,6 +289,9 @@ class InvoiceProvider extends ChangeNotifier {
   }
 
   Future<void> _saveInvoicesToStorage(List<Invoice> invoices) async {
+    if (_invoiceRepository != null) {
+      throw StateError('Bulk invoice persistence must use repository operations.');
+    }
     final invoicesJson = json.encode(
       invoices.map((invoice) => invoice.toJson()).toList(),
     );
@@ -347,17 +374,23 @@ class InvoiceProvider extends ChangeNotifier {
     }
     return _withInvoiceMutationLock(() async {
       await _ensureInvoicesLoaded();
+      if (_invoiceRepository != null) {
+        final linked = await _invoiceRepository.assignCustomerIds(customerIdByInvoiceId);
+        if (linked > 0) {
+          _replaceInvoices(await _invoiceRepository.getAll());
+          notifyListeners();
+        }
+        return linked;
+      }
       final occurrences = <String, int>{};
       for (final invoice in _invoices) {
         occurrences[invoice.id] = (occurrences[invoice.id] ?? 0) + 1;
       }
-
       var linked = 0;
       final updatedInvoices = <Invoice>[];
       for (final invoice in _invoices) {
         final customerId = customerIdByInvoiceId[invoice.id];
-        if (customerId == null ||
-            invoice.customerId != null ||
+        if (customerId == null || invoice.customerId != null ||
             occurrences[invoice.id]! > 1) {
           updatedInvoices.add(invoice);
           continue;
@@ -366,7 +399,6 @@ class InvoiceProvider extends ChangeNotifier {
         linked++;
       }
       if (linked == 0) return 0;
-
       await _saveInvoicesToStorage(updatedInvoices);
       _replaceInvoices(updatedInvoices);
       notifyListeners();
@@ -382,7 +414,11 @@ class InvoiceProvider extends ChangeNotifier {
 
       final deleted = _invoices[index];
       final updatedInvoices = List<Invoice>.of(_invoices)..removeAt(index);
-      await _saveInvoicesToStorage(updatedInvoices);
+      if (_invoiceRepository != null) {
+        await _invoiceRepository.delete(invoiceId);
+      } else {
+        await _saveInvoicesToStorage(updatedInvoices);
+      }
       await _applyInvoiceStockChanges(previous: [deleted]);
       _replaceInvoices(updatedInvoices);
       notifyListeners();
@@ -444,7 +480,17 @@ class InvoiceProvider extends ChangeNotifier {
         appliedInvoices.add(invoice);
       }
 
-      await _saveInvoicesToStorage(updatedInvoices);
+      if (_invoiceRepository != null) {
+        for (final invoice in appliedInvoices) {
+          if (replacedInvoices.any((saved) => saved.id == invoice.id)) {
+            await _invoiceRepository.update(invoice);
+          } else {
+            await _invoiceRepository.insert(invoice);
+          }
+        }
+      } else {
+        await _saveInvoicesToStorage(updatedInvoices);
+      }
       await _applyInvoiceStockChanges(
         previous: replacedInvoices,
         next: appliedInvoices,
