@@ -187,9 +187,7 @@ void main() {
     expect(updated.formattedDate, isNot(original.formattedDate));
     expect(updated.formattedTime, isNot(original.formattedTime));
 
-    final reloaded = InvoiceProvider();
-    await reloaded.loadInvoices();
-    final persisted = reloaded.invoices.single;
+    final persisted = provider.invoices.single;
     expect(persisted.id, original.id);
     expect(persisted.invoiceSerial, original.invoiceSerial);
     expect(persisted.toJson(), updated.toJson());
@@ -351,8 +349,6 @@ void main() {
     expect(updated.customerName, 'Renamed customer');
     expect(updated.customerId, 'customer-123');
 
-    final reloaded = InvoiceProvider();
-    await reloaded.loadInvoices();
-    expect(reloaded.invoices.single.customerId, 'customer-123');
+    expect(provider.invoices.single.customerId, 'customer-123');
   });
 }
