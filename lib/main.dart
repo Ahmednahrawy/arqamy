@@ -1,6 +1,9 @@
 import 'package:arqamy/config/google_sign_in_config.dart';
 import 'package:arqamy/config/routes/app_router.dart';
 import 'package:arqamy/core/providers/language.dart';
+import 'package:arqamy/core/database/app_database.dart';
+import 'package:arqamy/features/customerscreen/data/customer_linking_service.dart';
+import 'package:arqamy/features/orderscreen/data/repositories/invoice_repository.dart';
 import 'package:arqamy/features/auth/data/firebase_auth_repository.dart';
 import 'package:arqamy/features/auth/providers/auth_provider.dart';
 import 'package:arqamy/features/expensesscreen/providers/expenses_provider.dart';
@@ -51,7 +54,15 @@ Future<void> main() async {
     debugPrint('Theme preference loading error: $error');
   }
 
-  final invoiceProvider = InvoiceProvider();
+  final invoiceDatabase = await AppDatabase.open(
+    path: await CustomerLinkingService.ledgerDatabasePath(),
+  );
+  await invoiceDatabase.ensureInitialCurrency();
+  final invoiceRepository = DriftInvoiceRepository(
+    invoiceDatabase,
+    currencyCode: 'EGP',
+  );
+  final invoiceProvider = InvoiceProvider.withRepository(invoiceRepository);
   final invoiceSettings = InvoiceSettingsProvider();
   try {
     await invoiceSettings.loadSettings();
