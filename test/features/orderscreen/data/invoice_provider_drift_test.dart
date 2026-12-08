@@ -18,7 +18,9 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    directory = await Directory.systemTemp.createTemp('invoice_provider_drift_');
+    directory = await Directory.systemTemp.createTemp(
+      'invoice_provider_drift_',
+    );
     database = await AppDatabase.open(
       path: '${directory.path}${Platform.pathSeparator}arqamy.sqlite',
     );
@@ -86,9 +88,7 @@ void main() {
     final secondProvider = InvoiceProvider.withRepository(repository);
     await secondProvider.loadInvoices();
 
-    expect(secondProvider.invoices.map((item) => item.id), [
-      'drift-invoice-1',
-    ]);
+    expect(secondProvider.invoices.map((item) => item.id), ['drift-invoice-1']);
     expect(secondProvider.invoices.single.customerName, 'Drift customer');
   });
 
@@ -145,13 +145,10 @@ void main() {
       total: 20.01,
       weight: 2.001,
     );
-    final backup = InvoiceBackup.encode(
-      [
-        invoice(total: 30, paid: 5, price: 15),
-        invalidInvoice,
-      ],
-      exportedAt: DateTime.utc(2026, 12, 8),
-    );
+    final backup = InvoiceBackup.encode([
+      invoice(total: 30, paid: 5, price: 15),
+      invalidInvoice,
+    ], exportedAt: DateTime.utc(2026, 12, 8));
 
     await expectLater(
       provider.restoreBackup(backup),
@@ -166,18 +163,19 @@ void main() {
     expect(await database.select(database.invoiceLines).get(), hasLength(1));
   });
 
-  test('failed Drift writes do not publish an invoice in provider state', () async {
-    final provider = InvoiceProvider.withRepository(repository);
-    await provider.loadInvoices();
+  test(
+    'failed Drift writes do not publish an invoice in provider state',
+    () async {
+      final provider = InvoiceProvider.withRepository(repository);
+      await provider.loadInvoices();
 
-    await expectLater(
-      provider.saveInvoice(
-        invoice(total: 20, action: 'unsupported-action'),
-      ),
-      throwsA(anything),
-    );
+      await expectLater(
+        provider.saveInvoice(invoice(total: 20, action: 'unsupported-action')),
+        throwsA(anything),
+      );
 
-    expect(provider.invoices, isEmpty);
-    expect(await repository.getAll(), isEmpty);
-  });
+      expect(provider.invoices, isEmpty);
+      expect(await repository.getAll(), isEmpty);
+    },
+  );
 }

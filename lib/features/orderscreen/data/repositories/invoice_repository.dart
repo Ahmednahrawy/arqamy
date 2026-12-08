@@ -34,10 +34,12 @@ class InMemoryInvoiceRepository implements InvoiceRepository {
   final Map<String, model.Invoice> _invoices = {};
 
   @override
-  Future<List<model.Invoice>> getAll() async => List.unmodifiable(_invoices.values);
+  Future<List<model.Invoice>> getAll() async =>
+      List.unmodifiable(_invoices.values);
 
   @override
-  Future<model.Invoice?> getById(String invoiceId) async => _invoices[invoiceId];
+  Future<model.Invoice?> getById(String invoiceId) async =>
+      _invoices[invoiceId];
 
   @override
   Future<void> insert(model.Invoice invoice) async {
@@ -60,7 +62,9 @@ class InMemoryInvoiceRepository implements InvoiceRepository {
     final ids = <String>{};
     for (final invoice in invoices) {
       if (!ids.add(invoice.id)) {
-        throw ArgumentError('Invoice batch contains duplicate ID ${invoice.id}.');
+        throw ArgumentError(
+          'Invoice batch contains duplicate ID ${invoice.id}.',
+        );
       }
     }
     final updated = Map<String, model.Invoice>.of(_invoices);
@@ -203,7 +207,9 @@ class DriftInvoiceRepository implements InvoiceRepository {
     final ids = <String>{};
     for (final invoice in invoices) {
       if (!ids.add(invoice.id)) {
-        throw ArgumentError('Invoice batch contains duplicate ID ${invoice.id}.');
+        throw ArgumentError(
+          'Invoice batch contains duplicate ID ${invoice.id}.',
+        );
       }
     }
     await _database.transaction(() async {

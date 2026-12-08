@@ -233,8 +233,7 @@ class InvoiceProvider extends ChangeNotifier {
       if (_invoiceRepository != null) {
         await _invoiceRepository.update(invoice);
       } else {
-        final updatedInvoices = List<Invoice>.of(_invoices)
-          ..[index] = invoice;
+        final updatedInvoices = List<Invoice>.of(_invoices)..[index] = invoice;
         await _saveInvoicesToStorage(updatedInvoices);
       }
       await _applyInvoiceStockChanges(previous: [previous], next: [invoice]);
@@ -294,7 +293,9 @@ class InvoiceProvider extends ChangeNotifier {
 
   Future<void> _saveInvoicesToStorage(List<Invoice> invoices) async {
     if (_invoiceRepository != null) {
-      throw StateError('Bulk invoice persistence must use repository operations.');
+      throw StateError(
+        'Bulk invoice persistence must use repository operations.',
+      );
     }
     final invoicesJson = json.encode(
       invoices.map((invoice) => invoice.toJson()).toList(),
@@ -378,7 +379,9 @@ class InvoiceProvider extends ChangeNotifier {
     return _withInvoiceMutationLock(() async {
       await _ensureInvoicesLoaded();
       if (_invoiceRepository != null) {
-        final linked = await _invoiceRepository.assignCustomerIds(customerIdByInvoiceId);
+        final linked = await _invoiceRepository.assignCustomerIds(
+          customerIdByInvoiceId,
+        );
         if (linked > 0) {
           _replaceInvoices(await _invoiceRepository.getAll());
           notifyListeners();
@@ -393,7 +396,8 @@ class InvoiceProvider extends ChangeNotifier {
       final updatedInvoices = <Invoice>[];
       for (final invoice in _invoices) {
         final customerId = customerIdByInvoiceId[invoice.id];
-        if (customerId == null || invoice.customerId != null ||
+        if (customerId == null ||
+            invoice.customerId != null ||
             occurrences[invoice.id]! > 1) {
           updatedInvoices.add(invoice);
           continue;

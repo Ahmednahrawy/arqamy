@@ -159,7 +159,6 @@ void main() {
         savedLines.single.quantityDecimal,
         oldInvoice.products.single.weight.toString(),
       );
-
     },
   );
 

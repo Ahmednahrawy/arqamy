@@ -30,8 +30,10 @@ class _CustomerScreenStorage {
       failNextWrite = false;
       throw StateError('storage unavailable');
     }
-    return (await SharedPreferences.getInstance())
-        .setString('saved_invoices', json);
+    return (await SharedPreferences.getInstance()).setString(
+      'saved_invoices',
+      json,
+    );
   }
 }
 
@@ -50,7 +52,8 @@ Invoice _invoice({
   return Invoice(
     id: id,
     customerName: customerName,
-    products: products ??
+    products:
+        products ??
         [
           Product(
             name: 'Rice',
@@ -88,9 +91,7 @@ Widget _customerScreen(
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: S.delegate.supportedLocales,
-      home: const ScaffoldMessenger(
-        child: CustomerScreen(),
-      ),
+      home: const ScaffoldMessenger(child: CustomerScreen()),
     ),
   );
 }
@@ -138,18 +139,18 @@ Future<void> _selectInvoiceDateRange(
   await tester.pumpAndSettle();
   final picker = find.byType(DateRangePickerDialog);
   await tester.tap(
-    find.descendant(
-      of: picker,
-      matching: find.byIcon(Icons.edit_outlined),
-    ),
+    find.descendant(of: picker, matching: find.byIcon(Icons.edit_outlined)),
   );
   await tester.pumpAndSettle();
 
-  final dateFields =
-      find.descendant(of: picker, matching: find.byType(TextField));
+  final dateFields = find.descendant(
+    of: picker,
+    matching: find.byType(TextField),
+  );
   expect(dateFields, findsNWidgets(2));
-  final localizations =
-      MaterialLocalizations.of(tester.element(dateFields.first));
+  final localizations = MaterialLocalizations.of(
+    tester.element(dateFields.first),
+  );
   await tester.enterText(
     dateFields.at(0),
     localizations.formatCompactDate(start),
@@ -175,8 +176,9 @@ Future<void> _clearInvoiceDateRange(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('post-edit reload failure is reported after successful edit',
-      (tester) async {
+  testWidgets('post-edit reload failure is reported after successful edit', (
+    tester,
+  ) async {
     _useTallViewport(tester);
     SharedPreferences.setMockInitialValues({});
     final storage = _CustomerScreenStorage();
@@ -216,8 +218,9 @@ void main() {
     expect(find.textContaining('storage unavailable'), findsOneWidget);
   });
 
-  testWidgets('delete persistence failure reports error and keeps invoice',
-      (tester) async {
+  testWidgets('delete persistence failure reports error and keeps invoice', (
+    tester,
+  ) async {
     _useTallViewport(tester);
     SharedPreferences.setMockInitialValues({});
     final storage = _CustomerScreenStorage();
@@ -246,15 +249,13 @@ void main() {
     expect(find.text('تأكيد الحذف'), findsOneWidget);
     expect(find.text('فاتورة #legacy-serial'), findsOneWidget);
     expect(provider.invoices.single.id, 'legacy-id');
-    expect(
-      find.textContaining('تعذر حذف الفاتورة'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('تعذر حذف الفاتورة'), findsOneWidget);
     expect(find.textContaining('storage unavailable'), findsOneWidget);
   });
 
-  testWidgets('editing customer and action refreshes history and summary',
-      (tester) async {
+  testWidgets('editing customer and action refreshes history and summary', (
+    tester,
+  ) async {
     _useTallViewport(tester);
     SharedPreferences.setMockInitialValues({});
     final provider = InvoiceProvider();
@@ -322,349 +323,345 @@ void main() {
   });
 
   testWidgets(
-      'storage summary aggregates paid and unpaid invoices without changing '
-      'purchase and sales totals', (tester) async {
-    _useTallViewport(tester);
-    SharedPreferences.setMockInitialValues({});
-    final provider = InvoiceProvider();
-    await provider.saveInvoice(
-      _invoice(
-        id: 'storage-paid',
-        action: 'تخزين',
-        totalCost: 120,
-        paid: 120,
-        rest: 0,
-        products: [
-          Product(
-            name: 'Rice',
-            weight: 10,
-            packageWeight: 1,
-            numberPackage: 2,
-            price: 5,
-          ),
-          Product(
-            name: 'Beans',
-            weight: 5,
-            packageWeight: 0,
-            numberPackage: 0,
-            price: 8,
-          ),
-        ],
-      ),
-    );
-    await provider.saveInvoice(
-      _invoice(
-        id: 'storage-unpaid',
-        action: 'تخزين',
-        totalCost: 60,
-        paid: 0,
-        rest: 60,
-        products: [
-          Product(
-            name: 'Oil',
-            weight: 20,
-            packageWeight: 2,
-            numberPackage: 3,
-            price: 6,
-          ),
-        ],
-      ),
-    );
-    await provider.saveInvoice(
-      _invoice(
-        id: 'purchase',
-        action: 'شراء',
-        totalCost: 100,
-        rest: 100,
-        products: const [],
-      ),
-    );
-    await provider.saveInvoice(
-      _invoice(
-        id: 'sale',
-        action: 'بيع',
-        totalCost: 30,
-        rest: 30,
-        products: const [],
-      ),
-    );
-    await provider.saveInvoice(
-      _invoice(
-        id: 'another-customer-storage',
-        customerName: 'Supplier',
-        action: 'تخزين',
-        totalCost: 900,
-        rest: 900,
-        products: const [],
-      ),
-    );
+    'storage summary aggregates paid and unpaid invoices without changing '
+    'purchase and sales totals',
+    (tester) async {
+      _useTallViewport(tester);
+      SharedPreferences.setMockInitialValues({});
+      final provider = InvoiceProvider();
+      await provider.saveInvoice(
+        _invoice(
+          id: 'storage-paid',
+          action: 'تخزين',
+          totalCost: 120,
+          paid: 120,
+          rest: 0,
+          products: [
+            Product(
+              name: 'Rice',
+              weight: 10,
+              packageWeight: 1,
+              numberPackage: 2,
+              price: 5,
+            ),
+            Product(
+              name: 'Beans',
+              weight: 5,
+              packageWeight: 0,
+              numberPackage: 0,
+              price: 8,
+            ),
+          ],
+        ),
+      );
+      await provider.saveInvoice(
+        _invoice(
+          id: 'storage-unpaid',
+          action: 'تخزين',
+          totalCost: 60,
+          paid: 0,
+          rest: 60,
+          products: [
+            Product(
+              name: 'Oil',
+              weight: 20,
+              packageWeight: 2,
+              numberPackage: 3,
+              price: 6,
+            ),
+          ],
+        ),
+      );
+      await provider.saveInvoice(
+        _invoice(
+          id: 'purchase',
+          action: 'شراء',
+          totalCost: 100,
+          rest: 100,
+          products: const [],
+        ),
+      );
+      await provider.saveInvoice(
+        _invoice(
+          id: 'sale',
+          action: 'بيع',
+          totalCost: 30,
+          rest: 30,
+          products: const [],
+        ),
+      );
+      await provider.saveInvoice(
+        _invoice(
+          id: 'another-customer-storage',
+          customerName: 'Supplier',
+          action: 'تخزين',
+          totalCost: 900,
+          rest: 900,
+          products: const [],
+        ),
+      );
 
-    await tester.pumpWidget(_customerScreen(provider));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField), 'Customer');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(_customerScreen(provider));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField), 'Customer');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
 
-    final storageSummary = find.byKey(
-      const ValueKey('customer-storage-summary'),
-    );
-    expect(
-      find.descendant(
-        of: storageSummary,
-        matching: find.text('180.00 ج.م'),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: storageSummary,
-        matching: find.text('27.00 كجم'),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: storageSummary,
-        matching: find.text('2'),
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('100.00 ج.م'), findsNWidgets(3));
-    expect(find.text('30.00 ج.م'), findsNWidgets(3));
-    expect(find.text('70.00 ج.م'), findsOneWidget);
-  });
+      final storageSummary = find.byKey(
+        const ValueKey('customer-storage-summary'),
+      );
+      expect(
+        find.descendant(of: storageSummary, matching: find.text('180.00 ج.م')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: storageSummary, matching: find.text('27.00 كجم')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: storageSummary, matching: find.text('2')),
+        findsOneWidget,
+      );
+      expect(find.text('100.00 ج.م'), findsNWidgets(3));
+      expect(find.text('30.00 ج.م'), findsNWidgets(3));
+      expect(find.text('70.00 ج.م'), findsOneWidget);
+    },
+  );
 
   testWidgets(
-      'provider updates refresh selected customer history and summaries',
-      (tester) async {
-    _useTallViewport(tester);
-    SharedPreferences.setMockInitialValues({});
-    final provider = InvoiceProvider();
-    final original = _invoice(
-      id: 'tracked-invoice',
-      customerName: 'Customer',
-      action: 'تخزين',
-      totalCost: 20,
-      rest: 20,
-      products: [
-        Product(
-          name: 'Rice',
-          weight: 2,
-          packageWeight: 0,
-          numberPackage: 0,
-          price: 10,
-        ),
-      ],
-    );
-    await provider.saveInvoice(original);
-
-    await tester.pumpWidget(_customerScreen(provider));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField), 'Customer');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
-
-    expect(find.text('فاتورة #legacy-serial'), findsOneWidget);
-    final storageSummary = find.byKey(
-      const ValueKey('customer-storage-summary'),
-    );
-    expect(
-      find.descendant(of: storageSummary, matching: find.text('20.00 ج.م')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: storageSummary, matching: find.text('2.00 كجم')),
-      findsOneWidget,
-    );
-
-    await provider.updateInvoice(
-      _invoice(
-        id: original.id,
+    'provider updates refresh selected customer history and summaries',
+    (tester) async {
+      _useTallViewport(tester);
+      SharedPreferences.setMockInitialValues({});
+      final provider = InvoiceProvider();
+      final original = _invoice(
+        id: 'tracked-invoice',
         customerName: 'Customer',
-        action: 'بيع',
-        totalCost: 30,
-        rest: 30,
+        action: 'تخزين',
+        totalCost: 20,
+        rest: 20,
         products: [
           Product(
             name: 'Rice',
-            weight: 3,
+            weight: 2,
             packageWeight: 0,
             numberPackage: 0,
             price: 10,
           ),
         ],
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await provider.saveInvoice(original);
 
-    expect(find.text('فاتورة #legacy-serial'), findsOneWidget);
-    expect(find.text('30.00 ج.م'), findsNWidgets(4));
-    expect(
-      find.descendant(of: storageSummary, matching: find.text('0.00 ج.م')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: storageSummary, matching: find.text('0.00 كجم')),
-      findsOneWidget,
-    );
+      await tester.pumpWidget(_customerScreen(provider));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField), 'Customer');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
 
-    await provider.updateInvoice(
-      _invoice(
-        id: original.id,
-        customerName: 'Customer Two',
-        action: 'تخزين',
-        totalCost: 45,
-        rest: 45,
-        products: [
-          Product(
-            name: 'Rice',
-            weight: 5,
-            packageWeight: 0,
-            numberPackage: 0,
-            price: 9,
-          ),
-        ],
-      ),
-    );
-    await tester.pumpAndSettle();
+      expect(find.text('فاتورة #legacy-serial'), findsOneWidget);
+      final storageSummary = find.byKey(
+        const ValueKey('customer-storage-summary'),
+      );
+      expect(
+        find.descendant(of: storageSummary, matching: find.text('20.00 ج.م')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: storageSummary, matching: find.text('2.00 كجم')),
+        findsOneWidget,
+      );
 
-    expect(find.text('فاتورة #legacy-serial'), findsNothing);
-    expect(
-      find.descendant(of: storageSummary, matching: find.text('0.00 ج.م')),
-      findsOneWidget,
-    );
+      await provider.updateInvoice(
+        _invoice(
+          id: original.id,
+          customerName: 'Customer',
+          action: 'بيع',
+          totalCost: 30,
+          rest: 30,
+          products: [
+            Product(
+              name: 'Rice',
+              weight: 3,
+              packageWeight: 0,
+              numberPackage: 0,
+              price: 10,
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextFormField), 'Customer Two');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
+      expect(find.text('فاتورة #legacy-serial'), findsOneWidget);
+      expect(find.text('30.00 ج.م'), findsNWidgets(4));
+      expect(
+        find.descendant(of: storageSummary, matching: find.text('0.00 ج.م')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: storageSummary, matching: find.text('0.00 كجم')),
+        findsOneWidget,
+      );
 
-    expect(find.text('فاتورة #legacy-serial'), findsOneWidget);
-    expect(find.text('45.00 ج.م'), findsNWidgets(3));
-    expect(
-      find.descendant(of: storageSummary, matching: find.text('45.00 ج.م')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: storageSummary, matching: find.text('5.00 كجم')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: storageSummary, matching: find.text('1')),
-      findsOneWidget,
-    );
-    expect(find.text('الحساب متوازن'), findsOneWidget);
-    expect(provider.invoices.single.id, original.id);
-    expect(provider.invoices.single.invoiceSerial, original.invoiceSerial);
-  });
+      await provider.updateInvoice(
+        _invoice(
+          id: original.id,
+          customerName: 'Customer Two',
+          action: 'تخزين',
+          totalCost: 45,
+          rest: 45,
+          products: [
+            Product(
+              name: 'Rice',
+              weight: 5,
+              packageWeight: 0,
+              numberPackage: 0,
+              price: 9,
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('فاتورة #legacy-serial'), findsNothing);
+      expect(
+        find.descendant(of: storageSummary, matching: find.text('0.00 ج.م')),
+        findsOneWidget,
+      );
+
+      await tester.enterText(find.byType(TextFormField), 'Customer Two');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      expect(find.text('فاتورة #legacy-serial'), findsOneWidget);
+      expect(find.text('45.00 ج.م'), findsNWidgets(3));
+      expect(
+        find.descendant(of: storageSummary, matching: find.text('45.00 ج.م')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: storageSummary, matching: find.text('5.00 كجم')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: storageSummary, matching: find.text('1')),
+        findsOneWidget,
+      );
+      expect(find.text('الحساب متوازن'), findsOneWidget);
+      expect(provider.invoices.single.id, original.id);
+      expect(provider.invoices.single.invoiceSerial, original.invoiceSerial);
+    },
+  );
 
   testWidgets(
-      'recent invoices are visible and searchable before selecting a customer',
-      (tester) async {
-    _useTallViewport(tester);
-    SharedPreferences.setMockInitialValues({});
-    final provider = InvoiceProvider();
-    final firstInvoice = _invoice(
-      id: 'recent-first',
-      customerName: 'Customer Alpha',
-      invoiceSerial: 'REC-001',
-      products: [
-        Product(
-          name: 'Brown Rice',
-          weight: 2,
-          packageWeight: 0,
-          numberPackage: 0,
-          price: 10,
-        ),
-      ],
-    );
-    final secondInvoice = _invoice(
-      id: 'recent-second',
-      customerName: 'Supplier Beta',
-      invoiceSerial: 'REC-002',
-      products: [
-        Product(
-          name: 'Oats',
-          weight: 1,
-          packageWeight: 0,
-          numberPackage: 0,
-          price: 15,
-        ),
-      ],
-    );
-    await provider.saveInvoice(firstInvoice);
-    await provider.saveInvoice(secondInvoice);
-
-    await tester.pumpWidget(
-      _customerScreen(provider, locale: const Locale('en')),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('Recent invoices'), findsOneWidget);
-    expect(find.text('Search by serial, product or customer'), findsOneWidget);
-    expect(find.text('Invoice #REC-001'), findsOneWidget);
-    expect(find.text('Invoice #REC-002'), findsOneWidget);
-    expect(find.text('Customer name: Customer Alpha'), findsOneWidget);
-    expect(find.text('Customer name: Supplier Beta'), findsOneWidget);
-    expect(
-      tester.getTopLeft(find.text('Invoice #REC-002')).dy,
-      lessThan(tester.getTopLeft(find.text('Invoice #REC-001')).dy),
-    );
-
-    final searchField = find.byKey(const ValueKey('customer-invoice-search'));
-    await tester.enterText(searchField, 'supplier beta');
-    await tester.pumpAndSettle();
-    expect(find.text('Invoice #REC-002'), findsOneWidget);
-    expect(find.text('Invoice #REC-001'), findsNothing);
-
-    await tester.tap(find.byKey(const ValueKey('clear-invoice-search')));
-    await tester.pumpAndSettle();
-    await tester.enterText(searchField, 'brown rice');
-    await tester.pumpAndSettle();
-    expect(find.text('Invoice #REC-001'), findsOneWidget);
-    expect(find.text('Invoice #REC-002'), findsNothing);
-
-    await tester.enterText(searchField, 'Oats');
-    await tester.pumpAndSettle();
-    expect(find.text('Invoice #REC-002'), findsOneWidget);
-    expect(find.text('Invoice #REC-001'), findsNothing);
-
-    await provider.updateInvoice(
-      _invoice(
-        id: secondInvoice.id,
-        customerName: 'Supplier Beta',
-        invoiceSerial: secondInvoice.invoiceSerial,
+    'recent invoices are visible and searchable before selecting a customer',
+    (tester) async {
+      _useTallViewport(tester);
+      SharedPreferences.setMockInitialValues({});
+      final provider = InvoiceProvider();
+      final firstInvoice = _invoice(
+        id: 'recent-first',
+        customerName: 'Customer Alpha',
+        invoiceSerial: 'REC-001',
         products: [
           Product(
             name: 'Brown Rice',
-            weight: 3,
+            weight: 2,
             packageWeight: 0,
             numberPackage: 0,
-            price: 12,
+            price: 10,
           ),
         ],
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('No invoices match your search'), findsOneWidget);
+      );
+      final secondInvoice = _invoice(
+        id: 'recent-second',
+        customerName: 'Supplier Beta',
+        invoiceSerial: 'REC-002',
+        products: [
+          Product(
+            name: 'Oats',
+            weight: 1,
+            packageWeight: 0,
+            numberPackage: 0,
+            price: 15,
+          ),
+        ],
+      );
+      await provider.saveInvoice(firstInvoice);
+      await provider.saveInvoice(secondInvoice);
 
-    await tester.enterText(searchField, 'Brown Rice');
-    await tester.pumpAndSettle();
-    expect(find.text('Invoice #REC-002'), findsOneWidget);
-    expect(find.text('Invoice #REC-001'), findsOneWidget);
+      await tester.pumpWidget(
+        _customerScreen(provider, locale: const Locale('en')),
+      );
+      await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextFormField), 'Customer Alpha');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
-    expect(find.text('Invoice #REC-001'), findsOneWidget);
-    expect(find.text('Invoice #REC-002'), findsNothing);
-    expect(
-      tester.widget<TextField>(searchField).controller!.text,
-      isEmpty,
-    );
-  });
+      expect(find.text('Recent invoices'), findsOneWidget);
+      expect(
+        find.text('Search by serial, product or customer'),
+        findsOneWidget,
+      );
+      expect(find.text('Invoice #REC-001'), findsOneWidget);
+      expect(find.text('Invoice #REC-002'), findsOneWidget);
+      expect(find.text('Customer name: Customer Alpha'), findsOneWidget);
+      expect(find.text('Customer name: Supplier Beta'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Invoice #REC-002')).dy,
+        lessThan(tester.getTopLeft(find.text('Invoice #REC-001')).dy),
+      );
 
-  testWidgets('customer history scrolls without overflow above the keyboard',
-      (tester) async {
+      final searchField = find.byKey(const ValueKey('customer-invoice-search'));
+      await tester.enterText(searchField, 'supplier beta');
+      await tester.pumpAndSettle();
+      expect(find.text('Invoice #REC-002'), findsOneWidget);
+      expect(find.text('Invoice #REC-001'), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('clear-invoice-search')));
+      await tester.pumpAndSettle();
+      await tester.enterText(searchField, 'brown rice');
+      await tester.pumpAndSettle();
+      expect(find.text('Invoice #REC-001'), findsOneWidget);
+      expect(find.text('Invoice #REC-002'), findsNothing);
+
+      await tester.enterText(searchField, 'Oats');
+      await tester.pumpAndSettle();
+      expect(find.text('Invoice #REC-002'), findsOneWidget);
+      expect(find.text('Invoice #REC-001'), findsNothing);
+
+      await provider.updateInvoice(
+        _invoice(
+          id: secondInvoice.id,
+          customerName: 'Supplier Beta',
+          invoiceSerial: secondInvoice.invoiceSerial,
+          products: [
+            Product(
+              name: 'Brown Rice',
+              weight: 3,
+              packageWeight: 0,
+              numberPackage: 0,
+              price: 12,
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('No invoices match your search'), findsOneWidget);
+
+      await tester.enterText(searchField, 'Brown Rice');
+      await tester.pumpAndSettle();
+      expect(find.text('Invoice #REC-002'), findsOneWidget);
+      expect(find.text('Invoice #REC-001'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextFormField), 'Customer Alpha');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.text('Invoice #REC-001'), findsOneWidget);
+      expect(find.text('Invoice #REC-002'), findsNothing);
+      expect(tester.widget<TextField>(searchField).controller!.text, isEmpty);
+    },
+  );
+
+  testWidgets('customer history scrolls without overflow above the keyboard', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -696,107 +693,109 @@ void main() {
   });
 
   testWidgets(
-      'invoice search matches serial and normalized product names and clears',
-      (tester) async {
-    _useTallViewport(tester);
-    SharedPreferences.setMockInitialValues({});
-    final provider = InvoiceProvider();
-    await provider.saveInvoice(
-      _invoice(
-        id: 'customer-one-1',
-        invoiceSerial: 'SER-001',
-        products: [
-          Product(
-            name: 'Brown Rice',
-            weight: 2,
-            packageWeight: 0,
-            numberPackage: 0,
-            price: 10,
-          ),
-        ],
-      ),
-    );
-    await provider.saveInvoice(
-      _invoice(
-        id: 'customer-one-2',
-        invoiceSerial: 'SER-002',
-        products: [
-          Product(
-            name: 'Oats',
-            weight: 1,
-            packageWeight: 0,
-            numberPackage: 0,
-            price: 15,
-          ),
-        ],
-      ),
-    );
-    await provider.saveInvoice(
-      _invoice(
-        id: 'customer-two',
-        customerName: 'Customer Two',
-        invoiceSerial: 'SER-003',
-        products: [
-          Product(
-            name: 'Brown Rice',
-            weight: 3,
-            packageWeight: 0,
-            numberPackage: 0,
-            price: 12,
-          ),
-        ],
-      ),
-    );
+    'invoice search matches serial and normalized product names and clears',
+    (tester) async {
+      _useTallViewport(tester);
+      SharedPreferences.setMockInitialValues({});
+      final provider = InvoiceProvider();
+      await provider.saveInvoice(
+        _invoice(
+          id: 'customer-one-1',
+          invoiceSerial: 'SER-001',
+          products: [
+            Product(
+              name: 'Brown Rice',
+              weight: 2,
+              packageWeight: 0,
+              numberPackage: 0,
+              price: 10,
+            ),
+          ],
+        ),
+      );
+      await provider.saveInvoice(
+        _invoice(
+          id: 'customer-one-2',
+          invoiceSerial: 'SER-002',
+          products: [
+            Product(
+              name: 'Oats',
+              weight: 1,
+              packageWeight: 0,
+              numberPackage: 0,
+              price: 15,
+            ),
+          ],
+        ),
+      );
+      await provider.saveInvoice(
+        _invoice(
+          id: 'customer-two',
+          customerName: 'Customer Two',
+          invoiceSerial: 'SER-003',
+          products: [
+            Product(
+              name: 'Brown Rice',
+              weight: 3,
+              packageWeight: 0,
+              numberPackage: 0,
+              price: 12,
+            ),
+          ],
+        ),
+      );
 
-    await tester.pumpWidget(_customerScreen(provider));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField), 'Customer');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(_customerScreen(provider));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField), 'Customer');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
 
-    expect(find.text('فاتورة #SER-001'), findsOneWidget);
-    expect(find.text('فاتورة #SER-002'), findsOneWidget);
-    expect(find.text('فاتورة #SER-003'), findsNothing);
+      expect(find.text('فاتورة #SER-001'), findsOneWidget);
+      expect(find.text('فاتورة #SER-002'), findsOneWidget);
+      expect(find.text('فاتورة #SER-003'), findsNothing);
 
-    final searchField = find.byKey(const ValueKey('customer-invoice-search'));
-    await tester.enterText(searchField, '  ser-002  ');
-    await tester.pumpAndSettle();
-    expect(find.text('فاتورة #SER-002'), findsOneWidget);
-    expect(find.text('فاتورة #SER-001'), findsNothing);
-    expect(find.text('فاتورة #SER-003'), findsNothing);
+      final searchField = find.byKey(const ValueKey('customer-invoice-search'));
+      await tester.enterText(searchField, '  ser-002  ');
+      await tester.pumpAndSettle();
+      expect(find.text('فاتورة #SER-002'), findsOneWidget);
+      expect(find.text('فاتورة #SER-001'), findsNothing);
+      expect(find.text('فاتورة #SER-003'), findsNothing);
 
-    await tester.tap(find.byKey(const ValueKey('clear-invoice-search')));
-    await tester.pumpAndSettle();
-    expect(find.text('فاتورة #SER-001'), findsOneWidget);
-    expect(find.text('فاتورة #SER-002'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('clear-invoice-search')));
+      await tester.pumpAndSettle();
+      expect(find.text('فاتورة #SER-001'), findsOneWidget);
+      expect(find.text('فاتورة #SER-002'), findsOneWidget);
 
-    await tester.enterText(searchField, '  bRoWn    rice  ');
-    await tester.pumpAndSettle();
-    expect(find.text('فاتورة #SER-001'), findsOneWidget);
-    expect(find.text('فاتورة #SER-002'), findsNothing);
-    expect(find.text('فاتورة #SER-003'), findsNothing);
+      await tester.enterText(searchField, '  bRoWn    rice  ');
+      await tester.pumpAndSettle();
+      expect(find.text('فاتورة #SER-001'), findsOneWidget);
+      expect(find.text('فاتورة #SER-002'), findsNothing);
+      expect(find.text('فاتورة #SER-003'), findsNothing);
 
-    await tester.enterText(searchField, 'SER-003');
-    await tester.pumpAndSettle();
-    expect(find.text('لا توجد فواتير تطابق البحث'), findsOneWidget);
-    expect(find.text('فاتورة #SER-003'), findsNothing);
+      await tester.enterText(searchField, 'SER-003');
+      await tester.pumpAndSettle();
+      expect(find.text('لا توجد فواتير تطابق البحث'), findsOneWidget);
+      expect(find.text('فاتورة #SER-003'), findsNothing);
 
-    await tester.tap(find.byKey(const ValueKey('clear-invoice-search')));
-    await tester.pumpAndSettle();
-    expect(find.text('فاتورة #SER-001'), findsOneWidget);
-    expect(find.text('فاتورة #SER-002'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('clear-invoice-search')));
+      await tester.pumpAndSettle();
+      expect(find.text('فاتورة #SER-001'), findsOneWidget);
+      expect(find.text('فاتورة #SER-002'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextFormField), 'Customer Two');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
-    expect(find.text('فاتورة #SER-003'), findsOneWidget);
-    expect(find.text('فاتورة #SER-001'), findsNothing);
-    expect(find.text('فاتورة #SER-002'), findsNothing);
-    expect(find.text('Clear search'), findsNothing);
-  });
+      await tester.enterText(find.byType(TextFormField), 'Customer Two');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.text('فاتورة #SER-003'), findsOneWidget);
+      expect(find.text('فاتورة #SER-001'), findsNothing);
+      expect(find.text('فاتورة #SER-002'), findsNothing);
+      expect(find.text('Clear search'), findsNothing);
+    },
+  );
 
-  testWidgets('invoice search empty state is localized in English',
-      (tester) async {
+  testWidgets('invoice search empty state is localized in English', (
+    tester,
+  ) async {
     _useTallViewport(tester);
     SharedPreferences.setMockInitialValues({});
     final provider = InvoiceProvider();
@@ -812,10 +811,7 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
 
-    expect(
-      find.text('Search by serial or product name'),
-      findsOneWidget,
-    );
+    expect(find.text('Search by serial or product name'), findsOneWidget);
     expect(find.text('Invoice type'), findsNothing);
     expect(find.text('Payment status'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('show-invoice-filters')));
@@ -837,8 +833,9 @@ void main() {
     expect(find.text('Invoice #SER-EN'), findsOneWidget);
   });
 
-  testWidgets('invoice search results reflect provider updates',
-      (tester) async {
+  testWidgets('invoice search results reflect provider updates', (
+    tester,
+  ) async {
     _useTallViewport(tester);
     SharedPreferences.setMockInitialValues({});
     final provider = InvoiceProvider();
@@ -905,8 +902,9 @@ void main() {
     expect(find.text('فاتورة #SER-UPDATE'), findsOneWidget);
   });
 
-  testWidgets('invoice action filters preserve unknown actions under All',
-      (tester) async {
+  testWidgets('invoice action filters preserve unknown actions under All', (
+    tester,
+  ) async {
     _useTallViewport(tester);
     SharedPreferences.setMockInitialValues({});
     final provider = InvoiceProvider();
@@ -923,18 +921,16 @@ void main() {
       _invoice(id: 'action-null', action: null, invoiceSerial: 'ACT-4'),
     );
     await provider.saveInvoice(
-      _invoice(
-        id: 'action-legacy',
-        action: 'legacy',
-        invoiceSerial: 'ACT-5',
-      ),
+      _invoice(id: 'action-legacy', action: 'legacy', invoiceSerial: 'ACT-5'),
     );
 
     await tester.pumpWidget(_customerScreen(provider));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('invoice-action-filter')), findsNothing);
-    expect(find.byKey(const ValueKey('invoice-payment-status-filter')),
-        findsNothing);
+    expect(
+      find.byKey(const ValueKey('invoice-payment-status-filter')),
+      findsNothing,
+    );
     expect(find.byKey(const ValueKey('show-invoice-filters')), findsOneWidget);
     for (final serial in ['ACT-1', 'ACT-2', 'ACT-3', 'ACT-4', 'ACT-5']) {
       expect(find.text('فاتورة #$serial'), findsOneWidget);
@@ -971,73 +967,70 @@ void main() {
   });
 
   testWidgets(
-      'manufacture invoices appear with storage while keeping their own filter',
-      (tester) async {
+    'manufacture invoices appear with storage while keeping their own filter',
+    (tester) async {
+      _useTallViewport(tester);
+      SharedPreferences.setMockInitialValues({});
+      final provider = InvoiceProvider();
+      await provider.saveInvoice(
+        _invoice(
+          id: 'filter-storage',
+          action: 'تخزين',
+          invoiceSerial: 'FILTER-STORAGE',
+        ),
+      );
+      await provider.saveInvoice(
+        _invoice(
+          id: 'filter-manufacture',
+          action: 'تصنيع',
+          invoiceSerial: 'FILTER-MANUFACTURE',
+        ),
+      );
+      await provider.saveInvoice(
+        _invoice(
+          id: 'filter-sale',
+          action: 'بيع',
+          invoiceSerial: 'FILTER-SALE',
+        ),
+      );
+
+      await tester.pumpWidget(_customerScreen(provider));
+      await tester.pumpAndSettle();
+      for (final serial in [
+        'FILTER-STORAGE',
+        'FILTER-MANUFACTURE',
+        'FILTER-SALE',
+      ]) {
+        expect(find.text('فاتورة #$serial'), findsOneWidget);
+      }
+
+      await _selectFilterOption(
+        tester,
+        key: 'invoice-action-filter',
+        option: 'تخزين',
+      );
+      expect(find.text('فاتورة #FILTER-STORAGE'), findsOneWidget);
+      expect(find.text('فاتورة #FILTER-MANUFACTURE'), findsOneWidget);
+      expect(find.text('فاتورة #FILTER-SALE'), findsNothing);
+
+      await _selectFilterOption(
+        tester,
+        key: 'invoice-action-filter',
+        option: 'تصنيع',
+      );
+      expect(find.text('فاتورة #FILTER-MANUFACTURE'), findsOneWidget);
+      expect(find.text('فاتورة #FILTER-STORAGE'), findsNothing);
+    },
+  );
+
+  testWidgets('payment filters follow stored paid and rest semantics', (
+    tester,
+  ) async {
     _useTallViewport(tester);
     SharedPreferences.setMockInitialValues({});
     final provider = InvoiceProvider();
     await provider.saveInvoice(
-      _invoice(
-        id: 'filter-storage',
-        action: 'تخزين',
-        invoiceSerial: 'FILTER-STORAGE',
-      ),
-    );
-    await provider.saveInvoice(
-      _invoice(
-        id: 'filter-manufacture',
-        action: 'تصنيع',
-        invoiceSerial: 'FILTER-MANUFACTURE',
-      ),
-    );
-    await provider.saveInvoice(
-      _invoice(
-        id: 'filter-sale',
-        action: 'بيع',
-        invoiceSerial: 'FILTER-SALE',
-      ),
-    );
-
-    await tester.pumpWidget(_customerScreen(provider));
-    await tester.pumpAndSettle();
-    for (final serial in [
-      'FILTER-STORAGE',
-      'FILTER-MANUFACTURE',
-      'FILTER-SALE',
-    ]) {
-      expect(find.text('فاتورة #$serial'), findsOneWidget);
-    }
-
-    await _selectFilterOption(
-      tester,
-      key: 'invoice-action-filter',
-      option: 'تخزين',
-    );
-    expect(find.text('فاتورة #FILTER-STORAGE'), findsOneWidget);
-    expect(find.text('فاتورة #FILTER-MANUFACTURE'), findsOneWidget);
-    expect(find.text('فاتورة #FILTER-SALE'), findsNothing);
-
-    await _selectFilterOption(
-      tester,
-      key: 'invoice-action-filter',
-      option: 'تصنيع',
-    );
-    expect(find.text('فاتورة #FILTER-MANUFACTURE'), findsOneWidget);
-    expect(find.text('فاتورة #FILTER-STORAGE'), findsNothing);
-  });
-
-  testWidgets('payment filters follow stored paid and rest semantics',
-      (tester) async {
-    _useTallViewport(tester);
-    SharedPreferences.setMockInitialValues({});
-    final provider = InvoiceProvider();
-    await provider.saveInvoice(
-      _invoice(
-        id: 'paid',
-        invoiceSerial: 'PAY-PAID',
-        paid: 10,
-        rest: 0,
-      ),
+      _invoice(id: 'paid', invoiceSerial: 'PAY-PAID', paid: 10, rest: 0),
     );
     await provider.saveInvoice(
       _invoice(
@@ -1065,12 +1058,7 @@ void main() {
       ),
     );
     await provider.saveInvoice(
-      _invoice(
-        id: 'unpaid',
-        invoiceSerial: 'PAY-UNPAID',
-        paid: 0,
-        rest: 10,
-      ),
+      _invoice(id: 'unpaid', invoiceSerial: 'PAY-UNPAID', paid: 0, rest: 10),
     );
     await provider.saveInvoice(
       _invoice(
@@ -1111,8 +1099,9 @@ void main() {
     expect(find.text('فاتورة #PAY-PARTIAL'), findsNothing);
   });
 
-  testWidgets('search combines with action and payment filters and resets',
-      (tester) async {
+  testWidgets('search combines with action and payment filters and resets', (
+    tester,
+  ) async {
     _useTallViewport(tester);
     SharedPreferences.setMockInitialValues({});
     final provider = InvoiceProvider();
@@ -1214,8 +1203,9 @@ void main() {
     }
   });
 
-  testWidgets('customer changes reset filters and provider updates refresh',
-      (tester) async {
+  testWidgets('customer changes reset filters and provider updates refresh', (
+    tester,
+  ) async {
     _useTallViewport(tester);
     SharedPreferences.setMockInitialValues({});
     final provider = InvoiceProvider();
@@ -1285,8 +1275,9 @@ void main() {
     );
   });
 
-  testWidgets('filters do not limit customer summaries or storage balance',
-      (tester) async {
+  testWidgets('filters do not limit customer summaries or storage balance', (
+    tester,
+  ) async {
     _useTallViewport(tester);
     SharedPreferences.setMockInitialValues({});
     final provider = InvoiceProvider();
@@ -1363,14 +1354,13 @@ void main() {
     expect(find.text('الحساب متوازن'), findsNothing);
   });
 
-  testWidgets('storage summary shows localized zero values without storage',
-      (tester) async {
+  testWidgets('storage summary shows localized zero values without storage', (
+    tester,
+  ) async {
     _useTallViewport(tester);
     SharedPreferences.setMockInitialValues({});
     final provider = InvoiceProvider();
-    await provider.saveInvoice(
-      _invoice(id: 'purchase-only', action: 'شراء'),
-    );
+    await provider.saveInvoice(_invoice(id: 'purchase-only', action: 'شراء'));
 
     await tester.pumpWidget(
       _customerScreen(provider, locale: const Locale('en')),
@@ -1384,10 +1374,7 @@ void main() {
       const ValueKey('customer-storage-summary'),
     );
     expect(
-      find.descendant(
-        of: storageSummary,
-        matching: find.text('Storage value'),
-      ),
+      find.descendant(of: storageSummary, matching: find.text('Storage value')),
       findsOneWidget,
     );
     expect(
@@ -1395,50 +1382,47 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(
-        of: storageSummary,
-        matching: find.text('0.00 kg'),
-      ),
+      find.descendant(of: storageSummary, matching: find.text('0.00 kg')),
       findsOneWidget,
     );
     expect(
-      find.descendant(
-        of: storageSummary,
-        matching: find.text('0'),
-      ),
+      find.descendant(of: storageSummary, matching: find.text('0')),
       findsOneWidget,
     );
   });
 
-  testWidgets('customer balance labels match positive negative and zero signs',
-      (tester) async {
-    _useTallViewport(tester);
-    final scenarios = [
-      (action: 'شراء', rest: 20.0, label: 'صافي مستحق للعميل'),
-      (action: 'بيع', rest: 20.0, label: 'صافي مستحق لك'),
-      (action: 'شراء', rest: 0.0, label: 'الحساب متوازن'),
-    ];
+  testWidgets(
+    'customer balance labels match positive negative and zero signs',
+    (tester) async {
+      _useTallViewport(tester);
+      final scenarios = [
+        (action: 'شراء', rest: 20.0, label: 'صافي مستحق للعميل'),
+        (action: 'بيع', rest: 20.0, label: 'صافي مستحق لك'),
+        (action: 'شراء', rest: 0.0, label: 'الحساب متوازن'),
+      ];
 
-    for (final scenario in scenarios) {
-      SharedPreferences.setMockInitialValues({});
-      final provider = InvoiceProvider();
-      await provider.saveInvoice(
-        _invoice(action: scenario.action, rest: scenario.rest),
-      );
+      for (final scenario in scenarios) {
+        SharedPreferences.setMockInitialValues({});
+        final provider = InvoiceProvider();
+        await provider.saveInvoice(
+          _invoice(action: scenario.action, rest: scenario.rest),
+        );
 
-      await tester.pumpWidget(_customerScreen(provider));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextFormField), 'Customer');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(_customerScreen(provider));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextFormField), 'Customer');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
 
-      expect(find.text(scenario.label), findsOneWidget);
-      await tester.pumpWidget(const SizedBox.shrink());
-    }
-  });
+        expect(find.text(scenario.label), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    },
+  );
 
-  testWidgets('successful delete removes invoice and closes confirmation',
-      (tester) async {
+  testWidgets('successful delete removes invoice and closes confirmation', (
+    tester,
+  ) async {
     _useTallViewport(tester);
     SharedPreferences.setMockInitialValues({});
     final storage = _CustomerScreenStorage();
@@ -1472,8 +1456,9 @@ void main() {
     expect(reloadedProvider.invoices, isEmpty);
   });
 
-  testWidgets('invoice cards show stored amounts and matching payment status',
-      (tester) async {
+  testWidgets('invoice cards show stored amounts and matching payment status', (
+    tester,
+  ) async {
     _useTallViewport(tester);
     SharedPreferences.setMockInitialValues({});
     final provider = InvoiceProvider();
@@ -1529,37 +1514,27 @@ void main() {
 
     for (final id in ['card-zero-rest', 'card-overpaid']) {
       final card = find.byKey(ValueKey('invoice-card-$id'));
-      expect(find.descendant(of: card, matching: find.text('مدفوعة')),
-          findsOneWidget);
+      expect(
+        find.descendant(of: card, matching: find.text('مدفوعة')),
+        findsOneWidget,
+      );
     }
 
     final partialCard = find.byKey(const ValueKey('invoice-card-card-partial'));
     expect(
-      find.descendant(
-        of: partialCard,
-        matching: find.text('مدفوعة جزئياً'),
-      ),
+      find.descendant(of: partialCard, matching: find.text('مدفوعة جزئياً')),
       findsOneWidget,
     );
     expect(
-      find.descendant(
-        of: partialCard,
-        matching: find.text('100.00 ج.م'),
-      ),
+      find.descendant(of: partialCard, matching: find.text('100.00 ج.م')),
       findsOneWidget,
     );
     expect(
-      find.descendant(
-        of: partialCard,
-        matching: find.text('40.00 ج.م'),
-      ),
+      find.descendant(of: partialCard, matching: find.text('40.00 ج.م')),
       findsOneWidget,
     );
     expect(
-      find.descendant(
-        of: partialCard,
-        matching: find.text('60.00 ج.م'),
-      ),
+      find.descendant(of: partialCard, matching: find.text('60.00 ج.م')),
       findsOneWidget,
     );
 
@@ -1574,10 +1549,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.descendant(
-        of: storageCard,
-        matching: find.text('مدفوعة جزئياً'),
-      ),
+      find.descendant(of: storageCard, matching: find.text('مدفوعة جزئياً')),
       findsOneWidget,
     );
 
@@ -1600,8 +1572,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('invoice card labels and direction follow the active locale',
-      (tester) async {
+  testWidgets('invoice card labels and direction follow the active locale', (
+    tester,
+  ) async {
     _useTallViewport(tester);
     SharedPreferences.setMockInitialValues({});
     final provider = InvoiceProvider();
@@ -1618,13 +1591,16 @@ void main() {
 
     await tester.pumpWidget(_customerScreen(provider));
     await tester.pumpAndSettle();
-    final arabicCard =
-        find.byKey(const ValueKey('invoice-card-localized-card'));
+    final arabicCard = find.byKey(
+      const ValueKey('invoice-card-localized-card'),
+    );
     expect(
       tester
           .widget<Directionality>(
             find.descendant(
-                of: arabicCard, matching: find.byType(Directionality)),
+              of: arabicCard,
+              matching: find.byType(Directionality),
+            ),
           )
           .textDirection,
       TextDirection.rtl,
@@ -1640,13 +1616,16 @@ void main() {
       _customerScreen(provider, locale: const Locale('en')),
     );
     await tester.pumpAndSettle();
-    final englishCard =
-        find.byKey(const ValueKey('invoice-card-localized-card'));
+    final englishCard = find.byKey(
+      const ValueKey('invoice-card-localized-card'),
+    );
     expect(
       tester
           .widget<Directionality>(
             find.descendant(
-                of: englishCard, matching: find.byType(Directionality)),
+              of: englishCard,
+              matching: find.byType(Directionality),
+            ),
           )
           .textDirection,
       TextDirection.ltr,
@@ -1663,8 +1642,9 @@ void main() {
     expect(find.text('15.00 EGP'), findsOneWidget);
   });
 
-  testWidgets('invoice cards fit narrow 320px and 360px screens',
-      (tester) async {
+  testWidgets('invoice cards fit narrow 320px and 360px screens', (
+    tester,
+  ) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(320, 900);
     addTearDown(tester.view.resetPhysicalSize);
@@ -1698,8 +1678,9 @@ void main() {
     }
   });
 
-  testWidgets('invoice card opens details and retains invoice actions',
-      (tester) async {
+  testWidgets('invoice card opens details and retains invoice actions', (
+    tester,
+  ) async {
     _useTallViewport(tester);
     SharedPreferences.setMockInitialValues({});
     final provider = InvoiceProvider();
@@ -1723,146 +1704,149 @@ void main() {
   });
 
   testWidgets(
-      'invoices sort chronologically across formats and keep ties stable',
-      (tester) async {
-    _useTallViewport(tester);
-    SharedPreferences.setMockInitialValues({});
-    final provider = InvoiceProvider();
-    final arabicDate =
-        intl.DateFormat.yMMMd('ar').format(DateTime(2026, 10, 29));
-    await provider.saveInvoice(
-      _invoice(
-        id: 'tie-arabic',
-        invoiceSerial: 'TIE-AR',
-        formattedDate: arabicDate,
-        formattedTime: '14:00',
-      ),
-    );
-    await provider.saveInvoice(
-      _invoice(
-        id: 'tie-english',
-        invoiceSerial: 'TIE-EN',
-        formattedDate: 'Oct 29, 2026',
-        formattedTime: '14:00',
-      ),
-    );
-    await provider.saveInvoice(
-      _invoice(
-        id: 'date-newest',
-        invoiceSerial: 'SORT-NEW',
-        formattedDate: '2026-10-30',
-        formattedTime: '08:00',
-      ),
-    );
-    await provider.saveInvoice(
-      _invoice(
-        id: 'date-oldest',
-        invoiceSerial: 'SORT-OLD',
-        formattedDate: 'Oct 28, 2026',
-        formattedTime: '12:34',
-      ),
-    );
-    await provider.saveInvoice(
-      _invoice(
-        id: 'date-invalid',
-        invoiceSerial: 'SORT-INVALID',
-        formattedDate: '',
-        formattedTime: '',
-      ),
-    );
-    await provider.saveInvoice(
-      _invoice(
-        id: 'date-malformed',
-        invoiceSerial: 'SORT-MALFORMED',
-        formattedDate: '2026-02-30',
-        formattedTime: '12:00',
-      ),
-    );
+    'invoices sort chronologically across formats and keep ties stable',
+    (tester) async {
+      _useTallViewport(tester);
+      SharedPreferences.setMockInitialValues({});
+      final provider = InvoiceProvider();
+      final arabicDate = intl.DateFormat.yMMMd(
+        'ar',
+      ).format(DateTime(2026, 10, 29));
+      await provider.saveInvoice(
+        _invoice(
+          id: 'tie-arabic',
+          invoiceSerial: 'TIE-AR',
+          formattedDate: arabicDate,
+          formattedTime: '14:00',
+        ),
+      );
+      await provider.saveInvoice(
+        _invoice(
+          id: 'tie-english',
+          invoiceSerial: 'TIE-EN',
+          formattedDate: 'Oct 29, 2026',
+          formattedTime: '14:00',
+        ),
+      );
+      await provider.saveInvoice(
+        _invoice(
+          id: 'date-newest',
+          invoiceSerial: 'SORT-NEW',
+          formattedDate: '2026-10-30',
+          formattedTime: '08:00',
+        ),
+      );
+      await provider.saveInvoice(
+        _invoice(
+          id: 'date-oldest',
+          invoiceSerial: 'SORT-OLD',
+          formattedDate: 'Oct 28, 2026',
+          formattedTime: '12:34',
+        ),
+      );
+      await provider.saveInvoice(
+        _invoice(
+          id: 'date-invalid',
+          invoiceSerial: 'SORT-INVALID',
+          formattedDate: '',
+          formattedTime: '',
+        ),
+      );
+      await provider.saveInvoice(
+        _invoice(
+          id: 'date-malformed',
+          invoiceSerial: 'SORT-MALFORMED',
+          formattedDate: '2026-02-30',
+          formattedTime: '12:00',
+        ),
+      );
 
-    await tester.pumpWidget(_customerScreen(provider));
-    await tester.pumpAndSettle();
-    final orderedSerials = [
-      'SORT-NEW',
-      'TIE-EN',
-      'TIE-AR',
-      'SORT-OLD',
-      'SORT-MALFORMED',
-      'SORT-INVALID',
-    ];
-    final positions = orderedSerials
-        .map((serial) => tester.getTopLeft(find.text('فاتورة #$serial')).dy)
-        .toList();
-    for (var index = 1; index < positions.length; index++) {
-      expect(positions[index - 1], lessThan(positions[index]));
-    }
-  });
+      await tester.pumpWidget(_customerScreen(provider));
+      await tester.pumpAndSettle();
+      final orderedSerials = [
+        'SORT-NEW',
+        'TIE-EN',
+        'TIE-AR',
+        'SORT-OLD',
+        'SORT-MALFORMED',
+        'SORT-INVALID',
+      ];
+      final positions = orderedSerials
+          .map((serial) => tester.getTopLeft(find.text('فاتورة #$serial')).dy)
+          .toList();
+      for (var index = 1; index < positions.length; index++) {
+        expect(positions[index - 1], lessThan(positions[index]));
+      }
+    },
+  );
 
   testWidgets(
-      'date range includes boundary dates and clearing restores invalid dates',
-      (tester) async {
-    _useTallViewport(tester);
-    SharedPreferences.setMockInitialValues({});
-    final provider = InvoiceProvider();
-    for (final invoice in [
-      _invoice(
-        id: 'range-start',
-        invoiceSerial: 'RANGE-START',
-        formattedDate: '2026-10-10',
-        formattedTime: '23:59',
-      ),
-      _invoice(
-        id: 'range-end',
-        invoiceSerial: 'RANGE-END',
-        formattedDate: 'Oct 20, 2026',
-        formattedTime: '00:01',
-      ),
-      _invoice(
-        id: 'range-before',
-        invoiceSerial: 'RANGE-BEFORE',
-        formattedDate: '2026-10-09',
-      ),
-      _invoice(
-        id: 'range-after',
-        invoiceSerial: 'RANGE-AFTER',
-        formattedDate: 'Oct 21, 2026',
-      ),
-      _invoice(
-        id: 'range-invalid',
-        invoiceSerial: 'RANGE-INVALID',
-        formattedDate: '',
-        formattedTime: '',
-      ),
-    ]) {
-      await provider.saveInvoice(invoice);
-    }
-    await tester.pumpWidget(
-      _customerScreen(provider, locale: const Locale('en')),
-    );
-    await tester.pumpAndSettle();
+    'date range includes boundary dates and clearing restores invalid dates',
+    (tester) async {
+      _useTallViewport(tester);
+      SharedPreferences.setMockInitialValues({});
+      final provider = InvoiceProvider();
+      for (final invoice in [
+        _invoice(
+          id: 'range-start',
+          invoiceSerial: 'RANGE-START',
+          formattedDate: '2026-10-10',
+          formattedTime: '23:59',
+        ),
+        _invoice(
+          id: 'range-end',
+          invoiceSerial: 'RANGE-END',
+          formattedDate: 'Oct 20, 2026',
+          formattedTime: '00:01',
+        ),
+        _invoice(
+          id: 'range-before',
+          invoiceSerial: 'RANGE-BEFORE',
+          formattedDate: '2026-10-09',
+        ),
+        _invoice(
+          id: 'range-after',
+          invoiceSerial: 'RANGE-AFTER',
+          formattedDate: 'Oct 21, 2026',
+        ),
+        _invoice(
+          id: 'range-invalid',
+          invoiceSerial: 'RANGE-INVALID',
+          formattedDate: '',
+          formattedTime: '',
+        ),
+      ]) {
+        await provider.saveInvoice(invoice);
+      }
+      await tester.pumpWidget(
+        _customerScreen(provider, locale: const Locale('en')),
+      );
+      await tester.pumpAndSettle();
 
-    await _selectInvoiceDateRange(
-      tester,
-      start: DateTime(2026, 10, 10),
-      end: DateTime(2026, 10, 20),
-    );
+      await _selectInvoiceDateRange(
+        tester,
+        start: DateTime(2026, 10, 10),
+        end: DateTime(2026, 10, 20),
+      );
 
-    expect(find.text('Invoice #RANGE-START'), findsOneWidget);
-    expect(find.text('Invoice #RANGE-END'), findsOneWidget);
-    expect(find.text('Invoice #RANGE-BEFORE'), findsNothing);
-    expect(find.text('Invoice #RANGE-AFTER'), findsNothing);
-    expect(find.text('Invoice #RANGE-INVALID'), findsNothing);
+      expect(find.text('Invoice #RANGE-START'), findsOneWidget);
+      expect(find.text('Invoice #RANGE-END'), findsOneWidget);
+      expect(find.text('Invoice #RANGE-BEFORE'), findsNothing);
+      expect(find.text('Invoice #RANGE-AFTER'), findsNothing);
+      expect(find.text('Invoice #RANGE-INVALID'), findsNothing);
 
-    await _clearInvoiceDateRange(tester);
-    for (final serial in [
-      'RANGE-START',
-      'RANGE-END',
-      'RANGE-BEFORE',
-      'RANGE-AFTER',
-      'RANGE-INVALID',
-    ]) {
-      expect(find.text('Invoice #$serial'), findsOneWidget);
-    }
-  });
+      await _clearInvoiceDateRange(tester);
+      for (final serial in [
+        'RANGE-START',
+        'RANGE-END',
+        'RANGE-BEFORE',
+        'RANGE-AFTER',
+        'RANGE-INVALID',
+      ]) {
+        expect(find.text('Invoice #$serial'), findsOneWidget);
+      }
+    },
+  );
 
   testWidgets('date picker rejects reversed date ranges', (tester) async {
     _useTallViewport(tester);
@@ -1877,10 +1861,13 @@ void main() {
     await tester.pumpAndSettle();
 
     final picker = find.byType(DateRangePickerDialog);
-    final dateFields =
-        find.descendant(of: picker, matching: find.byType(TextField));
-    final localizations =
-        MaterialLocalizations.of(tester.element(dateFields.first));
+    final dateFields = find.descendant(
+      of: picker,
+      matching: find.byType(TextField),
+    );
+    final localizations = MaterialLocalizations.of(
+      tester.element(dateFields.first),
+    );
     await tester.enterText(
       dateFields.at(0),
       localizations.formatCompactDate(DateTime(2026, 10, 20)),
@@ -1901,8 +1888,9 @@ void main() {
     expect(find.text('تحديد نطاق زمني'), findsNothing);
   });
 
-  testWidgets('date-range filtering uses local day for zoned ISO timestamps',
-      (tester) async {
+  testWidgets('date-range filtering uses local day for zoned ISO timestamps', (
+    tester,
+  ) async {
     _useTallViewport(tester);
     SharedPreferences.setMockInitialValues({});
     final provider = InvoiceProvider();
@@ -1910,7 +1898,8 @@ void main() {
     final localDay = DateUtils.dateOnly(
       DateTime.parse(zonedTimestamp).toLocal(),
     );
-    String isoDate(DateTime date) => '${date.year.toString().padLeft(4, '0')}-'
+    String isoDate(DateTime date) =>
+        '${date.year.toString().padLeft(4, '0')}-'
         '${date.month.toString().padLeft(2, '0')}-'
         '${date.day.toString().padLeft(2, '0')}';
     await provider.saveInvoice(
@@ -1939,11 +1928,7 @@ void main() {
       _customerScreen(provider, locale: const Locale('en')),
     );
     await tester.pumpAndSettle();
-    await _selectInvoiceDateRange(
-      tester,
-      start: localDay,
-      end: localDay,
-    );
+    await _selectInvoiceDateRange(tester, start: localDay, end: localDay);
 
     expect(find.text('Invoice #ZONED-DATE'), findsOneWidget);
     expect(find.text('Invoice #ZONED-LOCAL-DAY'), findsOneWidget);
@@ -1953,123 +1938,121 @@ void main() {
   });
 
   testWidgets(
-      'date range combines with other filters and provider updates, not summaries',
-      (tester) async {
-    _useTallViewport(tester);
-    SharedPreferences.setMockInitialValues({});
-    final provider = InvoiceProvider();
-    final partialWithinRange = _invoice(
-      id: 'date-filter-within',
-      customerName: 'Customer',
-      action: 'بيع',
-      totalCost: 20,
-      paid: 5,
-      rest: 15,
-      invoiceSerial: 'DATE-WITHIN',
-      formattedDate: '2026-10-15',
-      products: [
-        Product(
-          name: 'Brown Rice',
-          weight: 2,
-          packageWeight: 0,
-          numberPackage: 0,
-          price: 10,
-        ),
-      ],
-    );
-    final partialOutsideRange = _invoice(
-      id: 'date-filter-outside',
-      customerName: 'Customer',
-      action: 'بيع',
-      totalCost: 20,
-      paid: 5,
-      rest: 15,
-      invoiceSerial: 'DATE-OUTSIDE',
-      formattedDate: '2026-10-25',
-      products: [
-        Product(
-          name: 'Brown Rice',
-          weight: 2,
-          packageWeight: 0,
-          numberPackage: 0,
-          price: 10,
-        ),
-      ],
-    );
-    await provider.saveInvoice(partialWithinRange);
-    await provider.saveInvoice(partialOutsideRange);
-    await provider.saveInvoice(
-      _invoice(
-        id: 'date-filter-storage',
-        customerName: 'Customer',
-        action: 'تخزين',
-        totalCost: 40,
-        paid: 0,
-        rest: 40,
-        invoiceSerial: 'DATE-STORAGE',
-        formattedDate: '2026-10-16',
-      ),
-    );
-
-    await tester.pumpWidget(_customerScreen(provider));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField), 'Customer');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
-
-    await _selectInvoiceDateRange(
-      tester,
-      start: DateTime(2026, 10, 10),
-      end: DateTime(2026, 10, 20),
-    );
-    await _selectFilterOption(
-      tester,
-      key: 'invoice-action-filter',
-      option: 'بيع',
-    );
-    await _selectFilterOption(
-      tester,
-      key: 'invoice-payment-status-filter',
-      option: 'مدفوعة جزئياً',
-    );
-    await tester.enterText(
-      find.byKey(const ValueKey('customer-invoice-search')),
-      'brown',
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('فاتورة #DATE-WITHIN'), findsOneWidget);
-    expect(find.text('فاتورة #DATE-OUTSIDE'), findsNothing);
-    expect(find.text('فاتورة #DATE-STORAGE'), findsNothing);
-    expect(find.text('صافي مستحق لك'), findsOneWidget);
-    expect(find.text('30.00 ج.م'), findsNWidgets(2));
-    final storageSummary = find.byKey(
-      const ValueKey('customer-storage-summary'),
-    );
-    expect(
-      find.descendant(
-        of: storageSummary,
-        matching: find.text('40.00 ج.م'),
-      ),
-      findsOneWidget,
-    );
-
-    await provider.updateInvoice(
-      _invoice(
-        id: partialOutsideRange.id,
+    'date range combines with other filters and provider updates, not summaries',
+    (tester) async {
+      _useTallViewport(tester);
+      SharedPreferences.setMockInitialValues({});
+      final provider = InvoiceProvider();
+      final partialWithinRange = _invoice(
+        id: 'date-filter-within',
         customerName: 'Customer',
         action: 'بيع',
         totalCost: 20,
         paid: 5,
         rest: 15,
-        invoiceSerial: partialOutsideRange.invoiceSerial,
-        formattedDate: '2026-10-18',
-        products: partialOutsideRange.products,
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('فاتورة #DATE-OUTSIDE'), findsOneWidget);
-  });
+        invoiceSerial: 'DATE-WITHIN',
+        formattedDate: '2026-10-15',
+        products: [
+          Product(
+            name: 'Brown Rice',
+            weight: 2,
+            packageWeight: 0,
+            numberPackage: 0,
+            price: 10,
+          ),
+        ],
+      );
+      final partialOutsideRange = _invoice(
+        id: 'date-filter-outside',
+        customerName: 'Customer',
+        action: 'بيع',
+        totalCost: 20,
+        paid: 5,
+        rest: 15,
+        invoiceSerial: 'DATE-OUTSIDE',
+        formattedDate: '2026-10-25',
+        products: [
+          Product(
+            name: 'Brown Rice',
+            weight: 2,
+            packageWeight: 0,
+            numberPackage: 0,
+            price: 10,
+          ),
+        ],
+      );
+      await provider.saveInvoice(partialWithinRange);
+      await provider.saveInvoice(partialOutsideRange);
+      await provider.saveInvoice(
+        _invoice(
+          id: 'date-filter-storage',
+          customerName: 'Customer',
+          action: 'تخزين',
+          totalCost: 40,
+          paid: 0,
+          rest: 40,
+          invoiceSerial: 'DATE-STORAGE',
+          formattedDate: '2026-10-16',
+        ),
+      );
+
+      await tester.pumpWidget(_customerScreen(provider));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField), 'Customer');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      await _selectInvoiceDateRange(
+        tester,
+        start: DateTime(2026, 10, 10),
+        end: DateTime(2026, 10, 20),
+      );
+      await _selectFilterOption(
+        tester,
+        key: 'invoice-action-filter',
+        option: 'بيع',
+      );
+      await _selectFilterOption(
+        tester,
+        key: 'invoice-payment-status-filter',
+        option: 'مدفوعة جزئياً',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('customer-invoice-search')),
+        'brown',
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('فاتورة #DATE-WITHIN'), findsOneWidget);
+      expect(find.text('فاتورة #DATE-OUTSIDE'), findsNothing);
+      expect(find.text('فاتورة #DATE-STORAGE'), findsNothing);
+      expect(find.text('صافي مستحق لك'), findsOneWidget);
+      expect(find.text('30.00 ج.م'), findsNWidgets(2));
+      final storageSummary = find.byKey(
+        const ValueKey('customer-storage-summary'),
+      );
+      expect(
+        find.descendant(of: storageSummary, matching: find.text('40.00 ج.م')),
+        findsOneWidget,
+      );
+
+      await provider.updateInvoice(
+        _invoice(
+          id: partialOutsideRange.id,
+          customerName: 'Customer',
+          action: 'بيع',
+          totalCost: 20,
+          paid: 5,
+          rest: 15,
+          invoiceSerial: partialOutsideRange.invoiceSerial,
+          formattedDate: '2026-10-18',
+          products: partialOutsideRange.products,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('فاتورة #DATE-OUTSIDE'), findsOneWidget);
+    },
+  );
 
   testWidgets('date filters reset when switching customers', (tester) async {
     _useTallViewport(tester);
@@ -2112,6 +2095,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('تحديد نطاق زمني'), findsOneWidget);
     expect(
-        find.byKey(const ValueKey('clear-invoice-date-range')), findsNothing);
+      find.byKey(const ValueKey('clear-invoice-date-range')),
+      findsNothing,
+    );
   });
 }
