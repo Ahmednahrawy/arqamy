@@ -208,6 +208,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Are you sure you want to delete this product?",
     ),
     "contact_us": MessageLookupByLibrary.simpleMessage("Contact Us"),
+    "copies": MessageLookupByLibrary.simpleMessage("Copies"),
     "couldNotSaveInvoice": MessageLookupByLibrary.simpleMessage(
       "Could not save invoice changes",
     ),
@@ -300,6 +301,12 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "enter_phone": MessageLookupByLibrary.simpleMessage(
       "Enter the phone number",
+    ),
+    "enter_printer_host": MessageLookupByLibrary.simpleMessage(
+      "Enter the printer IP address or host name",
+    ),
+    "enter_printer_path": MessageLookupByLibrary.simpleMessage(
+      "Enter the printer path",
     ),
     "error_adding_suggestions": MessageLookupByLibrary.simpleMessage(
       "Could not add the suggestion",
@@ -459,6 +466,18 @@ class MessageLookup extends MessageLookupByLibrary {
     "invalid_default_price": MessageLookupByLibrary.simpleMessage(
       "Enter a default price of zero or more",
     ),
+    "invalid_print_copies": MessageLookupByLibrary.simpleMessage(
+      "Enter 1 to 99 copies",
+    ),
+    "invalid_printer_host": MessageLookupByLibrary.simpleMessage(
+      "Enter a valid IP address, host name, or printer URL",
+    ),
+    "invalid_printer_path": MessageLookupByLibrary.simpleMessage(
+      "The printer path must start with /",
+    ),
+    "invalid_printer_port": MessageLookupByLibrary.simpleMessage(
+      "Enter a port between 1 and 65535",
+    ),
     "inventory": MessageLookupByLibrary.simpleMessage("Inventory"),
     "inventory_empty": MessageLookupByLibrary.simpleMessage(
       "No inventory items yet",
@@ -497,6 +516,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Invoice Management",
     ),
     "invoice_options": MessageLookupByLibrary.simpleMessage("Invoice options"),
+    "invoice_printed_successfully": MessageLookupByLibrary.simpleMessage(
+      "Invoice sent to the printer",
+    ),
     "invoice_saved_reload_failed": MessageLookupByLibrary.simpleMessage(
       "Changes saved, but the invoice history could not be refreshed",
     ),
@@ -525,6 +547,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "invoices_few": MessageLookupByLibrary.simpleMessage("invoices"),
     "invoices_many": MessageLookupByLibrary.simpleMessage("invoices"),
     "kilograms": MessageLookupByLibrary.simpleMessage("kg"),
+    "landscape": MessageLookupByLibrary.simpleMessage("Landscape"),
     "language": MessageLookupByLibrary.simpleMessage("Language"),
     "ledger_import": MessageLookupByLibrary.simpleMessage("Import to ledger"),
     "ledger_import_accounts": MessageLookupByLibrary.simpleMessage(
@@ -602,6 +625,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "net_due_to_you": MessageLookupByLibrary.simpleMessage("Net due to you"),
     "net_weight": MessageLookupByLibrary.simpleMessage("Net weight"),
     "net_weight_kg": MessageLookupByLibrary.simpleMessage("Net weight (kg)"),
+    "network_printer": MessageLookupByLibrary.simpleMessage("Network printer"),
     "new_expense_entry": MessageLookupByLibrary.simpleMessage(
       "New Expense Entry",
     ),
@@ -637,6 +661,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "notifications": MessageLookupByLibrary.simpleMessage("Notifications"),
     "operation": MessageLookupByLibrary.simpleMessage("Transaction"),
     "order_defaults": MessageLookupByLibrary.simpleMessage("Order defaults"),
+    "orientation": MessageLookupByLibrary.simpleMessage("Orientation"),
     "other_invoice_info": MessageLookupByLibrary.simpleMessage(
       "Other invoice info",
     ),
@@ -658,6 +683,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "paid": MessageLookupByLibrary.simpleMessage("Paid"),
     "paidAmount": MessageLookupByLibrary.simpleMessage("Amount paid"),
     "paidStatus": MessageLookupByLibrary.simpleMessage("Paid"),
+    "paper_size": MessageLookupByLibrary.simpleMessage("Paper size"),
     "partiallyPaidStatus": MessageLookupByLibrary.simpleMessage(
       "Partially paid",
     ),
@@ -688,6 +714,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "please_choose_customer": MessageLookupByLibrary.simpleMessage(
       "Please choose a customer before proceeding.",
     ),
+    "portrait": MessageLookupByLibrary.simpleMessage("Portrait"),
     "preview": MessageLookupByLibrary.simpleMessage("Preview"),
     "price": MessageLookupByLibrary.simpleMessage("Price"),
     "price_egp": MessageLookupByLibrary.simpleMessage("Price (EGP)"),
@@ -695,6 +722,63 @@ class MessageLookup extends MessageLookupByLibrary {
     "price_required": MessageLookupByLibrary.simpleMessage(
       "Please enter the price",
     ),
+    "print": MessageLookupByLibrary.simpleMessage("Print"),
+    "print_cancelled": MessageLookupByLibrary.simpleMessage(
+      "Printing cancelled",
+    ),
+    "print_choose_printer": MessageLookupByLibrary.simpleMessage(
+      "Choose a printer",
+    ),
+    "print_connection_failed": MessageLookupByLibrary.simpleMessage(
+      "Could not reach the printer",
+    ),
+    "print_connection_ok": MessageLookupByLibrary.simpleMessage(
+      "Printer is reachable",
+    ),
+    "print_find_printers": MessageLookupByLibrary.simpleMessage(
+      "Find printers",
+    ),
+    "print_invoice": MessageLookupByLibrary.simpleMessage("Print invoice"),
+    "print_invoice_failed": MessageLookupByLibrary.simpleMessage(
+      "The invoice was saved, but printing failed",
+    ),
+    "print_no_printers": MessageLookupByLibrary.simpleMessage(
+      "No printers found",
+    ),
+    "print_options": MessageLookupByLibrary.simpleMessage("Print options"),
+    "print_settings": MessageLookupByLibrary.simpleMessage("Print settings"),
+    "print_settings_desc": MessageLookupByLibrary.simpleMessage(
+      "Network printer, paper, and print options",
+    ),
+    "print_settings_saved": MessageLookupByLibrary.simpleMessage(
+      "Print settings saved",
+    ),
+    "print_test_connection": MessageLookupByLibrary.simpleMessage(
+      "Test connection",
+    ),
+    "printer_address": MessageLookupByLibrary.simpleMessage("Printer address"),
+    "printer_direct": MessageLookupByLibrary.simpleMessage(
+      "Print directly to the network printer",
+    ),
+    "printer_direct_desc": MessageLookupByLibrary.simpleMessage(
+      "When supported, sends the PDF straight to the address above. Otherwise the system print dialog opens.",
+    ),
+    "printer_host": MessageLookupByLibrary.simpleMessage("Printer IP or host"),
+    "printer_host_help": MessageLookupByLibrary.simpleMessage(
+      "Enter an IP address, host name, or a full ipp:// address.",
+    ),
+    "printer_path": MessageLookupByLibrary.simpleMessage("Printer path"),
+    "printer_path_help": MessageLookupByLibrary.simpleMessage(
+      "Usually /ipp/print. Ignored when the host is a full URL.",
+    ),
+    "printer_port": MessageLookupByLibrary.simpleMessage("Port"),
+    "printer_print_on_send": MessageLookupByLibrary.simpleMessage(
+      "Print directly with send button",
+    ),
+    "printer_print_on_send_desc": MessageLookupByLibrary.simpleMessage(
+      "Automatically print the invoice after it is sent.",
+    ),
+    "printer_protocol": MessageLookupByLibrary.simpleMessage("Protocol"),
     "privacy": MessageLookupByLibrary.simpleMessage("Privacy"),
     "privacy_account_body": MessageLookupByLibrary.simpleMessage(
       "You can use Arqamy without an account. If you create one, your email address and sign-in details are stored by Google\'s Firebase Authentication so you can sign in and reset your password. Your invoices and customer details are not uploaded.",
@@ -816,6 +900,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "reset_defaults_confirm": MessageLookupByLibrary.simpleMessage(
       "Reset all invoice settings and order defaults?",
     ),
+    "reset_print_settings": MessageLookupByLibrary.simpleMessage(
+      "Reset print settings",
+    ),
     "reset_to_defaults": MessageLookupByLibrary.simpleMessage(
       "Reset to defaults",
     ),
@@ -925,6 +1012,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Switch to percent",
     ),
     "system_mode": MessageLookupByLibrary.simpleMessage("System"),
+    "system_print_dialog_note": MessageLookupByLibrary.simpleMessage(
+      "Without direct printing, the system print dialog opens so you can pick the network printer.",
+    ),
     "tap_to_add_product": MessageLookupByLibrary.simpleMessage(
       "Tap + to add a new product",
     ),
@@ -951,97 +1041,5 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "yes": MessageLookupByLibrary.simpleMessage("Yes"),
     "yesterday": MessageLookupByLibrary.simpleMessage("Yesterday"),
-    "print": MessageLookupByLibrary.simpleMessage("Print"),
-    "print_invoice": MessageLookupByLibrary.simpleMessage("Print invoice"),
-    "print_settings": MessageLookupByLibrary.simpleMessage("Print settings"),
-    "print_settings_desc": MessageLookupByLibrary.simpleMessage(
-      "Network printer, paper, and print options",
-    ),
-    "network_printer": MessageLookupByLibrary.simpleMessage(
-      "Network printer",
-    ),
-    "printer_protocol": MessageLookupByLibrary.simpleMessage("Protocol"),
-    "printer_host": MessageLookupByLibrary.simpleMessage("Printer IP or host"),
-    "printer_host_help": MessageLookupByLibrary.simpleMessage(
-      "Enter an IP address, host name, or a full ipp:// address.",
-    ),
-    "printer_port": MessageLookupByLibrary.simpleMessage("Port"),
-    "printer_path": MessageLookupByLibrary.simpleMessage("Printer path"),
-    "printer_path_help": MessageLookupByLibrary.simpleMessage(
-      "Usually /ipp/print. Ignored when the host is a full URL.",
-    ),
-    "printer_direct": MessageLookupByLibrary.simpleMessage(
-      "Print directly to the network printer",
-    ),
-    "printer_direct_desc": MessageLookupByLibrary.simpleMessage(
-      "When supported, sends the PDF straight to the address above. Otherwise the system print dialog opens.",
-    ),
-    "printer_print_on_send": MessageLookupByLibrary.simpleMessage(
-      "Print directly with send button",
-    ),
-    "printer_print_on_send_desc": MessageLookupByLibrary.simpleMessage(
-      "Automatically print the invoice after it is sent.",
-    ),
-    "printer_address": MessageLookupByLibrary.simpleMessage("Printer address"),
-    "print_test_connection": MessageLookupByLibrary.simpleMessage(
-      "Test connection",
-    ),
-    "print_connection_ok": MessageLookupByLibrary.simpleMessage(
-      "Printer is reachable",
-    ),
-    "print_connection_failed": MessageLookupByLibrary.simpleMessage(
-      "Could not reach the printer",
-    ),
-    "print_find_printers": MessageLookupByLibrary.simpleMessage(
-      "Find printers",
-    ),
-    "print_no_printers": MessageLookupByLibrary.simpleMessage(
-      "No printers found",
-    ),
-    "print_choose_printer": MessageLookupByLibrary.simpleMessage(
-      "Choose a printer",
-    ),
-    "print_settings_saved": MessageLookupByLibrary.simpleMessage(
-      "Print settings saved",
-    ),
-    "print_invoice_failed": MessageLookupByLibrary.simpleMessage(
-      "The invoice was saved, but printing failed",
-    ),
-    "invoice_printed_successfully": MessageLookupByLibrary.simpleMessage(
-      "Invoice sent to the printer",
-    ),
-    "print_cancelled": MessageLookupByLibrary.simpleMessage(
-      "Printing cancelled",
-    ),
-    "reset_print_settings": MessageLookupByLibrary.simpleMessage(
-      "Reset print settings",
-    ),
-    "enter_printer_host": MessageLookupByLibrary.simpleMessage(
-      "Enter the printer IP address or host name",
-    ),
-    "invalid_printer_host": MessageLookupByLibrary.simpleMessage(
-      "Enter a valid IP address, host name, or printer URL",
-    ),
-    "invalid_printer_port": MessageLookupByLibrary.simpleMessage(
-      "Enter a port between 1 and 65535",
-    ),
-    "enter_printer_path": MessageLookupByLibrary.simpleMessage(
-      "Enter the printer path",
-    ),
-    "invalid_printer_path": MessageLookupByLibrary.simpleMessage(
-      "The printer path must start with /",
-    ),
-    "invalid_print_copies": MessageLookupByLibrary.simpleMessage(
-      "Enter 1 to 99 copies",
-    ),
-    "paper_size": MessageLookupByLibrary.simpleMessage("Paper size"),
-    "orientation": MessageLookupByLibrary.simpleMessage("Orientation"),
-    "portrait": MessageLookupByLibrary.simpleMessage("Portrait"),
-    "landscape": MessageLookupByLibrary.simpleMessage("Landscape"),
-    "copies": MessageLookupByLibrary.simpleMessage("Copies"),
-    "print_options": MessageLookupByLibrary.simpleMessage("Print options"),
-    "system_print_dialog_note": MessageLookupByLibrary.simpleMessage(
-      "Without direct printing, the system print dialog opens so you can pick the network printer.",
-    ),
   };
 }

@@ -206,6 +206,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "هل أنت متأكد من حذف هذا المنتج؟",
     ),
     "contact_us": MessageLookupByLibrary.simpleMessage("اتصل بنا"),
+    "copies": MessageLookupByLibrary.simpleMessage("عدد النسخ"),
     "couldNotSaveInvoice": MessageLookupByLibrary.simpleMessage(
       "تعذر حفظ تعديلات الفاتورة",
     ),
@@ -293,6 +294,12 @@ class MessageLookup extends MessageLookupByLibrary {
       "أدخل اسم المدير",
     ),
     "enter_phone": MessageLookupByLibrary.simpleMessage("أدخل رقم الهاتف"),
+    "enter_printer_host": MessageLookupByLibrary.simpleMessage(
+      "أدخل عنوان IP أو اسم الطابعة",
+    ),
+    "enter_printer_path": MessageLookupByLibrary.simpleMessage(
+      "أدخل مسار الطابعة",
+    ),
     "error_adding_suggestions": MessageLookupByLibrary.simpleMessage(
       "تعذر إضافة الاقتراح",
     ),
@@ -443,6 +450,18 @@ class MessageLookup extends MessageLookupByLibrary {
     "invalid_default_price": MessageLookupByLibrary.simpleMessage(
       "أدخل سعرًا افتراضيًا صفرًا أو أكثر",
     ),
+    "invalid_print_copies": MessageLookupByLibrary.simpleMessage(
+      "أدخل عدد نسخ بين 1 و99",
+    ),
+    "invalid_printer_host": MessageLookupByLibrary.simpleMessage(
+      "أدخل عنوان IP أو اسم طابعة أو رابط طابعة صالحًا",
+    ),
+    "invalid_printer_path": MessageLookupByLibrary.simpleMessage(
+      "يجب أن يبدأ مسار الطابعة بـ /",
+    ),
+    "invalid_printer_port": MessageLookupByLibrary.simpleMessage(
+      "أدخل منفذًا بين 1 و65535",
+    ),
     "inventory": MessageLookupByLibrary.simpleMessage("المخزون"),
     "inventory_empty": MessageLookupByLibrary.simpleMessage(
       "لا توجد أصناف في المخزون بعد",
@@ -483,6 +502,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "إدارة الفواتير",
     ),
     "invoice_options": MessageLookupByLibrary.simpleMessage("خيارات الفاتورة"),
+    "invoice_printed_successfully": MessageLookupByLibrary.simpleMessage(
+      "تم إرسال الفاتورة إلى الطابعة",
+    ),
     "invoice_saved_reload_failed": MessageLookupByLibrary.simpleMessage(
       "تم حفظ التعديل، لكن تعذر تحديث سجل الفواتير",
     ),
@@ -509,6 +531,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "invoices_few": MessageLookupByLibrary.simpleMessage("فواتير"),
     "invoices_many": MessageLookupByLibrary.simpleMessage("فاتورة"),
     "kilograms": MessageLookupByLibrary.simpleMessage("كجم"),
+    "landscape": MessageLookupByLibrary.simpleMessage("أفقي"),
     "language": MessageLookupByLibrary.simpleMessage("اللغة"),
     "ledger_import": MessageLookupByLibrary.simpleMessage(
       "استيراد إلى دفتر الحسابات",
@@ -584,6 +607,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "net_due_to_you": MessageLookupByLibrary.simpleMessage("صافي مستحق لك"),
     "net_weight": MessageLookupByLibrary.simpleMessage("صافي الوزن"),
     "net_weight_kg": MessageLookupByLibrary.simpleMessage("صافي الوزن (كجم)"),
+    "network_printer": MessageLookupByLibrary.simpleMessage("طابعة الشبكة"),
     "new_expense_entry": MessageLookupByLibrary.simpleMessage("قيد مصروف جديد"),
     "new_invoice": MessageLookupByLibrary.simpleMessage("فاتورة جديدة"),
     "new_invoice_ready": MessageLookupByLibrary.simpleMessage(
@@ -619,6 +643,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "notifications": MessageLookupByLibrary.simpleMessage("الإشعارات"),
     "operation": MessageLookupByLibrary.simpleMessage("عملية"),
     "order_defaults": MessageLookupByLibrary.simpleMessage("إعدادات الطلب"),
+    "orientation": MessageLookupByLibrary.simpleMessage("اتجاه الصفحة"),
     "other_invoice_info": MessageLookupByLibrary.simpleMessage(
       "معلومات أخرى للفاتورة",
     ),
@@ -640,6 +665,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "paid": MessageLookupByLibrary.simpleMessage("المدفوع"),
     "paidAmount": MessageLookupByLibrary.simpleMessage("المبلغ المدفوع"),
     "paidStatus": MessageLookupByLibrary.simpleMessage("مدفوعة"),
+    "paper_size": MessageLookupByLibrary.simpleMessage("حجم الورق"),
     "partiallyPaidStatus": MessageLookupByLibrary.simpleMessage(
       "مدفوعة جزئياً",
     ),
@@ -668,11 +694,67 @@ class MessageLookup extends MessageLookupByLibrary {
     "please_choose_customer": MessageLookupByLibrary.simpleMessage(
       "يرجى اختيار عميل قبل المتابعة.",
     ),
+    "portrait": MessageLookupByLibrary.simpleMessage("عمودي"),
     "preview": MessageLookupByLibrary.simpleMessage("معاينة"),
     "price": MessageLookupByLibrary.simpleMessage("السعر"),
     "price_egp": MessageLookupByLibrary.simpleMessage("السعر (جنيه)"),
     "price_per_kg": MessageLookupByLibrary.simpleMessage("السعر لكل كجم"),
     "price_required": MessageLookupByLibrary.simpleMessage("رجاء أدخل السعر"),
+    "print": MessageLookupByLibrary.simpleMessage("طباعة"),
+    "print_cancelled": MessageLookupByLibrary.simpleMessage("تم إلغاء الطباعة"),
+    "print_choose_printer": MessageLookupByLibrary.simpleMessage("اختر طابعة"),
+    "print_connection_failed": MessageLookupByLibrary.simpleMessage(
+      "تعذر الوصول إلى الطابعة",
+    ),
+    "print_connection_ok": MessageLookupByLibrary.simpleMessage(
+      "الطابعة متاحة",
+    ),
+    "print_find_printers": MessageLookupByLibrary.simpleMessage(
+      "البحث عن الطابعات",
+    ),
+    "print_invoice": MessageLookupByLibrary.simpleMessage("طباعة الفاتورة"),
+    "print_invoice_failed": MessageLookupByLibrary.simpleMessage(
+      "تم حفظ الفاتورة ولكن فشلت الطباعة",
+    ),
+    "print_no_printers": MessageLookupByLibrary.simpleMessage(
+      "لم يتم العثور على طابعات",
+    ),
+    "print_options": MessageLookupByLibrary.simpleMessage("خيارات الطباعة"),
+    "print_settings": MessageLookupByLibrary.simpleMessage("إعدادات الطباعة"),
+    "print_settings_desc": MessageLookupByLibrary.simpleMessage(
+      "الطابعة الشبكية والورق وخيارات الطباعة",
+    ),
+    "print_settings_saved": MessageLookupByLibrary.simpleMessage(
+      "تم حفظ إعدادات الطباعة",
+    ),
+    "print_test_connection": MessageLookupByLibrary.simpleMessage(
+      "اختبار الاتصال",
+    ),
+    "printer_address": MessageLookupByLibrary.simpleMessage("عنوان الطابعة"),
+    "printer_direct": MessageLookupByLibrary.simpleMessage(
+      "الطباعة مباشرة إلى طابعة الشبكة",
+    ),
+    "printer_direct_desc": MessageLookupByLibrary.simpleMessage(
+      "عند توفره، يُرسل ملف PDF مباشرة إلى العنوان أعلاه، وإلا تُفتح نافذة الطباعة في النظام.",
+    ),
+    "printer_host": MessageLookupByLibrary.simpleMessage(
+      "عنوان IP أو اسم الطابعة",
+    ),
+    "printer_host_help": MessageLookupByLibrary.simpleMessage(
+      "أدخل عنوان IP أو اسم الطابعة أو عنوان ipp:// كاملًا.",
+    ),
+    "printer_path": MessageLookupByLibrary.simpleMessage("مسار الطابعة"),
+    "printer_path_help": MessageLookupByLibrary.simpleMessage(
+      "عادةً /ipp/print. يُتجاهل عند إدخال عنوان كامل.",
+    ),
+    "printer_port": MessageLookupByLibrary.simpleMessage("المنفذ"),
+    "printer_print_on_send": MessageLookupByLibrary.simpleMessage(
+      "الطباعة مباشرة مع زر الإرسال",
+    ),
+    "printer_print_on_send_desc": MessageLookupByLibrary.simpleMessage(
+      "طباعة الفاتورة تلقائيًا بعد إرسالها.",
+    ),
+    "printer_protocol": MessageLookupByLibrary.simpleMessage("البروتوكول"),
     "privacy": MessageLookupByLibrary.simpleMessage("الخصوصية"),
     "privacy_account_body": MessageLookupByLibrary.simpleMessage(
       "يمكنك استخدام أرقامي بدون حساب. إذا أنشأت حسابًا، يتم حفظ بريدك الإلكتروني وبيانات تسجيل الدخول لدى خدمة Firebase Authentication من Google لتتمكن من تسجيل الدخول وإعادة تعيين كلمة المرور. لا يتم رفع فواتيرك أو بيانات عملائك.",
@@ -790,6 +872,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "reset_defaults_confirm": MessageLookupByLibrary.simpleMessage(
       "إعادة تعيين جميع إعدادات الفاتورة وإعدادات الطلب؟",
     ),
+    "reset_print_settings": MessageLookupByLibrary.simpleMessage(
+      "إعادة ضبط إعدادات الطباعة",
+    ),
     "reset_to_defaults": MessageLookupByLibrary.simpleMessage(
       "إعادة تعيين إلى الافتراضي",
     ),
@@ -895,6 +980,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "التبديل إلى نسبة",
     ),
     "system_mode": MessageLookupByLibrary.simpleMessage("النظام"),
+    "system_print_dialog_note": MessageLookupByLibrary.simpleMessage(
+      "عند إيقاف الطباعة المباشرة، تُفتح نافذة الطباعة في النظام لاختيار طابعة الشبكة.",
+    ),
     "tap_to_add_product": MessageLookupByLibrary.simpleMessage(
       "اضغط على + لإضافة منتج جديد",
     ),
@@ -917,93 +1005,5 @@ class MessageLookup extends MessageLookupByLibrary {
     "weight_required": MessageLookupByLibrary.simpleMessage("رجاء أدخل الوزن"),
     "yes": MessageLookupByLibrary.simpleMessage("نعم"),
     "yesterday": MessageLookupByLibrary.simpleMessage("أمس"),
-    "print": MessageLookupByLibrary.simpleMessage("طباعة"),
-    "print_invoice": MessageLookupByLibrary.simpleMessage("طباعة الفاتورة"),
-    "print_settings": MessageLookupByLibrary.simpleMessage("إعدادات الطباعة"),
-    "print_settings_desc": MessageLookupByLibrary.simpleMessage(
-      "الطابعة الشبكية والورق وخيارات الطباعة",
-    ),
-    "network_printer": MessageLookupByLibrary.simpleMessage("طابعة الشبكة"),
-    "printer_protocol": MessageLookupByLibrary.simpleMessage("البروتوكول"),
-    "printer_host": MessageLookupByLibrary.simpleMessage(
-      "عنوان IP أو اسم الطابعة",
-    ),
-    "printer_host_help": MessageLookupByLibrary.simpleMessage(
-      "أدخل عنوان IP أو اسم الطابعة أو عنوان ipp:// كاملًا.",
-    ),
-    "printer_port": MessageLookupByLibrary.simpleMessage("المنفذ"),
-    "printer_path": MessageLookupByLibrary.simpleMessage("مسار الطابعة"),
-    "printer_path_help": MessageLookupByLibrary.simpleMessage(
-      "عادةً /ipp/print. يُتجاهل عند إدخال عنوان كامل.",
-    ),
-    "printer_direct": MessageLookupByLibrary.simpleMessage(
-      "الطباعة مباشرة إلى طابعة الشبكة",
-    ),
-    "printer_direct_desc": MessageLookupByLibrary.simpleMessage(
-      "عند توفره، يُرسل ملف PDF مباشرة إلى العنوان أعلاه، وإلا تُفتح نافذة الطباعة في النظام.",
-    ),
-    "printer_print_on_send": MessageLookupByLibrary.simpleMessage(
-      "الطباعة مباشرة مع زر الإرسال",
-    ),
-    "printer_print_on_send_desc": MessageLookupByLibrary.simpleMessage(
-      "طباعة الفاتورة تلقائيًا بعد إرسالها.",
-    ),
-    "printer_address": MessageLookupByLibrary.simpleMessage("عنوان الطابعة"),
-    "print_test_connection": MessageLookupByLibrary.simpleMessage(
-      "اختبار الاتصال",
-    ),
-    "print_connection_ok": MessageLookupByLibrary.simpleMessage(
-      "الطابعة متاحة",
-    ),
-    "print_connection_failed": MessageLookupByLibrary.simpleMessage(
-      "تعذر الوصول إلى الطابعة",
-    ),
-    "print_find_printers": MessageLookupByLibrary.simpleMessage(
-      "البحث عن الطابعات",
-    ),
-    "print_no_printers": MessageLookupByLibrary.simpleMessage(
-      "لم يتم العثور على طابعات",
-    ),
-    "print_choose_printer": MessageLookupByLibrary.simpleMessage("اختر طابعة"),
-    "print_settings_saved": MessageLookupByLibrary.simpleMessage(
-      "تم حفظ إعدادات الطباعة",
-    ),
-    "print_invoice_failed": MessageLookupByLibrary.simpleMessage(
-      "تم حفظ الفاتورة ولكن فشلت الطباعة",
-    ),
-    "invoice_printed_successfully": MessageLookupByLibrary.simpleMessage(
-      "تم إرسال الفاتورة إلى الطابعة",
-    ),
-    "print_cancelled": MessageLookupByLibrary.simpleMessage("تم إلغاء الطباعة"),
-    "reset_print_settings": MessageLookupByLibrary.simpleMessage(
-      "إعادة ضبط إعدادات الطباعة",
-    ),
-    "enter_printer_host": MessageLookupByLibrary.simpleMessage(
-      "أدخل عنوان IP أو اسم الطابعة",
-    ),
-    "invalid_printer_host": MessageLookupByLibrary.simpleMessage(
-      "أدخل عنوان IP أو اسم طابعة أو رابط طابعة صالحًا",
-    ),
-    "invalid_printer_port": MessageLookupByLibrary.simpleMessage(
-      "أدخل منفذًا بين 1 و65535",
-    ),
-    "enter_printer_path": MessageLookupByLibrary.simpleMessage(
-      "أدخل مسار الطابعة",
-    ),
-    "invalid_printer_path": MessageLookupByLibrary.simpleMessage(
-      "يجب أن يبدأ مسار الطابعة بـ /",
-    ),
-    "invalid_print_copies": MessageLookupByLibrary.simpleMessage(
-      "أدخل عدد نسخ بين 1 و99",
-    ),
-    "paper_size": MessageLookupByLibrary.simpleMessage("حجم الورق"),
-    "orientation": MessageLookupByLibrary.simpleMessage("اتجاه الصفحة"),
-    "portrait": MessageLookupByLibrary.simpleMessage("عمودي"),
-    "landscape": MessageLookupByLibrary.simpleMessage("أفقي"),
-    "copies": MessageLookupByLibrary.simpleMessage("عدد النسخ"),
-    "print_options": MessageLookupByLibrary.simpleMessage("خيارات الطباعة"),
-    "system_print_dialog_note": MessageLookupByLibrary.simpleMessage(
-      "عند إيقاف الطباعة المباشرة، تُفتح نافذة الطباعة في النظام لاختيار طابعة الشبكة.",
-    ),
   };
 }
