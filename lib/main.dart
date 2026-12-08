@@ -2,6 +2,7 @@ import 'package:arqamy/config/google_sign_in_config.dart';
 import 'package:arqamy/config/routes/app_router.dart';
 import 'package:arqamy/core/providers/language.dart';
 import 'package:arqamy/core/database/app_database.dart';
+import 'package:arqamy/core/services/full_database_backup_service.dart';
 import 'package:arqamy/features/customerscreen/data/customer_linking_service.dart';
 import 'package:arqamy/features/orderscreen/data/repositories/invoice_repository.dart';
 import 'package:arqamy/features/auth/data/firebase_auth_repository.dart';
@@ -54,8 +55,11 @@ Future<void> main() async {
     debugPrint('Theme preference loading error: $error');
   }
 
-  final invoiceDatabase = await AppDatabase.open(
-    path: await CustomerLinkingService.ledgerDatabasePath(),
+  final databasePath = await CustomerLinkingService.ledgerDatabasePath();
+  final invoiceDatabase = await AppDatabase.open(path: databasePath);
+  final fullDatabaseBackupService = FullDatabaseBackupService(
+    database: invoiceDatabase,
+    sourceDatabasePath: databasePath,
   );
   await invoiceDatabase.ensureInitialCurrency();
   final invoiceRepository = DriftInvoiceRepository(
@@ -83,6 +87,9 @@ Future<void> main() async {
         ChangeNotifierProvider(create: (_) => Language()),
         ChangeNotifierProvider.value(value: themeProvider),
         ChangeNotifierProvider.value(value: invoiceProvider),
+        Provider<FullDatabaseBackupService>.value(
+          value: fullDatabaseBackupService,
+        ),
         ChangeNotifierProvider.value(value: invoiceSettings),
         ChangeNotifierProvider.value(value: authProvider),
         ChangeNotifierProvider(create: (_) => ExpensesProvider()),
