@@ -35,6 +35,8 @@ void main() {
     tester,
   ) async {
     await pumpDropdown(tester, showDebugOptions: false);
+    await tester.tap(find.byType(DropdownButton<SettingsAction>));
+    await tester.pumpAndSettle();
 
     expect(find.text('Full database backup (debug)'), findsNothing);
   });
@@ -43,6 +45,8 @@ void main() {
     tester,
   ) async {
     await pumpDropdown(tester, showDebugOptions: true);
+    await tester.tap(find.byType(DropdownButton<SettingsAction>));
+    await tester.pumpAndSettle();
 
     expect(find.text('Full database backup (debug)'), findsOneWidget);
   });
@@ -76,5 +80,4 @@ void main() {
 
     expect(selectedAction, SettingsAction.fullDatabaseBackup);
   });
-
 }
