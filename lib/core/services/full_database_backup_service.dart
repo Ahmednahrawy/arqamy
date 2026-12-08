@@ -258,7 +258,7 @@ class FullDatabaseBackupService {
 
   /// SQLite added VACUUM INTO in version 3.27.0.
   static bool isVacuumIntoSupported(String version) {
-    final match = RegExp(r'^(\\d+)\\.(\\d+)\\.(\\d+)').firstMatch(version);
+    final match = RegExp(r'^(\d+)\.(\d+)\.(\d+)').firstMatch(version);
     if (match == null) return false;
 
     final major = int.parse(match.group(1)!);
