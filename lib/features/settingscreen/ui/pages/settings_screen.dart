@@ -288,8 +288,13 @@ class SettingsScreen extends StatelessWidget {
               Text('File size: $sizeBytes bytes'),
               Text('Elapsed time: ${stopwatch.elapsedMilliseconds} ms'),
               const SizedBox(height: 12),
-              const Text('Saved to:'),
+              const Text('Database backup:'),
               SelectableText(file.path),
+              const SizedBox(height: 8),
+              const Text('Integrity manifest:'),
+              SelectableText(
+                FullDatabaseBackupService.manifestFileFor(file).path,
+              ),
             ],
           ),
           actions: [
