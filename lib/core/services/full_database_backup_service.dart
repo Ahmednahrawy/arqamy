@@ -38,7 +38,7 @@ class FullDatabaseBackupService {
     'invoice_allocations',
     'allocation_reversals',
     'allocation_status_history',
-    'refunds',
+    'payment_refunds',
     'refund_financial_transactions',
     'refund_allocation_reversals',
     'invoice_lifecycle_events',
