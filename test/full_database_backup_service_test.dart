@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:arqamy/core/database/app_database.dart';
 import 'package:arqamy/core/services/full_database_backup_service.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -38,13 +40,31 @@ void main() {
     await temporaryDirectory.delete(recursive: true);
   });
 
+  Future<File> createBackup() => service.createBackup(
+    destinationDirectory: backupDirectory,
+    now: DateTime(2026, 12, 8, 3, 15, 20),
+  );
+
+  Future<Map<String, dynamic>> readManifest(File backup) async =>
+      jsonDecode(
+            await FullDatabaseBackupService.manifestFileFor(backup)
+                .readAsString(),
+          )
+          as Map<String, dynamic>;
+
+  Future<void> writeManifest(
+    File backup,
+    Map<String, dynamic> manifest,
+  ) async {
+    await FullDatabaseBackupService.manifestFileFor(
+      backup,
+    ).writeAsString(jsonEncode(manifest));
+  }
+
   test(
     'creates a complete, independently openable and valid snapshot',
     () async {
-      final backup = await service.createBackup(
-        destinationDirectory: backupDirectory,
-        now: DateTime(2026, 12, 8, 3, 15, 20),
-      );
+      final backup = await createBackup();
 
       expect(await backup.exists(), isTrue);
       expect(backup.path, endsWith('.sqlite'));
@@ -84,22 +104,49 @@ void main() {
     },
   );
 
+  test('writes a versioned manifest with the correct SHA-256 checksum', () async {
+    final backup = await createBackup();
+    final manifestFile = FullDatabaseBackupService.manifestFileFor(backup);
+    final manifest = await readManifest(backup);
+    final expectedChecksum = (await sha256.bind(backup.openRead()).first)
+        .toString();
+
+    expect(await manifestFile.exists(), isTrue);
+    expect(manifest['manifest_version'], 1);
+    expect(manifest['backup_id'], isA<String>());
+    expect((manifest['backup_id'] as String).isNotEmpty, isTrue);
+    expect(manifest['backup_type'], 'full_database');
+    expect(manifest['database_schema_version'], database.schemaVersion);
+    expect(manifest['file_name'], backup.uri.pathSegments.last);
+    expect(manifest['file_size_bytes'], await backup.length());
+    expect(manifest['checksum_algorithm'], 'SHA-256');
+    expect(manifest['checksum'], expectedChecksum);
+  });
+
+  test('verifies an unchanged backup and manifest', () async {
+    final backup = await createBackup();
+
+    final result = await service.verifyBackup(backup);
+
+    expect(result.isValid, isTrue);
+    expect(result.failureReason, isNull);
+    expect(result.fileSizeBytes, await backup.length());
+    expect(result.checksum, (await sha256.bind(backup.openRead()).first).toString());
+  });
+
   test(
-    'creates unique files for consecutive backups with the same timestamp',
+    'creates unique backup and manifest files for the same timestamp',
     () async {
-      final timestamp = DateTime(2026, 12, 8, 3, 15, 20);
-      final first = await service.createBackup(
-        destinationDirectory: backupDirectory,
-        now: timestamp,
-      );
-      final second = await service.createBackup(
-        destinationDirectory: backupDirectory,
-        now: timestamp,
-      );
+      final first = await createBackup();
+      final second = await createBackup();
 
       expect(first.path, isNot(second.path));
       expect(await first.exists(), isTrue);
       expect(await second.exists(), isTrue);
+      expect(
+        FullDatabaseBackupService.manifestFileFor(first).path,
+        isNot(FullDatabaseBackupService.manifestFileFor(second).path),
+      );
     },
   );
 
@@ -117,7 +164,7 @@ void main() {
     );
   });
 
-  test('removes the temporary backup when VACUUM INTO fails', () async {
+  test('removes temporary backup artifacts when VACUUM INTO fails', () async {
     await expectLater(
       database.transaction(() async {
         await service.createBackup(destinationDirectory: backupDirectory);
@@ -127,6 +174,120 @@ void main() {
 
     expect(await backupDirectory.exists(), isTrue);
     expect(await backupDirectory.list().toList(), isEmpty);
+  });
+
+  test('detects a missing backup file', () async {
+    final backup = await createBackup();
+    await backup.delete();
+
+    final result = await service.verifyBackup(backup);
+
+    expect(result.isValid, isFalse);
+    expect(result.failureReason, contains('does not exist'));
+  });
+
+  test('detects a missing manifest', () async {
+    final backup = await createBackup();
+    await FullDatabaseBackupService.manifestFileFor(backup).delete();
+
+    final result = await service.verifyBackup(backup);
+
+    expect(result.isValid, isFalse);
+    expect(result.failureReason, contains('manifest'));
+  });
+
+  test('rejects malformed manifest JSON', () async {
+    final backup = await createBackup();
+    await FullDatabaseBackupService.manifestFileFor(
+      backup,
+    ).writeAsString('{invalid');
+
+    final result = await service.verifyBackup(backup);
+
+    expect(result.isValid, isFalse);
+    expect(result.failureReason, contains('invalid JSON'));
+  });
+
+  test('rejects unsupported manifest versions', () async {
+    final backup = await createBackup();
+    final manifest = await readManifest(backup);
+    manifest['manifest_version'] = 99;
+    await writeManifest(backup, manifest);
+
+    final result = await service.verifyBackup(backup);
+
+    expect(result.isValid, isFalse);
+    expect(result.failureReason, contains('Unsupported'));
+  });
+
+  test('detects a filename mismatch', () async {
+    final backup = await createBackup();
+    final manifest = await readManifest(backup);
+    manifest['file_name'] = 'another.sqlite';
+    await writeManifest(backup, manifest);
+
+    final result = await service.verifyBackup(backup);
+
+    expect(result.isValid, isFalse);
+    expect(result.failureReason, contains('filename'));
+  });
+
+  test('detects a file-size mismatch', () async {
+    final backup = await createBackup();
+    final manifest = await readManifest(backup);
+    manifest['file_size_bytes'] = (manifest['file_size_bytes'] as int) + 1;
+    await writeManifest(backup, manifest);
+
+    final result = await service.verifyBackup(backup);
+
+    expect(result.isValid, isFalse);
+    expect(result.failureReason, contains('file size'));
+  });
+
+  test('rejects unsupported checksum algorithms and malformed checksums',
+      () async {
+    final backup = await createBackup();
+    final manifest = await readManifest(backup);
+    manifest['checksum_algorithm'] = 'MD5';
+    await writeManifest(backup, manifest);
+
+    final algorithmResult = await service.verifyBackup(backup);
+    expect(algorithmResult.isValid, isFalse);
+    expect(algorithmResult.failureReason, contains('algorithm'));
+
+    manifest['checksum_algorithm'] = 'SHA-256';
+    manifest['checksum'] = 'not-a-sha256';
+    await writeManifest(backup, manifest);
+
+    final formatResult = await service.verifyBackup(backup);
+    expect(formatResult.isValid, isFalse);
+    expect(formatResult.failureReason, contains('checksum is invalid'));
+  });
+
+  test('detects a modified backup file and checksum mismatch', () async {
+    final backup = await createBackup();
+    await backup.writeAsBytes([1, 2, 3], mode: FileMode.append);
+
+    final result = await service.verifyBackup(backup);
+
+    expect(result.isValid, isFalse);
+    expect(result.failureReason, contains('file size'));
+  });
+
+  test('detects checksum mismatch when file size is unchanged', () async {
+    final backup = await createBackup();
+    final originalBytes = await backup.readAsBytes();
+    originalBytes[0] = originalBytes[0] ^ 0xff;
+    await backup.writeAsBytes(originalBytes, flush: true);
+
+    final manifest = await readManifest(backup);
+    manifest['file_size_bytes'] = await backup.length();
+    await writeManifest(backup, manifest);
+
+    final result = await service.verifyBackup(backup);
+
+    expect(result.isValid, isFalse);
+    expect(result.failureReason, contains('checksum'));
   });
 
   test('recognizes the minimum SQLite version for VACUUM INTO', () {
