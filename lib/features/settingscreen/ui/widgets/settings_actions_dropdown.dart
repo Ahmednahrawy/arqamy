@@ -7,6 +7,7 @@ enum SettingsAction {
   restoreInvoices,
   linkCustomers,
   ledgerImport,
+  fullDatabaseBackup,
 }
 
 extension SettingsActionLabel on SettingsAction {
@@ -20,6 +21,8 @@ extension SettingsActionLabel on SettingsAction {
         return strings.link_customers;
       case SettingsAction.ledgerImport:
         return strings.ledger_import;
+      case SettingsAction.fullDatabaseBackup:
+        return 'Full database backup (debug)';
     }
   }
 
@@ -33,6 +36,8 @@ extension SettingsActionLabel on SettingsAction {
         return Icons.people_outline;
       case SettingsAction.ledgerImport:
         return Icons.account_balance_outlined;
+      case SettingsAction.fullDatabaseBackup:
+        return Icons.storage_outlined;
     }
   }
 }
@@ -59,6 +64,7 @@ class SettingsActionsDropdown extends StatelessWidget {
       SettingsAction.restoreInvoices,
       if (showDebugOptions) SettingsAction.linkCustomers,
       if (showDebugOptions) SettingsAction.ledgerImport,
+      if (showDebugOptions) SettingsAction.fullDatabaseBackup,
     ];
 
     return DropdownButton<SettingsAction>(
