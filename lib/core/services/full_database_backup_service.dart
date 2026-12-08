@@ -96,10 +96,7 @@ class FullDatabaseBackupService {
     final finalFile = paths.finalFile;
 
     try {
-      await _database.customStatement(
-        'VACUUM INTO ?',
-        [temporaryFile.path],
-      );
+      await _database.customStatement('VACUUM INTO ?', [temporaryFile.path]);
 
       await _validateSnapshot(
         temporaryFile,
@@ -168,10 +165,12 @@ class FullDatabaseBackupService {
         );
       }
 
-      final tableRows = await inspector.customSelect(
-        "SELECT name FROM sqlite_master WHERE type = 'table' "
-        "AND name NOT LIKE 'sqlite_%'",
-      ).get();
+      final tableRows = await inspector
+          .customSelect(
+            "SELECT name FROM sqlite_master WHERE type = 'table' "
+            "AND name NOT LIKE 'sqlite_%'",
+          )
+          .get();
       final actualTables = tableRows
           .map((row) => row.read<String>('name'))
           .toSet();
@@ -214,14 +213,8 @@ class FullDatabaseBackupService {
     DateTime timestamp,
   ) async {
     String two(int value) => value.toString().padLeft(2, '0');
-    final stem = 'arqamy-full-database-backup-' +
-        timestamp.year.toString() +
-        two(timestamp.month) +
-        two(timestamp.day) +
-        '-' +
-        two(timestamp.hour) +
-        two(timestamp.minute) +
-        two(timestamp.second);
+    final stem =
+        'arqamy-full-database-backup-${timestamp.year}${two(timestamp.month)}${two(timestamp.day)}-${two(timestamp.hour)}${two(timestamp.minute)}${two(timestamp.second)}';
 
     for (var suffix = 0; suffix < 1000; suffix++) {
       final name = suffix == 0 ? stem : '$stem-$suffix';
@@ -233,10 +226,7 @@ class FullDatabaseBackupService {
         // VACUUM INTO accepts a new or empty destination. Exclusive creation
         // prevents this service from reusing another operation's temp file.
         await temporaryFile.create(exclusive: true);
-        return _BackupPaths(
-          temporaryFile: temporaryFile,
-          finalFile: finalFile,
-        );
+        return _BackupPaths(temporaryFile: temporaryFile, finalFile: finalFile);
       } on FileSystemException {
         if (await temporaryFile.exists()) continue;
         rethrow;
@@ -252,9 +242,9 @@ class FullDatabaseBackupService {
   Future<void> _deleteDatabaseArtifacts(File file) async {
     for (final path in [
       file.path,
-      file.path + '-journal',
-      file.path + '-wal',
-      file.path + '-shm',
+      '${file.path}-journal',
+      '${file.path}-wal',
+      '${file.path}-shm',
     ]) {
       final artifact = File(path);
       if (await artifact.exists()) {
@@ -265,10 +255,7 @@ class FullDatabaseBackupService {
 }
 
 class _BackupPaths {
-  const _BackupPaths({
-    required this.temporaryFile,
-    required this.finalFile,
-  });
+  const _BackupPaths({required this.temporaryFile, required this.finalFile});
 
   final File temporaryFile;
   final File finalFile;
@@ -286,6 +273,5 @@ class _BackupValidationDatabase extends GeneratedDatabase {
   Iterable<TableInfo> get allTables => const [];
 
   @override
-  MigrationStrategy get migration =>
-      MigrationStrategy(onCreate: (_) async {});
+  MigrationStrategy get migration => MigrationStrategy(onCreate: (_) async {});
 }

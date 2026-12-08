@@ -16,10 +16,10 @@ void main() {
       'arqamy_full_database_backup_test_',
     );
     backupDirectory = Directory(
-      temporaryDirectory.path + Platform.pathSeparator + 'backups',
+      '${temporaryDirectory.path}${Platform.pathSeparator}backups',
     );
     databasePath =
-        temporaryDirectory.path + Platform.pathSeparator + 'ledger.sqlite';
+        '${temporaryDirectory.path}${Platform.pathSeparator}ledger.sqlite';
     database = await AppDatabase.open(path: databasePath);
     await database.ensureInitialCurrency();
     await database.customStatement(
@@ -38,67 +38,74 @@ void main() {
     await temporaryDirectory.delete(recursive: true);
   });
 
-  test('creates a complete, independently openable and valid snapshot', () async {
-    final backup = await service.createBackup(
-      destinationDirectory: backupDirectory,
-      now: DateTime(2026, 12, 8, 3, 15, 20),
-    );
+  test(
+    'creates a complete, independently openable and valid snapshot',
+    () async {
+      final backup = await service.createBackup(
+        destinationDirectory: backupDirectory,
+        now: DateTime(2026, 12, 8, 3, 15, 20),
+      );
 
-    expect(await backup.exists(), isTrue);
-    expect(backup.path, endsWith('.sqlite'));
-    expect(backup.path, isNot(endsWith('.partial')));
+      expect(await backup.exists(), isTrue);
+      expect(backup.path, endsWith('.sqlite'));
+      expect(backup.path, isNot(endsWith('.partial')));
 
-    final restored = await AppDatabase.open(path: backup.path);
-    try {
-      expect(await restored.storedSchemaVersion, database.schemaVersion);
-      final party = await restored
+      final restored = await AppDatabase.open(path: backup.path);
+      try {
+        expect(await restored.storedSchemaVersion, database.schemaVersion);
+        final party = await restored
+            .customSelect(
+              "SELECT display_name FROM parties WHERE party_id = 'backup-party'",
+            )
+            .getSingle();
+        expect(party.read<String>('display_name'), 'Backup Party');
+        expect(
+          await restored
+              .customSelect('PRAGMA integrity_check')
+              .getSingle()
+              .then((row) => row.read<String>('integrity_check')),
+          'ok',
+        );
+        expect(
+          await restored.customSelect('PRAGMA foreign_key_check').get(),
+          isEmpty,
+        );
+      } finally {
+        await restored.close();
+      }
+
+      final sourceParty = await database
           .customSelect(
             "SELECT display_name FROM parties WHERE party_id = 'backup-party'",
           )
           .getSingle();
-      expect(party.read<String>('display_name'), 'Backup Party');
-      expect(
-        await restored.customSelect('PRAGMA integrity_check').getSingle().then(
-          (row) => row.read<String>('integrity_check'),
-        ),
-        'ok',
+      expect(sourceParty.read<String>('display_name'), 'Backup Party');
+      expect(await database.storedSchemaVersion, 9);
+    },
+  );
+
+  test(
+    'creates unique files for consecutive backups with the same timestamp',
+    () async {
+      final timestamp = DateTime(2026, 12, 8, 3, 15, 20);
+      final first = await service.createBackup(
+        destinationDirectory: backupDirectory,
+        now: timestamp,
       );
-      expect(
-        await restored.customSelect('PRAGMA foreign_key_check').get(),
-        isEmpty,
+      final second = await service.createBackup(
+        destinationDirectory: backupDirectory,
+        now: timestamp,
       );
-    } finally {
-      await restored.close();
-    }
 
-    final sourceParty = await database
-        .customSelect(
-          "SELECT display_name FROM parties WHERE party_id = 'backup-party'",
-        )
-        .getSingle();
-    expect(sourceParty.read<String>('display_name'), 'Backup Party');
-    expect(await database.storedSchemaVersion, 9);
-  });
-
-  test('creates unique files for consecutive backups with the same timestamp', () async {
-    final timestamp = DateTime(2026, 12, 8, 3, 15, 20);
-    final first = await service.createBackup(
-      destinationDirectory: backupDirectory,
-      now: timestamp,
-    );
-    final second = await service.createBackup(
-      destinationDirectory: backupDirectory,
-      now: timestamp,
-    );
-
-    expect(first.path, isNot(second.path));
-    expect(await first.exists(), isTrue);
-    expect(await second.exists(), isTrue);
-  });
+      expect(first.path, isNot(second.path));
+      expect(await first.exists(), isTrue);
+      expect(await second.exists(), isTrue);
+    },
+  );
 
   test('rejects a destination path that is a file', () async {
     final destinationFile = File(
-      temporaryDirectory.path + Platform.pathSeparator + 'not-a-folder',
+      '${temporaryDirectory.path}${Platform.pathSeparator}not-a-folder',
     );
     await destinationFile.writeAsString('occupied');
 
