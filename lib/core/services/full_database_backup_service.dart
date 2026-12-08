@@ -238,7 +238,8 @@ class FullDatabaseBackupService {
           finalFile: finalFile,
         );
       } on FileSystemException {
-        continue;
+        if (await temporaryFile.exists()) continue;
+        rethrow;
       }
     }
 
