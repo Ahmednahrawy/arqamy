@@ -79,7 +79,6 @@ class FullDatabaseBackupService {
       );
     }
 
-    final expectedRowCounts = await _readTableCounts(_database);
     final folder =
         destinationDirectory ??
         Directory(
@@ -105,7 +104,6 @@ class FullDatabaseBackupService {
       await _validateSnapshot(
         temporaryFile,
         expectedSchemaVersion: _database.schemaVersion,
-        expectedRowCounts: expectedRowCounts,
       );
 
       // Both files are in the same directory. The final name is selected only
@@ -145,7 +143,6 @@ class FullDatabaseBackupService {
   Future<void> _validateSnapshot(
     File snapshot, {
     required int expectedSchemaVersion,
-    required Map<String, int> expectedRowCounts,
   }) async {
     if (!await snapshot.exists() || await snapshot.length() == 0) {
       throw StateError('SQLite did not produce a non-empty backup file.');
@@ -185,13 +182,12 @@ class FullDatabaseBackupService {
         throw StateError('Backup is missing expected tables: $missing.');
       }
 
-      final actualRowCounts = await _readTableCounts(inspector);
-      for (final table in _expectedTables) {
-        if (actualRowCounts[table] != expectedRowCounts[table]) {
-          throw StateError(
-            'Backup row count for $table does not match the source database.',
-          );
-        }
+      // Read every expected table's row count from the independent copy.
+      // Do not compare with counts collected before VACUUM INTO: concurrent
+      // legitimate writes could otherwise cause a false backup failure.
+      final snapshotRowCounts = await _readTableCounts(inspector);
+      if (snapshotRowCounts.length != _expectedTables.length) {
+        throw StateError('Could not verify all expected backup table counts.');
       }
 
       final integrityRows = await inspector
