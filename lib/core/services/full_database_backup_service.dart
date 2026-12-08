@@ -425,11 +425,7 @@ class BackupVerificationResult {
   const BackupVerificationResult.success({
     required int fileSizeBytes,
     required String checksum,
-  }) : this._(
-         isValid: true,
-         fileSizeBytes: fileSizeBytes,
-         checksum: checksum,
-       );
+  }) : this._(isValid: true, fileSizeBytes: fileSizeBytes, checksum: checksum);
 
   const BackupVerificationResult.failure(String reason)
     : this._(isValid: false, failureReason: reason);

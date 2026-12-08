@@ -47,15 +47,13 @@ void main() {
 
   Future<Map<String, dynamic>> readManifest(File backup) async =>
       jsonDecode(
-            await FullDatabaseBackupService.manifestFileFor(backup)
-                .readAsString(),
+            await FullDatabaseBackupService.manifestFileFor(
+              backup,
+            ).readAsString(),
           )
           as Map<String, dynamic>;
 
-  Future<void> writeManifest(
-    File backup,
-    Map<String, dynamic> manifest,
-  ) async {
+  Future<void> writeManifest(File backup, Map<String, dynamic> manifest) async {
     await FullDatabaseBackupService.manifestFileFor(
       backup,
     ).writeAsString(jsonEncode(manifest));
@@ -104,24 +102,27 @@ void main() {
     },
   );
 
-  test('writes a versioned manifest with the correct SHA-256 checksum', () async {
-    final backup = await createBackup();
-    final manifestFile = FullDatabaseBackupService.manifestFileFor(backup);
-    final manifest = await readManifest(backup);
-    final expectedChecksum = (await sha256.bind(backup.openRead()).first)
-        .toString();
+  test(
+    'writes a versioned manifest with the correct SHA-256 checksum',
+    () async {
+      final backup = await createBackup();
+      final manifestFile = FullDatabaseBackupService.manifestFileFor(backup);
+      final manifest = await readManifest(backup);
+      final expectedChecksum = (await sha256.bind(backup.openRead()).first)
+          .toString();
 
-    expect(await manifestFile.exists(), isTrue);
-    expect(manifest['manifest_version'], 1);
-    expect(manifest['backup_id'], isA<String>());
-    expect((manifest['backup_id'] as String).isNotEmpty, isTrue);
-    expect(manifest['backup_type'], 'full_database');
-    expect(manifest['database_schema_version'], database.schemaVersion);
-    expect(manifest['file_name'], backup.uri.pathSegments.last);
-    expect(manifest['file_size_bytes'], await backup.length());
-    expect(manifest['checksum_algorithm'], 'SHA-256');
-    expect(manifest['checksum'], expectedChecksum);
-  });
+      expect(await manifestFile.exists(), isTrue);
+      expect(manifest['manifest_version'], 1);
+      expect(manifest['backup_id'], isA<String>());
+      expect((manifest['backup_id'] as String).isNotEmpty, isTrue);
+      expect(manifest['backup_type'], 'full_database');
+      expect(manifest['database_schema_version'], database.schemaVersion);
+      expect(manifest['file_name'], backup.uri.pathSegments.last);
+      expect(manifest['file_size_bytes'], await backup.length());
+      expect(manifest['checksum_algorithm'], 'SHA-256');
+      expect(manifest['checksum'], expectedChecksum);
+    },
+  );
 
   test('verifies an unchanged backup and manifest', () async {
     final backup = await createBackup();
@@ -131,7 +132,10 @@ void main() {
     expect(result.isValid, isTrue);
     expect(result.failureReason, isNull);
     expect(result.fileSizeBytes, await backup.length());
-    expect(result.checksum, (await sha256.bind(backup.openRead()).first).toString());
+    expect(
+      result.checksum,
+      (await sha256.bind(backup.openRead()).first).toString(),
+    );
   });
 
   test(
@@ -244,25 +248,27 @@ void main() {
     expect(result.failureReason, contains('file size'));
   });
 
-  test('rejects unsupported checksum algorithms and malformed checksums',
-      () async {
-    final backup = await createBackup();
-    final manifest = await readManifest(backup);
-    manifest['checksum_algorithm'] = 'MD5';
-    await writeManifest(backup, manifest);
+  test(
+    'rejects unsupported checksum algorithms and malformed checksums',
+    () async {
+      final backup = await createBackup();
+      final manifest = await readManifest(backup);
+      manifest['checksum_algorithm'] = 'MD5';
+      await writeManifest(backup, manifest);
 
-    final algorithmResult = await service.verifyBackup(backup);
-    expect(algorithmResult.isValid, isFalse);
-    expect(algorithmResult.failureReason, contains('algorithm'));
+      final algorithmResult = await service.verifyBackup(backup);
+      expect(algorithmResult.isValid, isFalse);
+      expect(algorithmResult.failureReason, contains('algorithm'));
 
-    manifest['checksum_algorithm'] = 'SHA-256';
-    manifest['checksum'] = 'not-a-sha256';
-    await writeManifest(backup, manifest);
+      manifest['checksum_algorithm'] = 'SHA-256';
+      manifest['checksum'] = 'not-a-sha256';
+      await writeManifest(backup, manifest);
 
-    final formatResult = await service.verifyBackup(backup);
-    expect(formatResult.isValid, isFalse);
-    expect(formatResult.failureReason, contains('checksum is invalid'));
-  });
+      final formatResult = await service.verifyBackup(backup);
+      expect(formatResult.isValid, isFalse);
+      expect(formatResult.failureReason, contains('checksum is invalid'));
+    },
+  );
 
   test('detects a modified backup file and checksum mismatch', () async {
     final backup = await createBackup();
