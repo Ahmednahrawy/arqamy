@@ -1,10 +1,13 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:arqamy/core/database/app_database.dart';
+import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:uuid/uuid.dart';
 
 /// Creates and validates independent SQLite snapshots of the operational DB.
 ///
@@ -19,6 +22,10 @@ class FullDatabaseBackupService {
 
   final AppDatabase _database;
   final String _sourceDatabasePath;
+
+  static const int manifestVersion = 1;
+  static const String checksumAlgorithm = 'SHA-256';
+  static const Uuid _uuid = Uuid();
 
   static const List<String> _expectedTables = [
     'currencies',
@@ -52,10 +59,11 @@ class FullDatabaseBackupService {
     'legacy_invoice_occurrence_mappings',
   ];
 
-  /// Creates a validated full database backup and returns its published file.
+  /// Creates a validated full database backup and its integrity manifest.
   ///
-  /// The temporary file and final file are created in the same directory so
-  /// the final rename stays on the same filesystem.
+  /// The SQLite file and manifest are first written to temporary paths in the
+  /// destination directory. The manifest is published last; if publication
+  /// fails, the already-published SQLite file is removed.
   Future<File> createBackup({
     Directory? destinationDirectory,
     DateTime? now,
@@ -94,6 +102,9 @@ class FullDatabaseBackupService {
     final paths = await _allocateBackupPaths(folder, timestamp);
     final temporaryFile = paths.temporaryFile;
     final finalFile = paths.finalFile;
+    final temporaryManifest = paths.temporaryManifest;
+    final finalManifest = paths.finalManifest;
+    var backupPublished = false;
 
     try {
       await _database.customStatement('VACUUM INTO ?', [temporaryFile.path]);
@@ -103,18 +114,151 @@ class FullDatabaseBackupService {
         expectedSchemaVersion: _database.schemaVersion,
       );
 
-      // Both files are in the same directory. The final name is selected only
-      // after checking that it does not exist.
-      return await temporaryFile.rename(finalFile.path);
+      final fileSize = await temporaryFile.length();
+      final checksum = await _calculateSha256(temporaryFile);
+      final manifest = <String, Object>{
+        'manifest_version': manifestVersion,
+        'backup_id': _uuid.v4(),
+        'backup_type': 'full_database',
+        'created_at': timestamp.toIso8601String(),
+        'database_schema_version': _database.schemaVersion,
+        'file_name': p.basename(finalFile.path),
+        'file_size_bytes': fileSize,
+        'checksum_algorithm': checksumAlgorithm,
+        'checksum': checksum,
+      };
+
+      await temporaryManifest.writeAsString(
+        const JsonEncoder.withIndent('  ').convert(manifest),
+        flush: true,
+      );
+
+      await temporaryFile.rename(finalFile.path);
+      backupPublished = true;
+      await temporaryManifest.rename(finalManifest.path);
+      return finalFile;
     } catch (_) {
       await _deleteDatabaseArtifacts(temporaryFile);
+      await _deleteIfExists(temporaryManifest);
+      if (backupPublished) await _deleteDatabaseArtifacts(finalFile);
       rethrow;
     }
   }
 
+  /// Returns the manifest path associated with [backupFile].
+  static File manifestFileFor(File backupFile) =>
+      File(p.setExtension(backupFile.path, '.json'));
+
+  /// Verifies a backup against its adjacent versioned JSON manifest.
+  ///
+  /// This establishes consistency with the manifest; it does not authenticate
+  /// the manifest itself.
+  Future<BackupVerificationResult> verifyBackup(File backupFile) async {
+    if (!await backupFile.exists()) {
+      return const BackupVerificationResult.failure(
+        'Backup file does not exist.',
+      );
+    }
+
+    final manifestFile = manifestFileFor(backupFile);
+    if (!await manifestFile.exists()) {
+      return const BackupVerificationResult.failure(
+        'Backup manifest does not exist.',
+      );
+    }
+
+    try {
+      final decoded = jsonDecode(await manifestFile.readAsString());
+      if (decoded is! Map<String, dynamic>) {
+        return const BackupVerificationResult.failure(
+          'Backup manifest must contain a JSON object.',
+        );
+      }
+
+      final version = decoded['manifest_version'];
+      if (version != manifestVersion) {
+        return const BackupVerificationResult.failure(
+          'Unsupported backup manifest version.',
+        );
+      }
+
+      if (decoded['backup_type'] != 'full_database' ||
+          decoded['backup_id'] is! String ||
+          (decoded['backup_id'] as String).isEmpty ||
+          decoded['created_at'] is! String ||
+          decoded['database_schema_version'] is! int) {
+        return const BackupVerificationResult.failure(
+          'Backup manifest metadata is invalid.',
+        );
+      }
+
+      if (decoded['file_name'] != p.basename(backupFile.path)) {
+        return const BackupVerificationResult.failure(
+          'Backup filename does not match the manifest.',
+        );
+      }
+
+      final expectedSize = decoded['file_size_bytes'];
+      if (expectedSize is! int || expectedSize < 1) {
+        return const BackupVerificationResult.failure(
+          'Backup manifest file size is invalid.',
+        );
+      }
+      final actualSize = await backupFile.length();
+      if (actualSize != expectedSize) {
+        return const BackupVerificationResult.failure(
+          'Backup file size does not match the manifest.',
+        );
+      }
+
+      if (decoded['checksum_algorithm'] != checksumAlgorithm) {
+        return const BackupVerificationResult.failure(
+          'Unsupported backup checksum algorithm.',
+        );
+      }
+
+      final expectedChecksum = decoded['checksum'];
+      if (expectedChecksum is! String ||
+          !RegExp(r'^[a-f0-9]{64}$').hasMatch(expectedChecksum)) {
+        return const BackupVerificationResult.failure(
+          'Backup manifest checksum is invalid.',
+        );
+      }
+
+      final actualChecksum = await _calculateSha256(backupFile);
+      if (actualChecksum != expectedChecksum) {
+        return const BackupVerificationResult.failure(
+          'Backup checksum does not match the manifest.',
+        );
+      }
+
+      if (await backupFile.length() != actualSize) {
+        return const BackupVerificationResult.failure(
+          'Backup file changed during verification.',
+        );
+      }
+
+      return BackupVerificationResult.success(
+        fileSizeBytes: actualSize,
+        checksum: actualChecksum,
+      );
+    } on FormatException {
+      return const BackupVerificationResult.failure(
+        'Backup manifest contains invalid JSON.',
+      );
+    } on FileSystemException catch (error) {
+      return BackupVerificationResult.failure(
+        'Could not read backup files: ${error.message}',
+      );
+    }
+  }
+
+  Future<String> _calculateSha256(File file) async =>
+      (await sha256.bind(file.openRead()).first).toString();
+
   /// SQLite added VACUUM INTO in version 3.27.0.
   static bool isVacuumIntoSupported(String version) {
-    final match = RegExp(r'^(\d+)\.(\d+)\.(\d+)').firstMatch(version);
+    final match = RegExp(r'^(\\d+)\\.(\\d+)\\.(\\d+)').firstMatch(version);
     if (match == null) return false;
 
     final major = int.parse(match.group(1)!);
@@ -219,14 +363,25 @@ class FullDatabaseBackupService {
     for (var suffix = 0; suffix < 1000; suffix++) {
       final name = suffix == 0 ? stem : '$stem-$suffix';
       final finalFile = File(p.join(folder.path, '$name.sqlite'));
-      if (await finalFile.exists()) continue;
-
+      final finalManifest = File(p.join(folder.path, '$name.json'));
       final temporaryFile = File(p.join(folder.path, '$name.sqlite.partial'));
+      final temporaryManifest = File(p.join(folder.path, '$name.json.partial'));
+      if (await finalFile.exists() ||
+          await finalManifest.exists() ||
+          await temporaryManifest.exists()) {
+        continue;
+      }
+
       try {
         // VACUUM INTO accepts a new or empty destination. Exclusive creation
         // prevents this service from reusing another operation's temp file.
         await temporaryFile.create(exclusive: true);
-        return _BackupPaths(temporaryFile: temporaryFile, finalFile: finalFile);
+        return _BackupPaths(
+          temporaryFile: temporaryFile,
+          finalFile: finalFile,
+          temporaryManifest: temporaryManifest,
+          finalManifest: finalManifest,
+        );
       } on FileSystemException {
         if (await temporaryFile.exists()) continue;
         rethrow;
@@ -237,6 +392,10 @@ class FullDatabaseBackupService {
       'Could not allocate a unique SQLite backup destination.',
       folder.path,
     );
+  }
+
+  Future<void> _deleteIfExists(File file) async {
+    if (await file.exists()) await file.delete();
   }
 
   Future<void> _deleteDatabaseArtifacts(File file) async {
@@ -254,11 +413,45 @@ class FullDatabaseBackupService {
   }
 }
 
+/// Result of checking a backup against its manifest.
+class BackupVerificationResult {
+  const BackupVerificationResult._({
+    required this.isValid,
+    this.failureReason,
+    this.fileSizeBytes,
+    this.checksum,
+  });
+
+  const BackupVerificationResult.success({
+    required int fileSizeBytes,
+    required String checksum,
+  }) : this._(
+         isValid: true,
+         fileSizeBytes: fileSizeBytes,
+         checksum: checksum,
+       );
+
+  const BackupVerificationResult.failure(String reason)
+    : this._(isValid: false, failureReason: reason);
+
+  final bool isValid;
+  final String? failureReason;
+  final int? fileSizeBytes;
+  final String? checksum;
+}
+
 class _BackupPaths {
-  const _BackupPaths({required this.temporaryFile, required this.finalFile});
+  const _BackupPaths({
+    required this.temporaryFile,
+    required this.finalFile,
+    required this.temporaryManifest,
+    required this.finalManifest,
+  });
 
   final File temporaryFile;
   final File finalFile;
+  final File temporaryManifest;
+  final File finalManifest;
 }
 
 class _BackupValidationDatabase extends GeneratedDatabase {
