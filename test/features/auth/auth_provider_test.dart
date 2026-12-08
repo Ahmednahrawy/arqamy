@@ -451,4 +451,76 @@ void main() {
       expect(provider.failure, AuthFailureCode.unknown);
     });
   });
+  group('account deletion', () {
+    test('an email account is deleted with its password', () async {
+      await provider.signUp(email: 'a@b.co', password: 'password1');
+      expect(provider.user?.signInMethod, AuthSignInMethod.emailPassword);
+
+      final ok = await provider.deleteAccount(password: 'password1');
+
+      expect(ok, isTrue);
+      expect(provider.isSignedIn, isFalse);
+      expect(repository.hasAccount('a@b.co'), isFalse);
+      expect(repository.deletedAccounts, ['a@b.co']);
+    });
+
+    test('a wrong password keeps the account', () async {
+      await provider.signUp(email: 'a@b.co', password: 'password1');
+
+      final ok = await provider.deleteAccount(password: 'wrong-password');
+
+      expect(ok, isFalse);
+      expect(provider.failure, AuthFailureCode.wrongCredentials);
+      expect(provider.isSignedIn, isTrue);
+      expect(repository.hasAccount('a@b.co'), isTrue);
+    });
+
+    test('no password keeps an email account', () async {
+      await provider.signUp(email: 'a@b.co', password: 'password1');
+
+      final ok = await provider.deleteAccount();
+
+      expect(ok, isFalse);
+      expect(provider.failure, AuthFailureCode.wrongCredentials);
+      expect(repository.hasAccount('a@b.co'), isTrue);
+    });
+
+    test('a Google account is deleted without a password', () async {
+      await provider.signInWithGoogle();
+      expect(provider.user?.signInMethod, AuthSignInMethod.google);
+
+      final ok = await provider.deleteAccount();
+
+      expect(ok, isTrue);
+      expect(provider.isSignedIn, isFalse);
+    });
+
+    test('a deleted account can no longer sign in', () async {
+      await provider.signUp(email: 'a@b.co', password: 'password1');
+      await provider.deleteAccount(password: 'password1');
+
+      final ok = await provider.signIn(email: 'a@b.co', password: 'password1');
+
+      expect(ok, isFalse);
+      expect(provider.failure, AuthFailureCode.wrongCredentials);
+    });
+
+    test('a backend failure keeps the account', () async {
+      await provider.signUp(email: 'a@b.co', password: 'password1');
+      repository.failNextWith = AuthFailureCode.networkUnavailable;
+
+      final ok = await provider.deleteAccount(password: 'password1');
+
+      expect(ok, isFalse);
+      expect(provider.failure, AuthFailureCode.networkUnavailable);
+      expect(provider.isSignedIn, isTrue);
+    });
+
+    test('deleting while signed out fails', () async {
+      final ok = await provider.deleteAccount(password: 'password1');
+
+      expect(ok, isFalse);
+      expect(provider.failure, AuthFailureCode.unknown);
+    });
+  });
 }

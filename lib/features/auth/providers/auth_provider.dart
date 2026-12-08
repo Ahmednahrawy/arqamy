@@ -45,7 +45,7 @@ class AuthProvider extends ChangeNotifier {
   /// Whether the app may be opened: with a confirmed account, or as a guest.
   /// A signed-in account must confirm its email address first.
   bool get canUseApp => isSignedIn ? !needsEmailVerification : _skipped;
-  
+
   /// Whether the saved sign-in state has been reported yet. Until then it is
   /// not known whether a user is signed in, so the gate shows a loading
   /// screen instead of the login screen.
@@ -57,6 +57,7 @@ class AuthProvider extends ChangeNotifier {
     final current = _user;
     return current != null && !current.emailVerified;
   }
+
   /// The reason the last operation failed, or null.
   AuthFailureCode? get failure => _failure;
 
@@ -114,6 +115,16 @@ class AuthProvider extends ChangeNotifier {
   Future<bool> signOut() {
     return _run(() async {
       await _repository.signOut();
+      _user = null;
+      await _clearSkipPreference();
+    });
+  }
+
+  /// Permanently deletes the signed-in account after the user confirms their
+  /// identity ([password] for email accounts). Data on the device is kept.
+  Future<bool> deleteAccount({String? password}) {
+    return _run(() async {
+      await _repository.deleteAccount(password: password);
       _user = null;
       await _clearSkipPreference();
     });

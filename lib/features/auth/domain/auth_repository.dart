@@ -29,4 +29,13 @@ abstract class AuthRepository {
   /// so an email address confirmed after sign-in is picked up.
   Future<AuthUser> reloadUser();
 
-  Future<void> signOut();}
+  Future<void> signOut();
+
+  /// Permanently deletes the signed-in account.
+  ///
+  /// The account first confirms its identity again: an email account needs its
+  /// [password], a Google account goes through the account picker. Fails with
+  /// `wrongCredentials` when the confirmation is wrong. Data stored on the
+  /// device is not touched.
+  Future<void> deleteAccount({String? password});
+}

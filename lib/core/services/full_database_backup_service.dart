@@ -25,7 +25,7 @@ class FullDatabaseBackupService {
 
   static const int manifestVersion = 1;
   static const String checksumAlgorithm = 'SHA-256';
-  static final Uuid _uuid = Uuid();
+  static const Uuid _uuid = Uuid();
 
   static const List<String> _expectedTables = [
     'currencies',

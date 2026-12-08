@@ -31,6 +31,14 @@ class FakeAuthRepository implements AuthRepository {
   final List<String> verificationEmailsSent = <String>[];
 
   final Set<String> _verifiedEmails = <String>{};
+  final Set<String> _googleEmails = <String>{};
+
+  /// Emails of accounts removed by [deleteAccount], in call order.
+  final List<String> deletedAccounts = <String>[];
+
+  /// Whether an account with this email still exists.
+  bool hasAccount(String email) =>
+      _passwordsByEmail.containsKey(_normalize(email));
 
   /// Simulates the user opening the link in the verification email. The
   /// signed-in user only sees it after [reloadUser], as with a real backend.
@@ -79,9 +87,10 @@ class FakeAuthRepository implements AuthRepository {
 
     const email = 'google.user@example.com';
     const password = 'google-sign-in';
+    _googleEmails.add(_normalize(email));
     _verifiedEmails.add(_normalize(email));
     if (!_passwordsByEmail.containsKey(_normalize(email))) {
-            await signUp(email: email, password: password);
+      await signUp(email: email, password: password);
     }
     return signIn(email: email, password: password);
   }
@@ -137,8 +146,25 @@ class FakeAuthRepository implements AuthRepository {
     _changes.add(null);
   }
 
-  Future<void> dispose() => _changes.close();
+  @override
+  Future<void> deleteAccount({String? password}) async {
+    _throwInjectedFailure();
+    final user = _currentUser;
+    if (user == null) throw const AuthException(AuthFailureCode.unknown);
+    if (user.signInMethod == AuthSignInMethod.emailPassword &&
+        _passwordsByEmail[user.email] != password) {
+      throw const AuthException(AuthFailureCode.wrongCredentials);
+    }
+    _passwordsByEmail.remove(user.email);
+    _uidsByEmail.remove(user.email);
+    _verifiedEmails.remove(user.email);
+    _googleEmails.remove(user.email);
+    deletedAccounts.add(user.email);
+    _currentUser = null;
+    _changes.add(null);
+  }
 
+  Future<void> dispose() => _changes.close();
   AuthUser _setCurrent(AuthUser user) {
     _currentUser = user;
     _changes.add(user);
@@ -149,6 +175,9 @@ class FakeAuthRepository implements AuthRepository {
     uid: _uidsByEmail[key]!,
     email: key,
     emailVerified: _verifiedEmails.contains(key),
+    signInMethod: _googleEmails.contains(key)
+        ? AuthSignInMethod.google
+        : AuthSignInMethod.emailPassword,
   );
 
   String _normalize(String email) => email.trim().toLowerCase();

@@ -140,9 +140,40 @@ class FirebaseAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<void> deleteAccount({String? password}) async {
+    try {
+      final user = _auth.currentUser;
+      if (user == null) throw const AuthException(AuthFailureCode.unknown);
+
+      // Deleting is a sensitive operation and Firebase refuses it unless the
+      // last sign-in is recent, so confirm the identity again first.
+      final credential = await _deletionCredential(user, password);
+      await user.reauthenticateWithCredential(credential);
+      await user.delete();
+    } on AuthException {
+      rethrow;
+    } on GoogleSignInException catch (error) {
+      debugPrint(
+        'Google re-authentication failed: code=${error.code.name}, '
+        'description=${error.description}',
+      );
+      throw AuthException(mapGoogleSignInCode(error.code));
+    } catch (error) {
+      throw toAuthException(error);
+    }
+
+    // The account is gone. Also forget the Google session; a plugin failure
+    // here must not turn a completed deletion into an error.
+    try {
+      await GoogleSignIn.instance.signOut();
+    } catch (_) {
+      // Nothing left to undo.
+    }
+  }
+
+  @override
   Future<void> signOut() async {
-    // Clear the Google session too, so the next Google sign-in asks the user
-    // instead of silently restoring the previous account. A plugin failure
+    // Clear the Google session too, so the next Google sign-in asks the user    // instead of silently restoring the previous account. A plugin failure
     // here must not prevent signing out of Firebase.
     try {
       await GoogleSignIn.instance.signOut();
@@ -169,6 +200,41 @@ class FirebaseAuthRepository implements AuthRepository {
       uid: user.uid,
       email: user.email ?? '',
       emailVerified: user.emailVerified,
+      signInMethod: _signInMethodOf(user),
     );
+  }
+
+  AuthSignInMethod _signInMethodOf(User user) {
+    final providers = user.providerData.map((info) => info.providerId);
+    if (providers.contains('password')) return AuthSignInMethod.emailPassword;
+    if (providers.contains('google.com')) return AuthSignInMethod.google;
+    return AuthSignInMethod.other;
+  }
+
+  /// The credential that proves the user's identity again before deletion.
+  Future<AuthCredential> _deletionCredential(
+    User user,
+    String? password,
+  ) async {
+    switch (_signInMethodOf(user)) {
+      case AuthSignInMethod.emailPassword:
+        final email = user.email;
+        if (email == null || password == null || password.isEmpty) {
+          throw const AuthException(AuthFailureCode.wrongCredentials);
+        }
+        return EmailAuthProvider.credential(email: email, password: password);
+      case AuthSignInMethod.google:
+        if (!GoogleSignIn.instance.supportsAuthenticate()) {
+          throw const AuthException(AuthFailureCode.serviceUnavailable);
+        }
+        final account = await GoogleSignIn.instance.authenticate();
+        final idToken = account.authentication.idToken;
+        if (idToken == null || idToken.isEmpty) {
+          throw const AuthException(AuthFailureCode.serviceUnavailable);
+        }
+        return GoogleAuthProvider.credential(idToken: idToken);
+      case AuthSignInMethod.other:
+        throw const AuthException(AuthFailureCode.serviceUnavailable);
+    }
   }
 }
