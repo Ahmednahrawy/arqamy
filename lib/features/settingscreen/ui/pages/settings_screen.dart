@@ -6,6 +6,7 @@ import 'package:arqamy/features/auth/ui/pages/account_screen.dart';
 import 'package:arqamy/features/customerscreen/data/customer_linking_service.dart';
 import 'package:arqamy/core/providers/theme.dart';
 import 'package:arqamy/core/services/invoice_backup_service.dart';
+import 'package:arqamy/core/services/full_database_backup_service.dart';
 import 'package:arqamy/core/widgets/app_snack_bar.dart';
 import 'package:arqamy/features/orderscreen/providers/invoice_provider.dart';
 import 'package:arqamy/features/payment_ledger/data/ledger_import_service.dart';
@@ -264,6 +265,52 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _createFullDatabaseBackup(BuildContext context) async {
+    if (!kDebugMode) return;
+
+    final stopwatch = Stopwatch()..start();
+    try {
+      final file = await context
+          .read<FullDatabaseBackupService>()
+          .createBackup();
+      final sizeBytes = await file.length();
+      stopwatch.stop();
+      if (!context.mounted) return;
+
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Full database backup completed'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('File size: $sizeBytes bytes'),
+              Text('Elapsed time: ${stopwatch.elapsedMilliseconds} ms'),
+              const SizedBox(height: 12),
+              const Text('Saved to:'),
+              SelectableText(file.path),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+    } catch (error) {
+      stopwatch.stop();
+      if (!context.mounted) return;
+      showAppSnackBar(
+        context,
+        'Full database backup failed: $error',
+        isError: true,
+      );
+    }
+  }
+
   void _openAction(BuildContext context, SettingsAction action) {
     switch (action) {
       case SettingsAction.backupInvoices:
@@ -277,6 +324,9 @@ class SettingsScreen extends StatelessWidget {
         break;
       case SettingsAction.ledgerImport:
         _importToLedger(context);
+        break;
+      case SettingsAction.fullDatabaseBackup:
+        _createFullDatabaseBackup(context);
         break;
     }
   }
