@@ -59,6 +59,14 @@ void main() {
     ).writeAsString(jsonEncode(manifest));
   }
 
+  Future<void> refreshManifestAfterDatabaseMutation(File backup) async {
+    final manifest = await readManifest(backup);
+    manifest['file_size_bytes'] = await backup.length();
+    manifest['checksum'] = (await sha256.bind(backup.openRead()).first)
+        .toString();
+    await writeManifest(backup, manifest);
+  }
+
   test(
     'creates a complete, independently openable and valid snapshot',
     () async {
@@ -377,6 +385,94 @@ void main() {
     expect(entries, hasLength(2));
     expect(entries.first.backupFile.path, newer.path);
     expect(entries.last.backupFile.path, older.path);
+  });
+
+  test('accepts a verified schema-compatible restore candidate', () async {
+    final backup = await createBackup();
+
+    final result = await service.validateRestoreCandidate(backup);
+
+    expect(result.isValid, isTrue);
+    expect(result.failureReason, isNull);
+    expect(result.schemaVersion, 9);
+    expect(result.fileSizeBytes, await backup.length());
+    expect(result.checksum, isNotNull);
+  });
+
+  test('rejects a restore candidate with an unsupported manifest schema', () async {
+    final backup = await createBackup();
+    final manifest = await readManifest(backup);
+    manifest['database_schema_version'] = 8;
+    await writeManifest(backup, manifest);
+
+    final result = await service.validateRestoreCandidate(backup);
+
+    expect(result.isValid, isFalse);
+    expect(result.failureReason, contains('Unsupported backup schema version 8'));
+  });
+
+  test('rejects a SQLite file whose internal schema version is incompatible', () async {
+    final backup = await createBackup();
+    final candidateDatabase = await AppDatabase.open(path: backup.path);
+    await candidateDatabase.customStatement('PRAGMA user_version = 8');
+    await candidateDatabase.close();
+    await refreshManifestAfterDatabaseMutation(backup);
+
+    final result = await service.validateRestoreCandidate(backup);
+
+    expect(result.isValid, isFalse);
+    expect(result.failureReason, contains('SQLite schema version 8'));
+  });
+
+  test('rejects a candidate missing a required application table', () async {
+    final backup = await createBackup();
+    final candidateDatabase = await AppDatabase.open(path: backup.path);
+    await candidateDatabase.customStatement('DROP TABLE party_roles');
+    await candidateDatabase.close();
+    await refreshManifestAfterDatabaseMutation(backup);
+
+    final result = await service.validateRestoreCandidate(backup);
+
+    expect(result.isValid, isFalse);
+    expect(result.failureReason, contains('party_roles'));
+  });
+
+  test('rejects a SQLite file that cannot be opened', () async {
+    final backup = await createBackup();
+    await backup.writeAsString('this is not a SQLite database');
+    await refreshManifestAfterDatabaseMutation(backup);
+
+    final result = await service.validateRestoreCandidate(backup);
+
+    expect(result.isValid, isFalse);
+    expect(result.failureReason, contains('Could not open or validate'));
+  });
+
+  test('rejects a candidate with foreign key violations', () async {
+    final backup = await createBackup();
+    final candidateDatabase = await AppDatabase.open(path: backup.path);
+    await candidateDatabase.customStatement('PRAGMA foreign_keys = OFF');
+    await candidateDatabase.customStatement(
+      "INSERT INTO party_roles (party_id, role) VALUES ('missing-party', 'customer')",
+    );
+    await candidateDatabase.close();
+    await refreshManifestAfterDatabaseMutation(backup);
+
+    final result = await service.validateRestoreCandidate(backup);
+
+    expect(result.isValid, isFalse);
+    expect(result.failureReason, contains('foreign_key_check'));
+  });
+
+  test('rejects non-SQLite file extensions as restore candidates', () async {
+    final backup = await createBackup();
+    final renamed = File('${backup.path}.txt');
+    await backup.rename(renamed.path);
+
+    final result = await service.validateRestoreCandidate(renamed);
+
+    expect(result.isValid, isFalse);
+    expect(result.failureReason, contains('.sqlite'));
   });
 
   test('recognizes the minimum SQLite version for VACUUM INTO', () {
