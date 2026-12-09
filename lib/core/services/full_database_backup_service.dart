@@ -169,7 +169,8 @@ class FullDatabaseBackupService {
         .list(followLinks: false)
         .where(
           (entity) =>
-              entity is File && p.extension(entity.path).toLowerCase() == '.sqlite',
+              entity is File &&
+              p.extension(entity.path).toLowerCase() == '.sqlite',
         )
         .cast<File>()
         .toList();

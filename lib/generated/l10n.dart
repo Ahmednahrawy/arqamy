@@ -3055,6 +3055,136 @@ class S {
     );
   }
 
+  /// `Account`
+  String get account_manage_title {
+    return Intl.message(
+      'Account',
+      name: 'account_manage_title',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Sign-in method`
+  String get account_sign_in_method {
+    return Intl.message(
+      'Sign-in method',
+      name: 'account_sign_in_method',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Email and password`
+  String get account_method_email {
+    return Intl.message(
+      'Email and password',
+      name: 'account_method_email',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Google`
+  String get account_method_google {
+    return Intl.message(
+      'Google',
+      name: 'account_method_google',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Change password`
+  String get account_change_password {
+    return Intl.message(
+      'Change password',
+      name: 'account_change_password',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `We'll email you a link to reset your password.`
+  String get account_change_password_hint {
+    return Intl.message(
+      'We\'ll email you a link to reset your password.',
+      name: 'account_change_password_hint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Your password is managed by Google.`
+  String get account_change_password_google {
+    return Intl.message(
+      'Your password is managed by Google.',
+      name: 'account_change_password_google',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Delete account`
+  String get account_delete {
+    return Intl.message(
+      'Delete account',
+      name: 'account_delete',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Delete your account?`
+  String get account_delete_title {
+    return Intl.message(
+      'Delete your account?',
+      name: 'account_delete_title',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This permanently deletes your Arqamy account and sign-in. Invoices, customers and other data stored on this device are not deleted. This cannot be undone.`
+  String get account_delete_body {
+    return Intl.message(
+      'This permanently deletes your Arqamy account and sign-in. Invoices, customers and other data stored on this device are not deleted. This cannot be undone.',
+      name: 'account_delete_body',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `You will be asked to confirm with Google.`
+  String get account_delete_google_note {
+    return Intl.message(
+      'You will be asked to confirm with Google.',
+      name: 'account_delete_google_note',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Enter your password to confirm`
+  String get account_delete_password_hint {
+    return Intl.message(
+      'Enter your password to confirm',
+      name: 'account_delete_password_hint',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Delete permanently`
+  String get account_delete_confirm {
+    return Intl.message(
+      'Delete permanently',
+      name: 'account_delete_confirm',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `If an account exists for this email, a reset link has been sent.`
   String get auth_reset_link_sent {
     return Intl.message(

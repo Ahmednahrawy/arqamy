@@ -3,6 +3,7 @@ import 'package:arqamy/core/helpers/invoice_backup.dart';
 import 'package:arqamy/features/auth/providers/auth_provider.dart';
 import 'package:arqamy/features/auth/ui/auth_flow.dart';
 import 'package:arqamy/features/auth/ui/pages/account_screen.dart';
+import 'package:arqamy/features/auth/ui/pages/manage_account_screen.dart';
 import 'package:arqamy/features/customerscreen/data/customer_linking_service.dart';
 import 'package:arqamy/core/providers/theme.dart';
 import 'package:arqamy/core/services/invoice_backup_service.dart';
@@ -359,6 +360,19 @@ class SettingsScreen extends StatelessWidget {
               );
             },
           ),
+          if (auth.isSignedIn)
+            ListTile(
+              key: const ValueKey('settings-manage-account'),
+              leading: const Icon(Icons.manage_accounts_outlined),
+              title: Text(S.of(context).account_manage_title),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ManageAccountScreen(),
+                  ),
+                );
+              },
+            ),
           Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: 16.0,

@@ -28,6 +28,39 @@ class MessageLookup extends MessageLookupByLibrary {
     "account_balanced": MessageLookupByLibrary.simpleMessage(
       "Account balanced",
     ),
+    "account_change_password": MessageLookupByLibrary.simpleMessage(
+      "Change password",
+    ),
+    "account_change_password_google": MessageLookupByLibrary.simpleMessage(
+      "Your password is managed by Google.",
+    ),
+    "account_change_password_hint": MessageLookupByLibrary.simpleMessage(
+      "We\'ll email you a link to reset your password.",
+    ),
+    "account_delete": MessageLookupByLibrary.simpleMessage("Delete account"),
+    "account_delete_body": MessageLookupByLibrary.simpleMessage(
+      "This permanently deletes your Arqamy account and sign-in. Invoices, customers and other data stored on this device are not deleted. This cannot be undone.",
+    ),
+    "account_delete_confirm": MessageLookupByLibrary.simpleMessage(
+      "Delete permanently",
+    ),
+    "account_delete_google_note": MessageLookupByLibrary.simpleMessage(
+      "You will be asked to confirm with Google.",
+    ),
+    "account_delete_password_hint": MessageLookupByLibrary.simpleMessage(
+      "Enter your password to confirm",
+    ),
+    "account_delete_title": MessageLookupByLibrary.simpleMessage(
+      "Delete your account?",
+    ),
+    "account_manage_title": MessageLookupByLibrary.simpleMessage("Account"),
+    "account_method_email": MessageLookupByLibrary.simpleMessage(
+      "Email and password",
+    ),
+    "account_method_google": MessageLookupByLibrary.simpleMessage("Google"),
+    "account_sign_in_method": MessageLookupByLibrary.simpleMessage(
+      "Sign-in method",
+    ),
     "addProduct": MessageLookupByLibrary.simpleMessage("Add product"),
     "add_discount": MessageLookupByLibrary.simpleMessage("Add discount"),
     "add_new_product": MessageLookupByLibrary.simpleMessage("Add new product"),

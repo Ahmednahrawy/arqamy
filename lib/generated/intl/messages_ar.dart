@@ -26,6 +26,37 @@ class MessageLookup extends MessageLookupByLibrary {
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
     "about": MessageLookupByLibrary.simpleMessage("حول"),
     "account_balanced": MessageLookupByLibrary.simpleMessage("الحساب متوازن"),
+    "account_change_password": MessageLookupByLibrary.simpleMessage(
+      "تغيير كلمة المرور",
+    ),
+    "account_change_password_google": MessageLookupByLibrary.simpleMessage(
+      "كلمة المرور تُدار من خلال Google.",
+    ),
+    "account_change_password_hint": MessageLookupByLibrary.simpleMessage(
+      "سنرسل رابطًا إلى بريدك الإلكتروني لإعادة تعيين كلمة المرور.",
+    ),
+    "account_delete": MessageLookupByLibrary.simpleMessage("حذف الحساب"),
+    "account_delete_body": MessageLookupByLibrary.simpleMessage(
+      "سيؤدي هذا إلى حذف حسابك وتسجيل دخولك في أرقامي نهائيًا. لن يتم حذف الفواتير والعملاء وباقي البيانات المخزنة على هذا الجهاز. لا يمكن التراجع عن هذا الإجراء.",
+    ),
+    "account_delete_confirm": MessageLookupByLibrary.simpleMessage(
+      "حذف نهائيًا",
+    ),
+    "account_delete_google_note": MessageLookupByLibrary.simpleMessage(
+      "سيُطلب منك التأكيد عبر Google.",
+    ),
+    "account_delete_password_hint": MessageLookupByLibrary.simpleMessage(
+      "أدخل كلمة المرور للتأكيد",
+    ),
+    "account_delete_title": MessageLookupByLibrary.simpleMessage("حذف حسابك؟"),
+    "account_manage_title": MessageLookupByLibrary.simpleMessage("الحساب"),
+    "account_method_email": MessageLookupByLibrary.simpleMessage(
+      "البريد الإلكتروني وكلمة المرور",
+    ),
+    "account_method_google": MessageLookupByLibrary.simpleMessage("Google"),
+    "account_sign_in_method": MessageLookupByLibrary.simpleMessage(
+      "طريقة تسجيل الدخول",
+    ),
     "addProduct": MessageLookupByLibrary.simpleMessage("أضف منتج"),
     "add_discount": MessageLookupByLibrary.simpleMessage("إضافة خصم"),
     "add_new_product": MessageLookupByLibrary.simpleMessage("إضافة منتج جديد"),

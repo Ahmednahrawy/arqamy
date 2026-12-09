@@ -299,9 +299,7 @@ void main() {
   test('lists completed backups with verified manifest metadata', () async {
     final backup = await createBackup();
 
-    final entries = await service.listBackups(
-      sourceDirectory: backupDirectory,
-    );
+    final entries = await service.listBackups(sourceDirectory: backupDirectory);
 
     expect(entries, hasLength(1));
     expect(entries.single.backupFile.path, backup.path);
@@ -323,42 +321,46 @@ void main() {
       '${backupDirectory.path}${Platform.pathSeparator}notes.txt',
     ).writeAsString('not a backup');
 
-    final entries = await service.listBackups(
-      sourceDirectory: backupDirectory,
-    );
+    final entries = await service.listBackups(sourceDirectory: backupDirectory);
 
     expect(entries, hasLength(1));
     expect(entries.single.isVerified, isTrue);
   });
 
-  test('keeps incomplete backup pairs visible as unverifiable candidates', () async {
-    final incomplete = File(
-      '${backupDirectory.path}${Platform.pathSeparator}incomplete.sqlite',
-    );
-    await backupDirectory.create(recursive: true);
-    await incomplete.writeAsBytes([1, 2, 3]);
+  test(
+    'keeps incomplete backup pairs visible as unverifiable candidates',
+    () async {
+      final incomplete = File(
+        '${backupDirectory.path}${Platform.pathSeparator}incomplete.sqlite',
+      );
+      await backupDirectory.create(recursive: true);
+      await incomplete.writeAsBytes([1, 2, 3]);
 
-    final entries = await service.listBackups(
-      sourceDirectory: backupDirectory,
-    );
+      final entries = await service.listBackups(
+        sourceDirectory: backupDirectory,
+      );
 
-    expect(entries, hasLength(1));
-    expect(entries.single.backupFile.path, incomplete.path);
-    expect(entries.single.isVerified, isFalse);
-    expect(entries.single.verification.failureReason, contains('manifest'));
-  });
+      expect(entries, hasLength(1));
+      expect(entries.single.backupFile.path, incomplete.path);
+      expect(entries.single.isVerified, isFalse);
+      expect(entries.single.verification.failureReason, contains('manifest'));
+    },
+  );
 
-  test('returns an empty catalog when the backup directory is absent', () async {
-    final missingDirectory = Directory(
-      '${temporaryDirectory.path}${Platform.pathSeparator}missing-backups',
-    );
+  test(
+    'returns an empty catalog when the backup directory is absent',
+    () async {
+      final missingDirectory = Directory(
+        '${temporaryDirectory.path}${Platform.pathSeparator}missing-backups',
+      );
 
-    final entries = await service.listBackups(
-      sourceDirectory: missingDirectory,
-    );
+      final entries = await service.listBackups(
+        sourceDirectory: missingDirectory,
+      );
 
-    expect(entries, isEmpty);
-  });
+      expect(entries, isEmpty);
+    },
+  );
 
   test('orders backup catalog newest first', () async {
     final older = await service.createBackup(
@@ -370,9 +372,7 @@ void main() {
       now: DateTime(2026, 12, 8, 3, 15, 20),
     );
 
-    final entries = await service.listBackups(
-      sourceDirectory: backupDirectory,
-    );
+    final entries = await service.listBackups(sourceDirectory: backupDirectory);
 
     expect(entries, hasLength(2));
     expect(entries.first.backupFile.path, newer.path);
