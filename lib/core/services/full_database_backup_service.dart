@@ -145,6 +145,86 @@ class FullDatabaseBackupService {
     }
   }
 
+  /// Lists SQLite backup candidates from the application backup directory.
+  ///
+  /// Only completed `.sqlite` files are included. Temporary files and
+  /// manifests without a matching database file are ignored. Invalid or
+  /// incomplete backup pairs remain in the catalog with a failed verification
+  /// result so the UI can explain why they cannot be restored.
+  Future<List<DatabaseBackupCatalogEntry>> listBackups({
+    Directory? sourceDirectory,
+  }) async {
+    final folder =
+        sourceDirectory ??
+        Directory(
+          p.join(
+            (await getApplicationDocumentsDirectory()).path,
+            'backups',
+            'database',
+          ),
+        );
+    if (!await folder.exists()) return const [];
+
+    final files = await folder
+        .list(followLinks: false)
+        .where(
+          (entity) =>
+              entity is File && p.extension(entity.path).toLowerCase() == '.sqlite',
+        )
+        .cast<File>()
+        .toList();
+
+    final entries = <DatabaseBackupCatalogEntry>[];
+    for (final file in files) {
+      final verification = await verifyBackup(file);
+      DateTime? createdAt;
+      int? schemaVersion;
+      int? fileSizeBytes;
+
+      final manifestFile = manifestFileFor(file);
+      if (await manifestFile.exists()) {
+        try {
+          final decoded = jsonDecode(await manifestFile.readAsString());
+          if (decoded is Map<String, dynamic>) {
+            final rawDate = decoded['created_at'];
+            if (rawDate is String) createdAt = DateTime.tryParse(rawDate);
+            final rawVersion = decoded['database_schema_version'];
+            if (rawVersion is int) schemaVersion = rawVersion;
+            final rawSize = decoded['file_size_bytes'];
+            if (rawSize is int) fileSizeBytes = rawSize;
+          }
+        } on FormatException {
+          // Keep malformed entries visible with their verification failure.
+        } on FileSystemException {
+          // The verification result contains the corresponding read failure.
+        }
+      }
+
+      entries.add(
+        DatabaseBackupCatalogEntry(
+          backupFile: file,
+          createdAt: createdAt,
+          databaseSchemaVersion: schemaVersion,
+          fileSizeBytes: fileSizeBytes,
+          verification: verification,
+        ),
+      );
+    }
+
+    entries.sort((left, right) {
+      final leftDate = left.createdAt;
+      final rightDate = right.createdAt;
+      if (leftDate == null && rightDate != null) return 1;
+      if (leftDate != null && rightDate == null) return -1;
+      if (leftDate != null && rightDate != null) {
+        final byDate = rightDate.compareTo(leftDate);
+        if (byDate != 0) return byDate;
+      }
+      return right.backupFile.path.compareTo(left.backupFile.path);
+    });
+    return List.unmodifiable(entries);
+  }
+
   /// Returns the manifest path associated with [backupFile].
   static File manifestFileFor(File backupFile) =>
       File(p.setExtension(backupFile.path, '.json'));
@@ -411,6 +491,25 @@ class FullDatabaseBackupService {
       }
     }
   }
+}
+
+/// One database backup discovered in the local backup directory.
+class DatabaseBackupCatalogEntry {
+  const DatabaseBackupCatalogEntry({
+    required this.backupFile,
+    required this.createdAt,
+    required this.databaseSchemaVersion,
+    required this.fileSizeBytes,
+    required this.verification,
+  });
+
+  final File backupFile;
+  final DateTime? createdAt;
+  final int? databaseSchemaVersion;
+  final int? fileSizeBytes;
+  final BackupVerificationResult verification;
+
+  bool get isVerified => verification.isValid;
 }
 
 /// Result of checking a backup against its manifest.
