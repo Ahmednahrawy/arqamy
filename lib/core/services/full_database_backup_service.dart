@@ -384,6 +384,7 @@ class FullDatabaseBackupService {
       NativeDatabase(
         backupFile,
         setup: (connection) => connection.execute('PRAGMA foreign_keys = ON'),
+        enableMigrations: false,
       ),
       _database.schemaVersion,
     );
@@ -491,6 +492,7 @@ class FullDatabaseBackupService {
       NativeDatabase(
         snapshot,
         setup: (connection) => connection.execute('PRAGMA foreign_keys = ON'),
+        enableMigrations: false,
       ),
       expectedSchemaVersion,
     );

@@ -53,7 +53,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "account_method_email": MessageLookupByLibrary.simpleMessage(
       "البريد الإلكتروني وكلمة المرور",
     ),
-    "account_method_google": MessageLookupByLibrary.simpleMessage("Google"),
+    "account_method_google": MessageLookupByLibrary.simpleMessage("جوجل"),
     "account_sign_in_method": MessageLookupByLibrary.simpleMessage(
       "طريقة تسجيل الدخول",
     ),

@@ -353,7 +353,7 @@
   "account_manage_title": "الحساب",
   "account_sign_in_method": "طريقة تسجيل الدخول",
   "account_method_email": "البريد الإلكتروني وكلمة المرور",
-  "account_method_google": "Google",
+  "account_method_google": "جوجل",
   "account_change_password": "تغيير كلمة المرور",
   "account_change_password_hint": "سنرسل رابطًا إلى بريدك الإلكتروني لإعادة تعيين كلمة المرور.",
   "account_change_password_google": "كلمة المرور تُدار من خلال Google.",
