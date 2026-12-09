@@ -339,8 +339,9 @@ class FullDatabaseBackupService {
   /// The manifest checksum is checked first, followed by strict application
   /// schema compatibility and read-only SQLite structural checks. This method
   /// never runs migrations or modifies the candidate database.
-  Future<DatabaseRestoreCandidateValidationResult>
-  validateRestoreCandidate(File backupFile) async {
+  Future<DatabaseRestoreCandidateValidationResult> validateRestoreCandidate(
+    File backupFile,
+  ) async {
     if (p.extension(backupFile.path).toLowerCase() != '.sqlite') {
       return const DatabaseRestoreCandidateValidationResult.failure(
         'Restore candidate must be a .sqlite file.',

@@ -399,30 +399,39 @@ void main() {
     expect(result.checksum, isNotNull);
   });
 
-  test('rejects a restore candidate with an unsupported manifest schema', () async {
-    final backup = await createBackup();
-    final manifest = await readManifest(backup);
-    manifest['database_schema_version'] = 8;
-    await writeManifest(backup, manifest);
+  test(
+    'rejects a restore candidate with an unsupported manifest schema',
+    () async {
+      final backup = await createBackup();
+      final manifest = await readManifest(backup);
+      manifest['database_schema_version'] = 8;
+      await writeManifest(backup, manifest);
 
-    final result = await service.validateRestoreCandidate(backup);
+      final result = await service.validateRestoreCandidate(backup);
 
-    expect(result.isValid, isFalse);
-    expect(result.failureReason, contains('Unsupported backup schema version 8'));
-  });
+      expect(result.isValid, isFalse);
+      expect(
+        result.failureReason,
+        contains('Unsupported backup schema version 8'),
+      );
+    },
+  );
 
-  test('rejects a SQLite file whose internal schema version is incompatible', () async {
-    final backup = await createBackup();
-    final candidateDatabase = await AppDatabase.open(path: backup.path);
-    await candidateDatabase.customStatement('PRAGMA user_version = 8');
-    await candidateDatabase.close();
-    await refreshManifestAfterDatabaseMutation(backup);
+  test(
+    'rejects a SQLite file whose internal schema version is incompatible',
+    () async {
+      final backup = await createBackup();
+      final candidateDatabase = await AppDatabase.open(path: backup.path);
+      await candidateDatabase.customStatement('PRAGMA user_version = 8');
+      await candidateDatabase.close();
+      await refreshManifestAfterDatabaseMutation(backup);
 
-    final result = await service.validateRestoreCandidate(backup);
+      final result = await service.validateRestoreCandidate(backup);
 
-    expect(result.isValid, isFalse);
-    expect(result.failureReason, contains('SQLite schema version 8'));
-  });
+      expect(result.isValid, isFalse);
+      expect(result.failureReason, contains('SQLite schema version 8'));
+    },
+  );
 
   test('rejects a candidate missing a required application table', () async {
     final backup = await createBackup();
