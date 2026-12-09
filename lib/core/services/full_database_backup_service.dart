@@ -334,6 +334,122 @@ class FullDatabaseBackupService {
     }
   }
 
+  /// Validates that [backupFile] is safe to offer as a restore candidate.
+  ///
+  /// The manifest checksum is checked first, followed by strict application
+  /// schema compatibility and read-only SQLite structural checks. This method
+  /// never runs migrations or modifies the candidate database.
+  Future<DatabaseRestoreCandidateValidationResult>
+  validateRestoreCandidate(File backupFile) async {
+    if (p.extension(backupFile.path).toLowerCase() != '.sqlite') {
+      return const DatabaseRestoreCandidateValidationResult.failure(
+        'Restore candidate must be a .sqlite file.',
+      );
+    }
+
+    final verification = await verifyBackup(backupFile);
+    if (!verification.isValid) {
+      return DatabaseRestoreCandidateValidationResult.failure(
+        verification.failureReason ?? 'Backup verification failed.',
+      );
+    }
+
+    final manifestFile = manifestFileFor(backupFile);
+    try {
+      final decoded = jsonDecode(await manifestFile.readAsString());
+      if (decoded is! Map<String, dynamic>) {
+        return const DatabaseRestoreCandidateValidationResult.failure(
+          'Backup manifest must contain a JSON object.',
+        );
+      }
+      final manifestSchemaVersion = decoded['database_schema_version'];
+      if (manifestSchemaVersion != _database.schemaVersion) {
+        return DatabaseRestoreCandidateValidationResult.failure(
+          'Unsupported backup schema version $manifestSchemaVersion. '
+          'This app supports schema version ${_database.schemaVersion}.',
+        );
+      }
+    } on FormatException {
+      return const DatabaseRestoreCandidateValidationResult.failure(
+        'Backup manifest contains invalid JSON.',
+      );
+    } on FileSystemException catch (error) {
+      return DatabaseRestoreCandidateValidationResult.failure(
+        'Could not read backup manifest: ${error.message}',
+      );
+    }
+
+    final inspector = _BackupValidationDatabase(
+      NativeDatabase(
+        backupFile,
+        setup: (connection) => connection.execute('PRAGMA foreign_keys = ON'),
+      ),
+      _database.schemaVersion,
+    );
+
+    try {
+      final versionRow = await inspector
+          .customSelect('PRAGMA user_version')
+          .getSingle();
+      final actualSchemaVersion = versionRow.read<int>('user_version');
+      if (actualSchemaVersion != _database.schemaVersion) {
+        return DatabaseRestoreCandidateValidationResult.failure(
+          'SQLite schema version $actualSchemaVersion does not match the '
+          'supported version ${_database.schemaVersion}.',
+        );
+      }
+
+      final tableRows = await inspector
+          .customSelect(
+            "SELECT name FROM sqlite_master WHERE type = 'table' "
+            "AND name NOT LIKE 'sqlite_%'",
+          )
+          .get();
+      final actualTables = tableRows
+          .map((row) => row.read<String>('name'))
+          .toSet();
+      final missingTables = _expectedTables
+          .where((table) => !actualTables.contains(table))
+          .toList();
+      if (missingTables.isNotEmpty) {
+        return DatabaseRestoreCandidateValidationResult.failure(
+          'Backup is missing required tables: ${missingTables.join(', ')}.',
+        );
+      }
+
+      final integrityRows = await inspector
+          .customSelect('PRAGMA integrity_check')
+          .get();
+      if (integrityRows.length != 1 ||
+          integrityRows.single.read<String>('integrity_check') != 'ok') {
+        return const DatabaseRestoreCandidateValidationResult.failure(
+          'SQLite integrity_check failed for the backup.',
+        );
+      }
+
+      final foreignKeyRows = await inspector
+          .customSelect('PRAGMA foreign_key_check')
+          .get();
+      if (foreignKeyRows.isNotEmpty) {
+        return const DatabaseRestoreCandidateValidationResult.failure(
+          'SQLite foreign_key_check found violations in the backup.',
+        );
+      }
+
+      return DatabaseRestoreCandidateValidationResult.success(
+        schemaVersion: actualSchemaVersion,
+        fileSizeBytes: verification.fileSizeBytes!,
+        checksum: verification.checksum!,
+      );
+    } catch (error) {
+      return DatabaseRestoreCandidateValidationResult.failure(
+        'Could not open or validate SQLite backup: $error',
+      );
+    } finally {
+      await inspector.close();
+    }
+  }
+
   Future<String> _calculateSha256(File file) async =>
       (await sha256.bind(file.openRead()).first).toString();
 
@@ -511,6 +627,37 @@ class DatabaseBackupCatalogEntry {
   final BackupVerificationResult verification;
 
   bool get isVerified => verification.isValid;
+}
+
+/// Result of validating a database backup for a future restore operation.
+class DatabaseRestoreCandidateValidationResult {
+  const DatabaseRestoreCandidateValidationResult._({
+    required this.isValid,
+    this.failureReason,
+    this.schemaVersion,
+    this.fileSizeBytes,
+    this.checksum,
+  });
+
+  const DatabaseRestoreCandidateValidationResult.success({
+    required int schemaVersion,
+    required int fileSizeBytes,
+    required String checksum,
+  }) : this._(
+         isValid: true,
+         schemaVersion: schemaVersion,
+         fileSizeBytes: fileSizeBytes,
+         checksum: checksum,
+       );
+
+  const DatabaseRestoreCandidateValidationResult.failure(String reason)
+    : this._(isValid: false, failureReason: reason);
+
+  final bool isValid;
+  final String? failureReason;
+  final int? schemaVersion;
+  final int? fileSizeBytes;
+  final String? checksum;
 }
 
 /// Result of checking a backup against its manifest.
