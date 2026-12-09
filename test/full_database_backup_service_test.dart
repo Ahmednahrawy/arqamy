@@ -448,6 +448,25 @@ void main() {
     expect(result.failureReason, contains('Could not open or validate'));
   });
 
+  test('rejects a candidate that fails SQLite integrity_check', () async {
+    final backup = await createBackup();
+    final candidateDatabase = await AppDatabase.open(path: backup.path);
+    await candidateDatabase.customStatement(
+      'PRAGMA ignore_check_constraints = ON',
+    );
+    await candidateDatabase.customStatement(
+      "INSERT INTO currencies (currency_code, minor_unit_scale, display_name) "
+      "VALUES ('BAD', 7, 'Invalid Currency')",
+    );
+    await candidateDatabase.close();
+    await refreshManifestAfterDatabaseMutation(backup);
+
+    final result = await service.validateRestoreCandidate(backup);
+
+    expect(result.isValid, isFalse);
+    expect(result.failureReason, contains('integrity_check'));
+  });
+
   test('rejects a candidate with foreign key violations', () async {
     final backup = await createBackup();
     final candidateDatabase = await AppDatabase.open(path: backup.path);
