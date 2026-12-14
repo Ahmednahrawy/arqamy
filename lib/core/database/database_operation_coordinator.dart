@@ -37,7 +37,9 @@ class DatabaseOperationCoordinator {
   /// Stops admitting work and completes after all admitted work has drained.
   Future<void> beginRecovery() async {
     if (_state != DatabaseSessionState.ready) {
-      throw StateError('Cannot begin recovery while the session is ${_state.name}.');
+      throw StateError(
+        'Cannot begin recovery while the session is ${_state.name}.',
+      );
     }
 
     _state = DatabaseSessionState.recovering;
@@ -53,7 +55,9 @@ class DatabaseOperationCoordinator {
       throw StateError('Only a recovering database session can become ready.');
     }
     if (_activeOperations != 0) {
-      throw StateError('Cannot mark the database ready while operations remain.');
+      throw StateError(
+        'Cannot mark the database ready while operations remain.',
+      );
     }
     _state = DatabaseSessionState.ready;
   }
@@ -61,7 +65,9 @@ class DatabaseOperationCoordinator {
   /// Permanently rejects new operations after unrecoverable shutdown.
   void markFailed() {
     if (_activeOperations != 0) {
-      throw StateError('Cannot fail the database session while operations remain.');
+      throw StateError(
+        'Cannot fail the database session while operations remain.',
+      );
     }
     _state = DatabaseSessionState.failed;
   }
@@ -69,7 +75,9 @@ class DatabaseOperationCoordinator {
   /// Permanently closes the operation gate after orderly shutdown.
   void markClosed() {
     if (_activeOperations != 0) {
-      throw StateError('Cannot close the database session while operations remain.');
+      throw StateError(
+        'Cannot close the database session while operations remain.',
+      );
     }
     _state = DatabaseSessionState.closed;
   }

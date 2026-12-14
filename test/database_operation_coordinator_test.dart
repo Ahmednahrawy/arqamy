@@ -45,25 +45,25 @@ void main() {
       );
     });
 
-    test('allows operations again after a successful recovery transition', () async {
-      final coordinator = DatabaseOperationCoordinator();
+    test(
+      'allows operations again after a successful recovery transition',
+      () async {
+        final coordinator = DatabaseOperationCoordinator();
 
-      await coordinator.beginRecovery();
-      coordinator.markReady();
+        await coordinator.beginRecovery();
+        coordinator.markReady();
 
-      expect(coordinator.state, DatabaseSessionState.ready);
-      expect(await coordinator.run(() async => 42), 42);
-    });
+        expect(coordinator.state, DatabaseSessionState.ready);
+        expect(await coordinator.run(() async => 42), 42);
+      },
+    );
 
     test('rejects invalid state transitions', () async {
       final coordinator = DatabaseOperationCoordinator();
 
       expect(() => coordinator.markReady(), throwsStateError);
       expect(() => coordinator.markFailed(), returnsNormally);
-      expect(
-        () => coordinator.beginRecovery(),
-        throwsStateError,
-      );
+      expect(() => coordinator.beginRecovery(), throwsStateError);
       await expectLater(
         coordinator.run(() async => 1),
         throwsA(isA<StateError>()),
