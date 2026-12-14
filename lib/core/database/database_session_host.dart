@@ -2,6 +2,7 @@ import 'package:arqamy/core/database/app_database.dart';
 import 'package:arqamy/core/database/database_operation_coordinator.dart';
 import 'package:arqamy/core/services/full_database_backup_service.dart';
 import 'package:arqamy/features/orderscreen/data/repositories/invoice_repository.dart';
+import 'package:arqamy/features/orderscreen/data/models/invoice.dart' as model;
 import 'package:arqamy/features/orderscreen/providers/invoice_provider.dart';
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
@@ -14,9 +15,8 @@ class DatabaseSessionHost extends ChangeNotifier {
   DatabaseSessionHost._({
     required this.databasePath,
     required DatabaseSession session,
-    DatabaseOperationCoordinator? coordinator,
-  }) : _session = session,
-       coordinator = coordinator ?? DatabaseOperationCoordinator();
+    required this.coordinator,
+  }) : _session = session;
 
   final String databasePath;
   final DatabaseOperationCoordinator coordinator;
@@ -32,6 +32,7 @@ class DatabaseSessionHost extends ChangeNotifier {
     required String databasePath,
     String currencyCode = 'EGP',
   }) async {
+    final coordinator = DatabaseOperationCoordinator();
     final database = await AppDatabase.open(path: databasePath);
     try {
       await database.ensureInitialCurrency();
@@ -39,10 +40,12 @@ class DatabaseSessionHost extends ChangeNotifier {
         database: database,
         databasePath: databasePath,
         currencyCode: currencyCode,
+        coordinator: coordinator,
       );
       return DatabaseSessionHost._(
         databasePath: databasePath,
         session: session,
+        coordinator: coordinator,
       );
     } catch (_) {
       await database.close();
@@ -54,10 +57,11 @@ class DatabaseSessionHost extends ChangeNotifier {
     required AppDatabase database,
     required String databasePath,
     required String currencyCode,
+    required DatabaseOperationCoordinator coordinator,
   }) {
-    final repository = DriftInvoiceRepository(
-      database,
-      currencyCode: currencyCode,
+    final repository = CoordinatedInvoiceRepository(
+      DriftInvoiceRepository(database, currencyCode: currencyCode),
+      coordinator: coordinator,
     );
     final invoiceProvider = InvoiceProvider.withRepository(repository);
     final backupService = FullDatabaseBackupService(
@@ -86,6 +90,41 @@ class DatabaseSessionHost extends ChangeNotifier {
       rethrow;
     }
   }
+}
+
+/// Serializes invoice repository operations against session recovery.
+class CoordinatedInvoiceRepository implements InvoiceRepository {
+  CoordinatedInvoiceRepository(this._delegate, {required this.coordinator});
+
+  final InvoiceRepository _delegate;
+  final DatabaseOperationCoordinator coordinator;
+
+  @override
+  Future<List<model.Invoice>> getAll() => coordinator.run(_delegate.getAll);
+
+  @override
+  Future<model.Invoice?> getById(String invoiceId) =>
+      coordinator.run(() => _delegate.getById(invoiceId));
+
+  @override
+  Future<void> insert(model.Invoice invoice) =>
+      coordinator.run(() => _delegate.insert(invoice));
+
+  @override
+  Future<void> update(model.Invoice invoice) =>
+      coordinator.run(() => _delegate.update(invoice));
+
+  @override
+  Future<void> upsertAll(List<model.Invoice> invoices) =>
+      coordinator.run(() => _delegate.upsertAll(invoices));
+
+  @override
+  Future<void> delete(String invoiceId) =>
+      coordinator.run(() => _delegate.delete(invoiceId));
+
+  @override
+  Future<int> assignCustomerIds(Map<String, String> customerIdByInvoiceId) =>
+      coordinator.run(() => _delegate.assignCustomerIds(customerIdByInvoiceId));
 }
 
 /// All runtime dependencies that must be replaced together on recovery.
