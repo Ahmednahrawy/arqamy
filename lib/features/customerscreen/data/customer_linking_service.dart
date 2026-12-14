@@ -1,4 +1,4 @@
-import 'package:arqamy/core/database/app_database.dart';
+import 'package:arqamy/core/database/database_session_host.dart';
 import 'package:arqamy/core/services/invoice_backup_service.dart';
 import 'package:arqamy/features/customerscreen/data/customer_linker.dart';
 import 'package:arqamy/features/customerscreen/data/customer_registry.dart';
@@ -6,8 +6,7 @@ import 'package:arqamy/features/orderscreen/providers/invoice_provider.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-/// Opens the ledger database only for the length of one linking run, so the
-/// rest of the app never depends on it yet.
+/// Runs customer linking against the application's active database session.
 class CustomerLinkingService {
   const CustomerLinkingService._();
 
@@ -17,20 +16,19 @@ class CustomerLinkingService {
   }
 
   static Future<CustomerLinkResult> linkCustomers(
-    InvoiceProvider provider,
-  ) async {
-    final database = await AppDatabase.open(path: await ledgerDatabasePath());
-    try {
+    DatabaseSessionHost host,
+  ) {
+    return host.coordinator.run(() async {
+      final session = host.session;
+      final provider = session.invoiceProvider;
       final linker = CustomerLinker(
         provider: provider,
-        registry: CustomerRegistry(database),
+        registry: CustomerRegistry(session.database),
         backup: () async {
           await InvoiceBackupService.saveLocalBackup(provider);
         },
       );
-      return await linker.linkAutomaticMatches();
-    } finally {
-      await database.close();
-    }
+      return linker.linkAutomaticMatches();
+    });
   }
 }
