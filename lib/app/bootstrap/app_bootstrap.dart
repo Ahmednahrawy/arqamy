@@ -73,9 +73,7 @@ class _AppBootstrapState extends State<AppBootstrap> {
 
         final statusScreen = snapshot.hasError
             ? _BootstrapError(onRetry: _retry)
-            : const Scaffold(
-                body: Center(child: CircularProgressIndicator()),
-              );
+            : const Scaffold(body: Center(child: CircularProgressIndicator()));
 
         if (hasMaterialApp) {
           return statusScreen;

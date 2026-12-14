@@ -14,9 +14,7 @@ class CustomerLinkingService {
     return p.join(directory.path, 'ledger', 'arqamy_ledger.sqlite');
   }
 
-  static Future<CustomerLinkResult> linkCustomers(
-    DatabaseSessionHost host,
-  ) {
+  static Future<CustomerLinkResult> linkCustomers(DatabaseSessionHost host) {
     return host.coordinator.run(() async {
       final session = host.session;
       final provider = session.invoiceProvider;
