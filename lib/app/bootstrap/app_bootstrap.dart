@@ -34,6 +34,14 @@ class _AppBootstrapState extends State<AppBootstrap> {
     _loading = widget.invoiceProvider.loadInvoices();
   }
 
+  @override
+  void didUpdateWidget(covariant AppBootstrap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.invoiceProvider, widget.invoiceProvider)) {
+      _loading = widget.invoiceProvider.loadInvoices();
+    }
+  }
+
   void _retry() {
     setState(() {
       _loading = widget.invoiceProvider.loadInvoices();
