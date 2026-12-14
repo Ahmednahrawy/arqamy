@@ -34,6 +34,26 @@ void main() {
       expect(coordinator.activeOperations, 0);
     });
 
+    test('allows nested admitted work to finish after recovery begins', () async {
+      final coordinator = DatabaseOperationCoordinator();
+      final started = Completer<void>();
+      final release = Completer<void>();
+
+      final operation = coordinator.run(() async {
+        started.complete();
+        await release.future;
+        return coordinator.run(() async => 'nested result');
+      });
+
+      await started.future;
+      final recovery = coordinator.beginRecovery();
+      release.complete();
+
+      await expectLater(operation, completion('nested result'));
+      await recovery;
+      expect(coordinator.activeOperations, 0);
+    });
+
     test('rejects new operations as soon as recovery starts', () async {
       final coordinator = DatabaseOperationCoordinator();
 
