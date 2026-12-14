@@ -272,9 +272,9 @@ class SettingsScreen extends StatelessWidget {
 
     final stopwatch = Stopwatch()..start();
     try {
-      final file = await context
-          .read<FullDatabaseBackupService>()
-          .createBackup();
+      final host = context.read<DatabaseSessionHost>();
+      final backupService = context.read<FullDatabaseBackupService>();
+      final file = await host.coordinator.run(backupService.createBackup);
       final sizeBytes = await file.length();
       stopwatch.stop();
       if (!context.mounted) return;
