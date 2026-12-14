@@ -2,7 +2,6 @@ import 'package:arqamy/core/database/database_session_host.dart';
 import 'package:arqamy/core/services/invoice_backup_service.dart';
 import 'package:arqamy/features/customerscreen/data/customer_linker.dart';
 import 'package:arqamy/features/customerscreen/data/customer_registry.dart';
-import 'package:arqamy/features/orderscreen/providers/invoice_provider.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
