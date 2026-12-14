@@ -1,7 +1,5 @@
-import 'package:arqamy/core/database/app_database.dart';
 import 'package:arqamy/core/services/invoice_backup_service.dart';
-import 'package:arqamy/features/customerscreen/data/customer_linking_service.dart';
-import 'package:arqamy/features/orderscreen/providers/invoice_provider.dart';
+import 'package:arqamy/core/database/database_session_host.dart';
 import 'package:arqamy/features/payment_ledger/data/ledger_foundation.dart';
 import 'package:arqamy/features/payment_ledger/data/ledger_import_executor.dart';
 import 'package:arqamy/features/payment_ledger/data/ledger_import_planner.dart';
@@ -18,29 +16,27 @@ class LedgerImportService {
   );
 
   /// Reads the saved invoices and proposes an import. Writes nothing.
-  static Future<LedgerImportPlan> preview(InvoiceProvider provider) async {
-    await provider.loadInvoices();
-    return LedgerImportPlanner(currency: currency).plan(provider.invoices);
+  static Future<LedgerImportPlan> preview(DatabaseSessionHost host) {
+    return host.coordinator.run(() async {
+      final provider = host.session.invoiceProvider;
+      await provider.loadInvoices();
+      return LedgerImportPlanner(currency: currency).plan(provider.invoices);
+    });
   }
 
-  /// Writes [plan] into the ledger database, after a backup. The database is
-  /// opened only for the length of this call.
+  /// Writes [plan] into the active session after creating the invoice backup.
   static Future<LedgerImportResult> run(
-    InvoiceProvider provider,
+    DatabaseSessionHost host,
     LedgerImportPlan plan,
-  ) async {
-    final database = await AppDatabase.open(
-      path: await CustomerLinkingService.ledgerDatabasePath(),
-    );
-    try {
-      return await LedgerImportExecutor(
-        database,
+  ) {
+    return host.coordinator.run(() async {
+      final session = host.session;
+      return LedgerImportExecutor(
+        session.database,
         backup: () async {
-          await InvoiceBackupService.saveLocalBackup(provider);
+          await InvoiceBackupService.saveLocalBackup(session.invoiceProvider);
         },
       ).execute(plan);
-    } finally {
-      await database.close();
-    }
+    });
   }
 }
