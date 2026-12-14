@@ -23,7 +23,7 @@ class DatabaseSessionHost extends ChangeNotifier {
   final DatabaseOperationCoordinator coordinator;
   DatabaseSession _session;
   int _generation = 0;
-  bool _disposed = false;
+  bool _closed = false;
 
   DatabaseSession get session => _session;
   int get generation => _generation;
@@ -75,24 +75,17 @@ class DatabaseSessionHost extends ChangeNotifier {
 
   /// Closes the owned session after all admitted database operations drain.
   Future<void> close() async {
-    if (_disposed) return;
+    if (_closed) return;
     await coordinator.beginRecovery();
     try {
       _session.invoiceProvider.dispose();
       await _session.database.close();
       coordinator.markClosed();
-      _disposed = true;
+      _closed = true;
     } catch (_) {
       coordinator.markFailed();
       rethrow;
     }
-  }
-
-  @override
-  void dispose() {
-    // Async database shutdown must be explicit through close().
-    _disposed = true;
-    super.dispose();
   }
 }
 
