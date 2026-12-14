@@ -1,13 +1,12 @@
-import 'dart:convert';
+import 'dart:io';
 
+import 'package:arqamy/core/database/database_session_host.dart';
 import 'package:arqamy/features/orderscreen/data/models/invoice.dart';
 import 'package:arqamy/features/orderscreen/data/models/product_model.dart';
-import 'package:arqamy/features/orderscreen/providers/invoice_provider.dart';
 import 'package:arqamy/features/payment_ledger/data/ledger_import_service.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:intl/date_symbol_data_local.dart';
 
-Invoice _invoice(String id, {String? customerId}) {
+Invoice _invoice(String id) {
   return Invoice(
     id: id,
     customerName: 'منى',
@@ -27,49 +26,53 @@ Invoice _invoice(String id, {String? customerId}) {
     formattedTime: '10:30',
     invoiceAction: 'بيع',
     invoiceSerial: id,
-    customerId: customerId,
   );
 }
 
 void main() {
-  setUpAll(initializeDateFormatting);
   TestWidgetsFlutterBinding.ensureInitialized();
-  String? stored;
-  late InvoiceProvider provider;
 
-  setUp(() {
-    stored = null;
-    provider = InvoiceProvider.withStorageWriter(
-      (_) async => true,
-      invoiceStorageReader: () async => stored,
+  late Directory temporaryDirectory;
+  late DatabaseSessionHost host;
+
+  setUp(() async {
+    temporaryDirectory = await Directory.systemTemp.createTemp(
+      'arqamy_ledger_import_service_',
+    );
+    host = await DatabaseSessionHost.open(
+      databasePath: '${temporaryDirectory.path}/ledger.sqlite',
     );
   });
 
-  test('the preview plans the saved invoices in confirmed EGP', () async {
-    stored = jsonEncode([
-      _invoice('a', customerId: 'customer-1').toJson(),
-      _invoice('b').toJson(),
+  tearDown(() async {
+    await host.close();
+    if (await temporaryDirectory.exists()) {
+      await temporaryDirectory.delete(recursive: true);
+    }
+  });
+
+  test('the preview plans saved invoices in confirmed EGP', () async {
+    await host.session.invoiceRepository.upsertAll([
+      _invoice('a'),
+      _invoice('b'),
     ]);
 
-    final plan = await LedgerImportService.preview(provider);
+    final plan = await LedgerImportService.preview(host);
 
     expect(plan.currency.code, 'EGP');
     expect(plan.currency.minorUnitScale, 2);
-    expect(plan.ready.map((item) => item.invoiceId), ['a']);
-    expect(plan.held.map((held) => held.invoiceId), ['b']);
+    expect(plan.ready, isEmpty);
+    expect(plan.held.map((held) => held.invoiceId), ['a', 'b']);
   });
 
-  test('the preview reads storage again each time', () async {
-    stored = jsonEncode([_invoice('a', customerId: 'customer-1').toJson()]);
-    final first = await LedgerImportService.preview(provider);
+  test('the preview reads the active database session each time', () async {
+    await host.session.invoiceRepository.upsertAll([_invoice('a')]);
+    final first = await LedgerImportService.preview(host);
 
-    stored = jsonEncode([
-      _invoice('a', customerId: 'customer-1').toJson(),
-      _invoice('c', customerId: 'customer-2').toJson(),
-    ]);
-    final second = await LedgerImportService.preview(provider);
+    await host.session.invoiceRepository.upsertAll([_invoice('b')]);
+    final second = await LedgerImportService.preview(host);
 
-    expect(first.ready, hasLength(1));
-    expect(second.ready, hasLength(2));
+    expect(first.held, hasLength(1));
+    expect(second.held, hasLength(2));
   });
 }
