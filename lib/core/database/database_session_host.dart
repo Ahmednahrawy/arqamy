@@ -12,17 +12,16 @@ import 'package:provider/provider.dart';
 /// repositories or widgets attached to a closed database connection.
 class DatabaseSessionHost extends ChangeNotifier {
   DatabaseSessionHost._({
-    required String databasePath,
+    required this.databasePath,
     required DatabaseSession session,
     DatabaseOperationCoordinator? coordinator,
-  }) : databasePath = databasePath,
-       _session = session,
+  }) : _session = session,
        coordinator = coordinator ?? DatabaseOperationCoordinator();
 
   final String databasePath;
   final DatabaseOperationCoordinator coordinator;
-  DatabaseSession _session;
-  int _generation = 0;
+  final DatabaseSession _session;
+  final int _generation = 0;
   bool _closed = false;
 
   DatabaseSession get session => _session;

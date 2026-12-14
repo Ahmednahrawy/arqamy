@@ -21,26 +21,29 @@ void main() {
     }
   });
 
-  test('opens one owned database session with consistent dependencies', () async {
-    final host = await DatabaseSessionHost.open(databasePath: databasePath);
+  test(
+    'opens one owned database session with consistent dependencies',
+    () async {
+      final host = await DatabaseSessionHost.open(databasePath: databasePath);
 
-    expect(host.state, DatabaseSessionState.ready);
-    expect(host.generation, 0);
-    expect(host.session.database, isNotNull);
-    expect(host.session.invoiceProvider, isNotNull);
-    expect(host.session.invoiceRepository, isNotNull);
-    expect(host.session.backupService, isNotNull);
+      expect(host.state, DatabaseSessionState.ready);
+      expect(host.generation, 0);
+      expect(host.session.database, isNotNull);
+      expect(host.session.invoiceProvider, isNotNull);
+      expect(host.session.invoiceRepository, isNotNull);
+      expect(host.session.backupService, isNotNull);
 
-    final currencyCount = await host.session.database
-        .customSelect('SELECT COUNT(*) AS count FROM currencies')
-        .getSingle();
-    expect(currencyCount.read<int>('count'), 1);
-    await host.session.invoiceProvider.loadInvoices();
+      final currencyCount = await host.session.database
+          .customSelect('SELECT COUNT(*) AS count FROM currencies')
+          .getSingle();
+      expect(currencyCount.read<int>('count'), 1);
+      await host.session.invoiceProvider.loadInvoices();
 
-    await host.close();
+      await host.close();
 
-    expect(host.state, DatabaseSessionState.closed);
-  });
+      expect(host.state, DatabaseSessionState.closed);
+    },
+  );
 
   test('close is idempotent', () async {
     final host = await DatabaseSessionHost.open(databasePath: databasePath);
