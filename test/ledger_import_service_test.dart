@@ -5,6 +5,7 @@ import 'package:arqamy/features/orderscreen/data/models/invoice.dart';
 import 'package:arqamy/features/orderscreen/data/models/product_model.dart';
 import 'package:arqamy/features/payment_ledger/data/ledger_import_service.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 Invoice _invoice(String id) {
   return Invoice(
@@ -31,6 +32,7 @@ Invoice _invoice(String id) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(initializeDateFormatting);
 
   late Directory temporaryDirectory;
   late DatabaseSessionHost host;
