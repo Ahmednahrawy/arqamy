@@ -31,9 +31,11 @@ void main() {
     expect(host.session.invoiceRepository, isNotNull);
     expect(host.session.backupService, isNotNull);
 
-    // The backup service and repository are created for the same database
-    // session; the host exposes a single provider instance for the UI.
-    expect(host.session.invoiceProvider, same(host.session.invoiceProvider));
+    final currencyCount = await host.session.database
+        .customSelect('SELECT COUNT(*) AS count FROM currencies')
+        .getSingle();
+    expect(currencyCount.read<int>('count'), 1);
+    await host.session.invoiceProvider.loadInvoices();
 
     await host.close();
 
