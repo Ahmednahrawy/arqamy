@@ -6,6 +6,8 @@ import 'dart:async';
 /// Once recovery begins, new operations are rejected and recovery waits for
 /// every operation already in flight to complete.
 class DatabaseOperationCoordinator {
+  static final Object _operationLeaseZoneKey = Object();
+
   DatabaseSessionState _state = DatabaseSessionState.ready;
   int _activeOperations = 0;
   Completer<void>? _drained;
@@ -15,6 +17,12 @@ class DatabaseOperationCoordinator {
   bool get isAcceptingOperations => _state == DatabaseSessionState.ready;
 
   Future<T> run<T>(Future<T> Function() operation) async {
+    // A nested operation is part of the already-admitted outer operation.
+    // It must be allowed to finish even if recovery starts in the meantime.
+    if (identical(Zone.current[_operationLeaseZoneKey], this)) {
+      return operation();
+    }
+
     if (!isAcceptingOperations) {
       throw StateError(
         'Database operations are unavailable while the session is '
@@ -24,7 +32,10 @@ class DatabaseOperationCoordinator {
 
     _activeOperations++;
     try {
-      return await operation();
+      return await runZoned<Future<T>>(
+        operation,
+        zoneValues: {_operationLeaseZoneKey: this},
+      );
     } finally {
       _activeOperations--;
       if (_activeOperations == 0 && _drained != null) {
