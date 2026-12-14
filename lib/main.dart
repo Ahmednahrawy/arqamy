@@ -1,14 +1,11 @@
 import 'package:arqamy/config/google_sign_in_config.dart';
 import 'package:arqamy/config/routes/app_router.dart';
 import 'package:arqamy/core/providers/language.dart';
-import 'package:arqamy/core/database/app_database.dart';
-import 'package:arqamy/core/services/full_database_backup_service.dart';
+import 'package:arqamy/core/database/database_session_host.dart';
 import 'package:arqamy/features/customerscreen/data/customer_linking_service.dart';
-import 'package:arqamy/features/orderscreen/data/repositories/invoice_repository.dart';
 import 'package:arqamy/features/auth/data/firebase_auth_repository.dart';
 import 'package:arqamy/features/auth/providers/auth_provider.dart';
 import 'package:arqamy/features/expensesscreen/providers/expenses_provider.dart';
-import 'package:arqamy/features/orderscreen/providers/invoice_provider.dart';
 import 'package:arqamy/core/providers/theme.dart';
 import 'package:arqamy/features/settingscreen/providers/invoice_setting_provider.dart';
 import 'package:arqamy/my_app.dart';
@@ -56,17 +53,10 @@ Future<void> main() async {
   }
 
   final databasePath = await CustomerLinkingService.ledgerDatabasePath();
-  final invoiceDatabase = await AppDatabase.open(path: databasePath);
-  final fullDatabaseBackupService = FullDatabaseBackupService(
-    database: invoiceDatabase,
-    sourceDatabasePath: databasePath,
-  );
-  await invoiceDatabase.ensureInitialCurrency();
-  final invoiceRepository = DriftInvoiceRepository(
-    invoiceDatabase,
+  final databaseSessionHost = await DatabaseSessionHost.open(
+    databasePath: databasePath,
     currencyCode: 'EGP',
   );
-  final invoiceProvider = InvoiceProvider.withRepository(invoiceRepository);
   final invoiceSettings = InvoiceSettingsProvider();
   try {
     await invoiceSettings.loadSettings();
@@ -86,18 +76,17 @@ Future<void> main() async {
       providers: [
         ChangeNotifierProvider(create: (_) => Language()),
         ChangeNotifierProvider.value(value: themeProvider),
-        ChangeNotifierProvider.value(value: invoiceProvider),
-        Provider<FullDatabaseBackupService>.value(
-          value: fullDatabaseBackupService,
-        ),
         ChangeNotifierProvider.value(value: invoiceSettings),
         ChangeNotifierProvider.value(value: authProvider),
         ChangeNotifierProvider(create: (_) => ExpensesProvider()),
       ],
-      child: MyApp(
-        appRouter: AppRouter(),
-        requireAuth: true,
-        bootstrapInvoices: true,
+      child: DatabaseSessionScope(
+        host: databaseSessionHost,
+        child: MyApp(
+          appRouter: AppRouter(),
+          requireAuth: true,
+          bootstrapInvoices: true,
+        ),
       ),
     ),
   );
