@@ -1,5 +1,6 @@
 import 'package:arqamy/app/widgets/arqamy_app_bar.dart';
 import 'package:arqamy/core/helpers/invoice_backup.dart';
+import 'package:arqamy/core/database/database_session_host.dart';
 import 'package:arqamy/features/auth/providers/auth_provider.dart';
 import 'package:arqamy/features/auth/ui/auth_flow.dart';
 import 'package:arqamy/features/auth/ui/pages/account_screen.dart';
@@ -115,7 +116,7 @@ class SettingsScreen extends StatelessWidget {
 
   Future<void> _linkCustomers(BuildContext context) async {
     final strings = S.of(context);
-    final provider = context.read<InvoiceProvider>();
+    final host = context.read<DatabaseSessionHost>();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -136,7 +137,7 @@ class SettingsScreen extends StatelessWidget {
     if (confirmed != true || !context.mounted) return;
 
     try {
-      final result = await CustomerLinkingService.linkCustomers(provider);
+      final result = await CustomerLinkingService.linkCustomers(host);
       if (!context.mounted) return;
       await showDialog<void>(
         context: context,
@@ -184,9 +185,9 @@ class SettingsScreen extends StatelessWidget {
 
   Future<void> _importToLedger(BuildContext context) async {
     final strings = S.of(context);
-    final provider = context.read<InvoiceProvider>();
+    final host = context.read<DatabaseSessionHost>();
     try {
-      final plan = await LedgerImportService.preview(provider);
+      final plan = await LedgerImportService.preview(host);
       if (!context.mounted) return;
       if (plan.ready.isEmpty) {
         showAppSnackBar(context, strings.ledger_import_nothing);
@@ -221,7 +222,7 @@ class SettingsScreen extends StatelessWidget {
       );
       if (confirmed != true || !context.mounted) return;
 
-      final result = await LedgerImportService.run(provider, plan);
+      final result = await LedgerImportService.run(host, plan);
       if (!context.mounted) return;
       await showDialog<void>(
         context: context,
