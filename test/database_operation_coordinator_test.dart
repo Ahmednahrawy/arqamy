@@ -64,9 +64,9 @@ void main() {
         () => coordinator.beginRecovery(),
         throwsStateError,
       );
-      expect(
+      await expectLater(
         coordinator.run(() async => 1),
-        throwsStateError,
+        throwsA(isA<StateError>()),
       );
     });
 
