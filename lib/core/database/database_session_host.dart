@@ -176,6 +176,7 @@ class DatabaseSessionHost extends ChangeNotifier {
       throw StateError('No active database session is available for restore.');
     }
     await coordinator.beginRecovery();
+    notifyListeners();
     return current;
   }
 
@@ -193,8 +194,8 @@ class DatabaseSessionHost extends ChangeNotifier {
     }
 
     _session = null;
-    current.invoiceProvider.dispose();
     try {
+      current.invoiceProvider.dispose();
       await current.database.close();
     } catch (_) {
       coordinator.markFailed();
@@ -313,6 +314,9 @@ class DatabaseSessionScope extends StatelessWidget {
     return ListenableBuilder(
       listenable: host,
       builder: (context, _) {
+        if (host.state != DatabaseSessionState.ready) {
+          return const SizedBox.shrink();
+        }
         final session = host.session;
         return ChangeNotifierProvider<DatabaseSessionHost>.value(
           value: host,
