@@ -70,6 +70,10 @@ void main() {
     expect(host.generation, 1);
     expect(notifications, 1);
     expect(host.session.database, isNot(same(previous.database)));
+    await expectLater(
+      previous.database.customSelect('SELECT 1').get(),
+      throwsA(anything),
+    );
     expect(host.session.invoiceRepository, isNot(same(previous.invoiceRepository)));
     expect(host.session.invoiceProvider, isNot(same(previous.invoiceProvider)));
     expect(host.session.backupService, isNot(same(previous.backupService)));
