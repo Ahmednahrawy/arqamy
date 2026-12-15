@@ -250,7 +250,7 @@ void main() {
       candidatePath: candidate.path,
       activeDatabasePath: activeDatabasePath,
       safetyBackupPath: candidate.path,
-      rollbackDatabasePath: '${activeDatabasePath}.rollback',
+      rollbackDatabasePath: '$activeDatabasePath.rollback',
       stagingDirectoryPath: temporaryDirectory.path,
       stagedManifestPath: FullDatabaseBackupService.manifestFileFor(
         candidate,
