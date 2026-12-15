@@ -49,6 +49,51 @@ void main() {
     },
   );
 
+  test(
+    'recovery session can be rebuilt after a failed unpublished attempt',
+    () async {
+      var initializationCount = 0;
+      Future<void> initializer(AppDatabase database) async {
+        initializationCount++;
+        await database.ensureInitialCurrency();
+        if (initializationCount == 2) {
+          throw StateError('first recovery initialization failed');
+        }
+      }
+
+      final host = await DatabaseSessionHost.open(
+        databasePath: databasePath,
+        sessionInitializer: initializer,
+      );
+      final original = await host.beginRestoreRecovery();
+      await host.closeSessionForRestore();
+
+      expect(host.state, DatabaseSessionState.recovering);
+      expect(() => host.session, throwsStateError);
+
+      await expectLater(
+        host.buildRecoverySession(),
+        throwsA(isA<StateError>()),
+      );
+      expect(host.state, DatabaseSessionState.recovering);
+      expect(() => host.session, throwsStateError);
+
+      final replacement = await host.buildRecoverySession();
+      expect(host.state, DatabaseSessionState.recovering);
+      expect(() => host.session, throwsStateError);
+      expect(replacement.database, isNot(same(original.database)));
+
+      host.publishRecoverySession(replacement);
+
+      expect(host.state, DatabaseSessionState.ready);
+      expect(host.generation, 1);
+      expect(host.session, same(replacement));
+      expect(host.session.database, isNot(same(original.database)));
+
+      await host.close();
+    },
+  );
+
   test('close is idempotent', () async {
     final host = await DatabaseSessionHost.open(databasePath: databasePath);
 
