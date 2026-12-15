@@ -91,7 +91,6 @@ class DatabaseRestoreFileReplacementService {
 
     var recoveryStarted = false;
     var sessionClosed = false;
-    String? stagingDirectoryPath;
 
     try {
       final session = await _sessionHost.beginRestoreRecovery();
@@ -125,7 +124,6 @@ class DatabaseRestoreFileReplacementService {
         activeDirectory,
         now ?? DateTime.now(),
       );
-      stagingDirectoryPath = stagingDirectory.path;
 
       final stagedCandidatePath = p.join(
         stagingDirectory.path,
