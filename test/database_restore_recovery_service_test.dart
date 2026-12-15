@@ -4,6 +4,7 @@ import 'package:arqamy/core/database/app_database.dart';
 import 'package:arqamy/core/database/database_operation_coordinator.dart';
 import 'package:arqamy/core/database/database_session_host.dart';
 import 'package:arqamy/core/services/database_restore_file_replacement_service.dart';
+import 'package:arqamy/core/services/database_restore_preflight_service.dart';
 import 'package:arqamy/core/services/database_restore_recovery_service.dart';
 import 'package:arqamy/core/services/full_database_backup_service.dart';
 import 'package:flutter_test/flutter_test.dart';
