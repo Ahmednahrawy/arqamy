@@ -282,10 +282,9 @@ void main() {
 
       // Simulate corruption of the retained rollback artifact after the
       // candidate has been installed. The safety backup must remain usable.
-      await File(preparation.rollbackDatabasePath).writeAsString(
-        'not a SQLite database',
-        flush: true,
-      );
+      await File(
+        preparation.rollbackDatabasePath,
+      ).writeAsString('not a SQLite database', flush: true);
 
       final result = await DatabaseRestoreRecoveryService(
         sessionHost: host,
@@ -308,14 +307,12 @@ void main() {
       final backupService = host.session.backupService;
       final preparation = await prepareRestore();
 
-      await File(preparation.rollbackDatabasePath).writeAsString(
-        'corrupt rollback database',
-        flush: true,
-      );
-      await File(preparation.safetyBackupPath).writeAsString(
-        'corrupt safety database',
-        flush: true,
-      );
+      await File(
+        preparation.rollbackDatabasePath,
+      ).writeAsString('corrupt rollback database', flush: true);
+      await File(
+        preparation.safetyBackupPath,
+      ).writeAsString('corrupt safety database', flush: true);
 
       final result = await DatabaseRestoreRecoveryService(
         sessionHost: host,
@@ -330,7 +327,10 @@ void main() {
       expect(await File(preparation.candidatePath).exists(), isTrue);
       expect(await File(preparation.rollbackDatabasePath).exists(), isTrue);
       expect(await File(preparation.safetyBackupPath).exists(), isTrue);
-      expect(await Directory(preparation.stagingDirectoryPath).exists(), isTrue);
+      expect(
+        await Directory(preparation.stagingDirectoryPath).exists(),
+        isTrue,
+      );
     },
   );
 
