@@ -8,9 +8,8 @@ import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 
 typedef DatabaseSessionOpener = Future<AppDatabase> Function(String path);
-typedef DatabaseSessionInitializer = Future<void> Function(
-  AppDatabase database,
-);
+typedef DatabaseSessionInitializer =
+    Future<void> Function(AppDatabase database);
 
 /// Owns the active operational database and every service bound to it.
 class DatabaseSessionHost extends ChangeNotifier {
