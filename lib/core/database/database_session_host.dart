@@ -123,6 +123,7 @@ class DatabaseSessionHost extends ChangeNotifier {
     await coordinator.beginRecovery();
 
     AppDatabase? replacementDatabase;
+    DatabaseSession? replacementSession;
     try {
       final previous = _session;
       _session = null;
@@ -133,19 +134,20 @@ class DatabaseSessionHost extends ChangeNotifier {
 
       replacementDatabase = await _databaseOpener(targetPath);
       await _sessionInitializer(replacementDatabase);
-      final replacement = _createSession(
+      replacementSession = _createSession(
         database: replacementDatabase,
         databasePath: targetPath,
         currencyCode: _currencyCode,
         coordinator: coordinator,
       );
 
-      _session = replacement;
+      _session = replacementSession;
       _databasePath = targetPath;
       _generation++;
       coordinator.markReady();
       notifyListeners();
     } catch (_) {
+      replacementSession?.invoiceProvider.dispose();
       if (replacementDatabase != null) {
         try {
           await replacementDatabase.close();
