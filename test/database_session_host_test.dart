@@ -171,7 +171,9 @@ void main() {
   testWidgets(
     'session scope rebuilds its dependent subtree after replacement',
     (tester) async {
-      final host = await DatabaseSessionHost.open(databasePath: databasePath);
+      final host = (await tester.runAsync(
+        () => DatabaseSessionHost.open(databasePath: databasePath),
+      ))!;
       var buildCount = 0;
       AppDatabase? observedDatabase;
 
@@ -193,14 +195,14 @@ void main() {
       final initialBuildCount = buildCount;
       final previousDatabase = observedDatabase;
 
-      await host.replaceSession();
+      await tester.runAsync(() => host.replaceSession());
       await tester.pump();
 
       expect(buildCount, greaterThan(initialBuildCount));
       expect(observedDatabase, isNot(same(previousDatabase)));
       expect(observedDatabase, same(host.session.database));
 
-      await host.close();
+      await tester.runAsync(host.close);
     },
   );
 }

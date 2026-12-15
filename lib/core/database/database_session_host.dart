@@ -251,7 +251,7 @@ class DatabaseSessionScope extends StatelessWidget {
       listenable: host,
       builder: (context, _) {
         final session = host.session;
-        return Provider<DatabaseSessionHost>.value(
+        return ChangeNotifierProvider<DatabaseSessionHost>.value(
           value: host,
           child: Provider<AppDatabase>.value(
             value: session.database,
