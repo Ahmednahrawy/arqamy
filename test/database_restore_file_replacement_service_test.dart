@@ -58,7 +58,12 @@ void main() {
   test(
     'creates safety backup, stages candidate, and replaces active file',
     () async {
-      final originalActiveBytes = await File(activeDatabasePath).readAsBytes();
+      await host.session.database.customStatement(
+        'CREATE TABLE restore_marker (value TEXT NOT NULL)',
+      );
+      await host.session.database.customStatement(
+        "INSERT INTO restore_marker (value) VALUES ('original')",
+      );
       final candidateBytes = await candidate.readAsBytes();
       final activeBackupService = host.session.backupService;
 
@@ -77,7 +82,17 @@ void main() {
       expect(result.activeDatabasePath, activeDatabasePath);
       expect(result.candidatePath, candidate.path);
       expect(await File(activeDatabasePath).readAsBytes(), candidateBytes);
-      expect(await File(result.rollbackDatabasePath).readAsBytes(), originalActiveBytes);
+      final rollbackDatabase = await AppDatabase.open(
+        path: result.rollbackDatabasePath,
+      );
+      try {
+        final marker = await rollbackDatabase
+            .customSelect('SELECT value FROM restore_marker')
+            .getSingle();
+        expect(marker.read<String>('value'), 'original');
+      } finally {
+        await rollbackDatabase.close();
+      }
       expect(await File(result.safetyBackupPath).exists(), isTrue);
       expect(
         (await activeBackupService.verifyBackup(File(result.safetyBackupPath)))
@@ -108,7 +123,12 @@ void main() {
   test(
     'restores the original file if installing the staged candidate fails',
     () async {
-      final originalActiveBytes = await File(activeDatabasePath).readAsBytes();
+      await host.session.database.customStatement(
+        'CREATE TABLE restore_marker (value TEXT NOT NULL)',
+      );
+      await host.session.database.customStatement(
+        "INSERT INTO restore_marker (value) VALUES ('original')",
+      );
       final backupService = host.session.backupService;
 
       await expectLater(
@@ -126,7 +146,17 @@ void main() {
       );
 
       expect(host.state, DatabaseSessionState.failed);
-      expect(await File(activeDatabasePath).readAsBytes(), originalActiveBytes);
+      final recoveredDatabase = await AppDatabase.open(
+        path: activeDatabasePath,
+      );
+      try {
+        final marker = await recoveredDatabase
+            .customSelect('SELECT value FROM restore_marker')
+            .getSingle();
+        expect(marker.read<String>('value'), 'original');
+      } finally {
+        await recoveredDatabase.close();
+      }
       final safetyBackups = await Directory(
         '${temporaryDirectory.path}/safety-backups',
       ).list().where((entry) => entry is File).toList();
