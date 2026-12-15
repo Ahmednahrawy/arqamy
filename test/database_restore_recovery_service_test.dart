@@ -4,7 +4,6 @@ import 'package:arqamy/core/database/app_database.dart';
 import 'package:arqamy/core/database/database_operation_coordinator.dart';
 import 'package:arqamy/core/database/database_session_host.dart';
 import 'package:arqamy/core/services/database_restore_file_replacement_service.dart';
-import 'package:arqamy/core/services/database_restore_preflight_service.dart';
 import 'package:arqamy/core/services/database_restore_recovery_service.dart';
 import 'package:arqamy/core/services/full_database_backup_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -64,9 +63,7 @@ void main() {
     );
   }
 
-  Future<DatabaseRestorePreparationResult> prepareRestore(
-    FullDatabaseBackupService backupService,
-  ) {
+  Future<DatabaseRestorePreparationResult> prepareRestore() {
     return DatabaseRestoreFileReplacementService(
       sessionHost: host,
     ).prepareAndReplace(
@@ -75,25 +72,6 @@ void main() {
         '${temporaryDirectory.path}/safety-backups',
       ),
       now: DateTime(2026, 12, 15, 16),
-    );
-  }
-
-  Future<void> useFailingOpener({
-    required bool Function(int attempt) shouldFail,
-  }) async {
-    await host.close();
-    var attempts = 0;
-    Future<AppDatabase> opener(String path) async {
-      attempts++;
-      if (shouldFail(attempts)) {
-        throw StateError('Simulated database open failure $attempts');
-      }
-      return AppDatabase.open(path: path);
-    }
-
-    host = await DatabaseSessionHost.open(
-      databasePath: activeDatabasePath,
-      databaseOpener: opener,
     );
   }
 
@@ -107,7 +85,7 @@ void main() {
   test('publishes the candidate only after validation and initialization', () async {
     final previousGeneration = host.generation;
     final backupService = host.session.backupService;
-    final preparation = await prepareRestore(backupService);
+    final preparation = await prepareRestore();
 
     expect(host.state, DatabaseSessionState.recovering);
     expect(() => host.session, throwsStateError);
