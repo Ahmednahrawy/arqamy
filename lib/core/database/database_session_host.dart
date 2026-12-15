@@ -163,6 +163,69 @@ class DatabaseSessionHost extends ChangeNotifier {
     }
   }
 
+  /// Enters recovery and returns the current session for a controlled restore.
+  ///
+  /// The returned session remains usable by the restore owner for the safety
+  /// backup while new application operations are blocked.
+  Future<DatabaseSession> beginRestoreRecovery() async {
+    if (_closed) {
+      throw StateError('A closed database session host cannot be restored.');
+    }
+    final current = _session;
+    if (current == null) {
+      throw StateError('No active database session is available for restore.');
+    }
+    await coordinator.beginRecovery();
+    return current;
+  }
+
+  /// Detaches and closes the active session while the coordinator is recovering.
+  ///
+  /// The coordinator deliberately remains in recovering state. A later restore
+  /// stage must publish a validated replacement session or mark recovery failed.
+  Future<void> closeSessionForRestore() async {
+    if (coordinator.state != DatabaseSessionState.recovering) {
+      throw StateError('The database session is not in recovery mode.');
+    }
+    final current = _session;
+    if (current == null) {
+      throw StateError('The database session has already been detached.');
+    }
+
+    _session = null;
+    current.invoiceProvider.dispose();
+    try {
+      await current.database.close();
+    } catch (_) {
+      coordinator.markFailed();
+      notifyListeners();
+      rethrow;
+    }
+    notifyListeners();
+  }
+
+  /// Cancels recovery before the active session has been detached.
+  void cancelRestoreRecovery() {
+    if (coordinator.state != DatabaseSessionState.recovering ||
+        _session == null) {
+      throw StateError(
+        'Restore recovery cannot be cancelled after the session is detached.',
+      );
+    }
+    coordinator.markReady();
+    notifyListeners();
+  }
+
+  /// Blocks the host after a restore preparation failure that cannot safely
+  /// return to normal operation.
+  void failRestoreRecovery() {
+    if (coordinator.state != DatabaseSessionState.recovering) {
+      throw StateError('The database session is not in recovery mode.');
+    }
+    coordinator.markFailed();
+    notifyListeners();
+  }
+
   /// Closes the owned session after all admitted database operations drain.
   Future<void> close() async {
     if (_closed) return;
