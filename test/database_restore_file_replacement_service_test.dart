@@ -1,11 +1,13 @@
 import 'dart:io';
 
 import 'package:arqamy/core/database/app_database.dart';
+import 'package:arqamy/core/database/database_operation_coordinator.dart';
 import 'package:arqamy/core/database/database_session_host.dart';
 import 'package:arqamy/core/services/database_restore_file_replacement_service.dart';
 import 'package:arqamy/core/services/database_restore_preflight_service.dart';
 import 'package:arqamy/core/services/full_database_backup_service.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 
 void main() {
   late Directory temporaryDirectory;
@@ -79,7 +81,10 @@ void main() {
       expect(host.state, DatabaseSessionState.recovering);
       expect(() => host.session, throwsStateError);
       expect(result.activeDatabasePath, activeDatabasePath);
-      expect(result.candidatePath, candidate.path);
+      expect(
+        p.canonicalize(result.candidatePath),
+        p.canonicalize(candidate.path),
+      );
       expect(await File(activeDatabasePath).readAsBytes(), candidateBytes);
       final rollbackDatabase = await AppDatabase.open(
         path: result.rollbackDatabasePath,
@@ -186,7 +191,9 @@ class _FailCandidateInstallOperations extends IoDatabaseRestoreFileOperations {
   Future<void> renameFile(String sourcePath, String destinationPath) async {
     if (destinationPath == activeDatabasePath &&
         sourcePath.contains('.arqamy-restore-')) {
-      throw FileSystemException('Simulated candidate installation failure');
+      throw const FileSystemException(
+        'Simulated candidate installation failure',
+      );
     }
     await super.renameFile(sourcePath, destinationPath);
   }
