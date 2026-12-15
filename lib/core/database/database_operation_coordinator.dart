@@ -15,6 +15,8 @@ class DatabaseOperationCoordinator {
   DatabaseSessionState get state => _state;
   int get activeOperations => _activeOperations;
   bool get isAcceptingOperations => _state == DatabaseSessionState.ready;
+  bool get hasCurrentOperationLease =>
+      identical(Zone.current[_operationLeaseZoneKey], this);
 
   Future<T> run<T>(Future<T> Function() operation) async {
     // A nested operation is part of the already-admitted outer operation.
