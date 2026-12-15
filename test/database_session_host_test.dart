@@ -83,9 +83,11 @@ void main() {
     final started = Completer<void>();
     final release = Completer<void>();
 
+    final originalSession = host.session;
     final admittedOperation = host.coordinator.run(() async {
       started.complete();
       await release.future;
+      expect(host.session, same(originalSession));
     });
     await started.future;
 
