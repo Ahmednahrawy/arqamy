@@ -23,9 +23,7 @@ void main() {
       '${temporaryDirectory.path}/candidate-backups',
     );
 
-    host = await DatabaseSessionHost.open(
-      databasePath: activeDatabasePath,
-    );
+    host = await DatabaseSessionHost.open(databasePath: activeDatabasePath);
 
     final candidateDatabase = await AppDatabase.open(
       path: '${temporaryDirectory.path}/candidate-source.sqlite',
@@ -67,15 +65,16 @@ void main() {
       final candidateBytes = await candidate.readAsBytes();
       final activeBackupService = host.session.backupService;
 
-      final result = await DatabaseRestoreFileReplacementService(
-        sessionHost: host,
-      ).prepareAndReplace(
-        candidate: candidate,
-        safetyBackupDirectory: Directory(
-          '${temporaryDirectory.path}/safety-backups',
-        ),
-        now: DateTime(2026, 12, 15, 13),
-      );
+      final result =
+          await DatabaseRestoreFileReplacementService(
+            sessionHost: host,
+          ).prepareAndReplace(
+            candidate: candidate,
+            safetyBackupDirectory: Directory(
+              '${temporaryDirectory.path}/safety-backups',
+            ),
+            now: DateTime(2026, 12, 15, 13),
+          );
 
       expect(host.state, DatabaseSessionState.recovering);
       expect(() => host.session, throwsStateError);
@@ -95,8 +94,9 @@ void main() {
       }
       expect(await File(result.safetyBackupPath).exists(), isTrue);
       expect(
-        (await activeBackupService.verifyBackup(File(result.safetyBackupPath)))
-            .isValid,
+        (await activeBackupService.verifyBackup(
+          File(result.safetyBackupPath),
+        )).isValid,
         isTrue,
       );
       expect(await File(result.stagedManifestPath).exists(), isTrue);
@@ -177,8 +177,7 @@ void main() {
   );
 }
 
-class _FailCandidateInstallOperations
-    extends IoDatabaseRestoreFileOperations {
+class _FailCandidateInstallOperations extends IoDatabaseRestoreFileOperations {
   _FailCandidateInstallOperations(this.activeDatabasePath);
 
   final String activeDatabasePath;

@@ -72,7 +72,9 @@ class DatabaseRestoreFileReplacementService {
     DateTime? now,
   }) async {
     if (_sessionHost.state != DatabaseSessionState.ready) {
-      throw StateError('A restore can only start from a ready database session.');
+      throw StateError(
+        'A restore can only start from a ready database session.',
+      );
     }
 
     final initialSession = _sessionHost.session;
@@ -213,10 +215,7 @@ class DatabaseRestoreFileReplacementService {
         try {
           await _fileOperations.renameFile(rollbackPath, activePath);
           for (final sidecar in movedSidecars.reversed) {
-            await _fileOperations.renameFile(
-              sidecar.$2,
-              sidecar.$1,
-            );
+            await _fileOperations.renameFile(sidecar.$2, sidecar.$1);
           }
         } catch (error) {
           rollbackError = error;
@@ -266,10 +265,7 @@ class DatabaseRestoreFileReplacementService {
     );
   }
 
-  Future<String> _allocateRollbackPath(
-    String activePath,
-    DateTime? now,
-  ) async {
+  Future<String> _allocateRollbackPath(String activePath, DateTime? now) async {
     final timestamp = (now ?? DateTime.now()).microsecondsSinceEpoch;
     final stem = '$activePath.rollback-$timestamp';
     for (var suffix = 0; suffix < 1000; suffix++) {
