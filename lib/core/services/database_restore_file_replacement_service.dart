@@ -20,6 +20,8 @@ class DatabaseRestorePreparationResult {
     required this.stagingDirectoryPath,
     required this.stagedManifestPath,
     required this.preservedSidecarPaths,
+    this.candidateInstalled = true,
+    this.replacementFailureReason,
   });
 
   final String candidatePath;
@@ -29,6 +31,8 @@ class DatabaseRestorePreparationResult {
   final String stagingDirectoryPath;
   final String stagedManifestPath;
   final List<String> preservedSidecarPaths;
+  final bool candidateInstalled;
+  final String? replacementFailureReason;
 }
 
 /// Failure while preparing or replacing the active database file.
@@ -93,6 +97,10 @@ class DatabaseRestoreFileReplacementService {
 
     var recoveryStarted = false;
     var sessionClosed = false;
+    File? safetyBackup;
+    Directory? stagingDirectory;
+    String? stagedManifestPath;
+    String? rollbackPath;
 
     try {
       final session = await _sessionHost.beginRestoreRecovery();
@@ -106,7 +114,7 @@ class DatabaseRestoreFileReplacementService {
 
       // No application writes can occur after recovery starts. The live
       // database connection remains open while VACUUM INTO creates this copy.
-      final safetyBackup = await session.backupService.createBackup(
+      safetyBackup = await session.backupService.createBackup(
         destinationDirectory: safetyBackupDirectory,
         now: now,
       );
@@ -122,7 +130,7 @@ class DatabaseRestoreFileReplacementService {
 
       final activePath = initialDatabasePath;
       final activeDirectory = p.dirname(activePath);
-      final stagingDirectory = await _createStagingDirectory(
+      stagingDirectory = await _createStagingDirectory(
         activeDirectory,
         now ?? DateTime.now(),
       );
@@ -131,7 +139,7 @@ class DatabaseRestoreFileReplacementService {
         stagingDirectory.path,
         p.basename(inspection.canonicalCandidatePath!),
       );
-      final stagedManifestPath = p.setExtension(stagedCandidatePath, '.json');
+      stagedManifestPath = p.setExtension(stagedCandidatePath, '.json');
 
       await _fileOperations.copyFile(
         inspection.canonicalCandidatePath!,
@@ -151,7 +159,7 @@ class DatabaseRestoreFileReplacementService {
         );
       }
 
-      final rollbackPath = await _allocateRollbackPath(activePath, now);
+      rollbackPath = await _allocateRollbackPath(activePath, now);
       await _sessionHost.closeSessionForRestore();
       sessionClosed = true;
 
@@ -171,13 +179,40 @@ class DatabaseRestoreFileReplacementService {
         preservedSidecarPaths: List.unmodifiable(preservedSidecars),
       );
     } catch (error) {
+      // Once the old session is closed, a file-swap failure is handed to the
+      // recovery service. The original file may already have been restored by
+      // _replaceActiveDatabase, or may still be available at rollbackPath.
+      if (recoveryStarted &&
+          sessionClosed &&
+          _sessionHost.state == DatabaseSessionState.recovering &&
+          safetyBackup != null &&
+          stagingDirectory != null &&
+          stagedManifestPath != null &&
+          rollbackPath != null) {
+        const sidecarSuffixes = ['-journal', '-wal', '-shm'];
+        final preservedSidecars = <String>[];
+        for (final suffix in sidecarSuffixes) {
+          final path = '$rollbackPath$suffix';
+          if (await _fileOperations.exists(path)) {
+            preservedSidecars.add(path);
+          }
+        }
+        return DatabaseRestorePreparationResult(
+          candidatePath: inspection.canonicalCandidatePath!,
+          activeDatabasePath: initialDatabasePath,
+          safetyBackupPath: safetyBackup.path,
+          rollbackDatabasePath: rollbackPath,
+          stagingDirectoryPath: stagingDirectory.path,
+          stagedManifestPath: stagedManifestPath,
+          preservedSidecarPaths: List.unmodifiable(preservedSidecars),
+          candidateInstalled: false,
+          replacementFailureReason: error.toString(),
+        );
+      }
+
       if (recoveryStarted &&
           _sessionHost.state == DatabaseSessionState.recovering) {
-        if (sessionClosed) {
-          _sessionHost.failRestoreRecovery();
-        } else {
-          _sessionHost.cancelRestoreRecovery();
-        }
+        _sessionHost.cancelRestoreRecovery();
       }
       if (error is DatabaseRestorePreparationException) rethrow;
       throw DatabaseRestorePreparationException(
