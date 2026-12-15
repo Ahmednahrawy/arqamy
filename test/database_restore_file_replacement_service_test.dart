@@ -257,6 +257,52 @@ void main() {
 }
 
 class _InjectSidecarsOperations extends IoDatabaseRestoreFileOperations {
+  _InjectSidecarsOperations({
+    required this.host,
+    required this.activeDatabasePath,
+    required this.sidecarBytes,
+  });
+
+  final DatabaseSessionHost host;
+  final String activeDatabasePath;
+  final Map<String, List<int>> sidecarBytes;
+  bool _injected = false;
+
+  @override
+  Future<bool> exists(String path) async {
+    if (!_injected &&
+        host.state == DatabaseSessionState.recovering &&
+        path == '$activeDatabasePath-journal') {
+      _injected = true;
+      for (final entry in sidecarBytes.entries) {
+        await File('$activeDatabasePath${entry.key}').writeAsBytes(
+          entry.value,
+          flush: true,
+        );
+      }
+    }
+    return super.exists(path);
+  }
+}
+
+class _FailSidecarMoveOperations extends _InjectSidecarsOperations {
+  _FailSidecarMoveOperations({
+    required super.host,
+    required super.activeDatabasePath,
+    required super.sidecarBytes,
+  });
+
+  @override
+  Future<void> renameFile(String sourcePath, String destinationPath) async {
+    if (sourcePath == '$activeDatabasePath-wal' &&
+        destinationPath.contains('.rollback-')) {
+      throw const FileSystemException('Simulated sidecar move failure');
+    }
+    await super.renameFile(sourcePath, destinationPath);
+  }
+}
+
+class _FailCandidateInstallOperations extends IoDatabaseRestoreFileOperations {
   _FailCandidateInstallOperations(this.activeDatabasePath);
 
   final String activeDatabasePath;
