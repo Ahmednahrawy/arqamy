@@ -256,7 +256,7 @@ class DatabaseRestoreRecoveryService {
         available = !await _fileOperations.exists(p.setExtension(path, '.json'));
       }
       if (available) {
-        for (final sidecar of sidecars) {
+        for (final sidecar in sidecars) {
           if (await _fileOperations.exists('$path$sidecar')) {
             available = false;
             break;
