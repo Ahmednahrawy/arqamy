@@ -40,7 +40,9 @@ class DatabaseSessionHost extends ChangeNotifier {
 
   DatabaseSession get session {
     final current = _session;
-    if (current == null || state != DatabaseSessionState.ready) {
+    if (current == null ||
+        (state != DatabaseSessionState.ready &&
+            !coordinator.hasCurrentOperationLease)) {
       throw StateError('No usable database session is currently available.');
     }
     return current;
