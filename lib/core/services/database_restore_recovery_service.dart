@@ -37,10 +37,19 @@ class DatabaseRestoreRecoveryService {
     Object? candidateFailure;
     Object? originalRecoveryFailure;
     Object? safetyBackupFailure;
+    final stagedCandidateSidecars = <String, String>{};
 
     if (preparation.candidateInstalled) {
       try {
+        // SQLite may consume or delete stale sidecars while the candidate is
+        // being inspected. Keep byte-for-byte copies so a failed candidate can
+        // still be quarantined with its original sidecars.
+        await _preserveActiveSidecarsBeforeValidation(
+          preparation,
+          stagedCandidateSidecars,
+        );
         await _validateBuildAndPublish(preparation.activeDatabasePath);
+        await _discardStagedSidecars(stagedCandidateSidecars);
         return DatabaseRestoreResult(
           outcome: DatabaseRestoreOutcome.restored,
           candidatePath: preparation.candidatePath,
@@ -58,7 +67,10 @@ class DatabaseRestoreRecoveryService {
     }
 
     try {
-      await _recoverOriginalDatabase(preparation);
+      await _recoverOriginalDatabase(
+        preparation,
+        stagedSidecars: stagedCandidateSidecars,
+      );
       return DatabaseRestoreResult(
         outcome: DatabaseRestoreOutcome.rolledBack,
         candidatePath: preparation.candidatePath,
@@ -133,8 +145,9 @@ class DatabaseRestoreRecoveryService {
   }
 
   Future<void> _recoverOriginalDatabase(
-    DatabaseRestorePreparationResult preparation,
-  ) async {
+    DatabaseRestorePreparationResult preparation, {
+    Map<String, String> stagedSidecars = const <String, String>{},
+  }) async {
     final activePath = preparation.activeDatabasePath;
 
     // A failed file swap may already have put the original file back at the
@@ -159,6 +172,7 @@ class DatabaseRestoreRecoveryService {
         }
       }
     } else {
+      await _restoreStagedSidecars(preparation, stagedSidecars);
       await _quarantineActiveDatabase(preparation, label: 'failed-candidate');
     }
 
@@ -197,6 +211,65 @@ class DatabaseRestoreRecoveryService {
         continue;
       }
       await _fileOperations.copyFile(preservedPath, destination);
+    }
+  }
+
+  /// Copies sidecars next to the installed candidate before validation.
+  /// Validation can otherwise consume or delete stale journal/WAL files,
+  /// losing artifacts that must be retained if the candidate fails.
+  Future<void> _preserveActiveSidecarsBeforeValidation(
+    DatabaseRestorePreparationResult preparation,
+    Map<String, String> stagedSidecars,
+  ) async {
+    final activeSidecars = <String, String>{};
+    for (final suffix in const ['-journal', '-wal', '-shm']) {
+      final source = '${preparation.activeDatabasePath}$suffix';
+      if (await _fileOperations.exists(source)) {
+        activeSidecars[suffix] = source;
+      }
+    }
+    if (activeSidecars.isEmpty) return;
+
+    final stagingBase = await _allocateStagingFilePath(
+      preparation.stagingDirectoryPath,
+      'candidate-sidecars-before-validation',
+      '.sqlite',
+    );
+    for (final entry in activeSidecars.entries) {
+      final target = '$stagingBase${entry.key}';
+      await _fileOperations.copyFile(entry.value, target);
+      stagedSidecars[entry.key] = target;
+    }
+  }
+
+  /// Best-effort cleanup of temporary sidecar copies after a successful
+  /// publish. Retained copies are harmless if cleanup itself fails.
+  Future<void> _discardStagedSidecars(
+    Map<String, String> stagedSidecars,
+  ) async {
+    for (final path in stagedSidecars.values) {
+      try {
+        if (await _fileOperations.exists(path)) {
+          await _fileOperations.deleteFile(path);
+        }
+      } catch (_) {
+        // Keep the published restore successful even if cleanup fails.
+      }
+    }
+  }
+
+  /// Restores the pre-validation sidecar bytes beside the failed candidate so
+  /// the quarantine step retains exactly what was present before validation.
+  Future<void> _restoreStagedSidecars(
+    DatabaseRestorePreparationResult preparation,
+    Map<String, String> stagedSidecars,
+  ) async {
+    for (final entry in stagedSidecars.entries) {
+      if (!await _fileOperations.exists(entry.value)) continue;
+      await _fileOperations.copyFile(
+        entry.value,
+        '${preparation.activeDatabasePath}${entry.key}',
+      );
     }
   }
 
