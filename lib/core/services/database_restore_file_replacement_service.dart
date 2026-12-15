@@ -6,10 +6,11 @@ import 'package:arqamy/core/services/database_restore_preflight_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
-/// Artifacts retained after the active database file has been replaced.
+/// Artifacts and file-swap status returned by restore preparation.
 ///
-/// The database session intentionally remains unavailable until the next
-/// restore stage opens and validates the replacement.
+/// The candidate may or may not have been installed. The database session
+/// remains unavailable until the recovery service validates and publishes a
+/// usable session.
 @immutable
 class DatabaseRestorePreparationResult {
   const DatabaseRestorePreparationResult({
