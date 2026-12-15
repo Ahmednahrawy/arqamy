@@ -128,7 +128,7 @@ void main() {
   });
 
   test('rejects a candidate when path resolution fails', () async {
-    final operations = _PathResolutionFailureOperations();
+    const operations = _PathResolutionFailureOperations();
 
     final result = await createPreflight(
       fileOperations: operations,
