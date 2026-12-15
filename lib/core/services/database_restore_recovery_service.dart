@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:arqamy/core/database/database_operation_coordinator.dart';
@@ -182,6 +183,18 @@ class DatabaseRestoreRecoveryService {
     await _fileOperations.copyFile(
       FullDatabaseBackupService.manifestFileFor(safetyBackup).path,
       stagedManifestPath,
+    );
+
+    // The backup validator binds the manifest to the adjacent file name.
+    // Update only the staged manifest; the retained safety backup remains
+    // byte-for-byte unchanged.
+    final stagedManifest = File(stagedManifestPath);
+    final manifestData =
+        jsonDecode(await stagedManifest.readAsString()) as Map<String, dynamic>;
+    manifestData['file_name'] = p.basename(stagedSafetyPath);
+    await stagedManifest.writeAsString(
+      const JsonEncoder.withIndent('  ').convert(manifestData),
+      flush: true,
     );
 
     final stagedValidation = await _backupService.validateRestoreCandidate(
