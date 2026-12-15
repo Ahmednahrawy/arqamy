@@ -155,17 +155,11 @@ class DatabaseRestoreRecoveryService {
           label: 'failed-original-active',
         );
         if (!await _fileOperations.exists(preparation.rollbackDatabasePath)) {
-          Error.throwWithStackTrace(
-            activeOriginalFailure,
-            StackTrace.current,
-          );
+          Error.throwWithStackTrace(activeOriginalFailure, StackTrace.current);
         }
       }
     } else {
-      await _quarantineActiveDatabase(
-        preparation,
-        label: 'failed-candidate',
-      );
+      await _quarantineActiveDatabase(preparation, label: 'failed-candidate');
     }
 
     try {
@@ -296,10 +290,7 @@ class DatabaseRestoreRecoveryService {
     for (final suffix in suffixes) {
       final activeSidecar = '$activePath$suffix';
       if (!await _fileOperations.exists(activeSidecar)) continue;
-      await _fileOperations.renameFile(
-        activeSidecar,
-        '$targetBase$suffix',
-      );
+      await _fileOperations.renameFile(activeSidecar, '$targetBase$suffix');
     }
   }
 
@@ -314,7 +305,9 @@ class DatabaseRestoreRecoveryService {
       final sidecars = ['-journal', '-wal', '-shm'];
       var available = !await _fileOperations.exists(path);
       if (available && extension == '.sqlite') {
-        available = !await _fileOperations.exists(p.setExtension(path, '.json'));
+        available = !await _fileOperations.exists(
+          p.setExtension(path, '.json'),
+        );
       }
       if (available) {
         for (final sidecar in sidecars) {

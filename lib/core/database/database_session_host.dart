@@ -134,10 +134,7 @@ class DatabaseSessionHost extends ChangeNotifier {
       final replacementSession = await buildRecoverySession(
         databasePath: targetPath,
       );
-      publishRecoverySession(
-        replacementSession,
-        databasePath: targetPath,
-      );
+      publishRecoverySession(replacementSession, databasePath: targetPath);
     } catch (_) {
       _session = null;
       if (coordinator.state == DatabaseSessionState.recovering) {
@@ -153,9 +150,7 @@ class DatabaseSessionHost extends ChangeNotifier {
   /// This is available only after the active session has been detached and
   /// while the coordinator remains in recovery mode. A failed attempt leaves
   /// the coordinator recovering so a restore owner can try another database.
-  Future<DatabaseSession> buildRecoverySession({
-    String? databasePath,
-  }) async {
+  Future<DatabaseSession> buildRecoverySession({String? databasePath}) async {
     if (coordinator.state != DatabaseSessionState.recovering ||
         _session != null) {
       throw StateError(
@@ -194,10 +189,7 @@ class DatabaseSessionHost extends ChangeNotifier {
   /// Publishes a successfully built recovery session and reopens the gate.
   ///
   /// Only sessions created by [buildRecoverySession] can be published.
-  void publishRecoverySession(
-    DatabaseSession session, {
-    String? databasePath,
-  }) {
+  void publishRecoverySession(DatabaseSession session, {String? databasePath}) {
     if (coordinator.state != DatabaseSessionState.recovering ||
         _session != null ||
         !_pendingRecoverySessions.remove(session)) {

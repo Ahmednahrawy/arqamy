@@ -83,29 +83,29 @@ void main() {
     return row.read<String>('value');
   }
 
-  test('publishes the candidate only after validation and initialization', () async {
-    final previousGeneration = host.generation;
-    final backupService = host.session.backupService;
-    final preparation = await prepareRestore();
+  test(
+    'publishes the candidate only after validation and initialization',
+    () async {
+      final previousGeneration = host.generation;
+      final backupService = host.session.backupService;
+      final preparation = await prepareRestore();
 
-    expect(host.state, DatabaseSessionState.recovering);
-    expect(() => host.session, throwsStateError);
-    await expectLater(
-      host.coordinator.run(() async {}),
-      throwsStateError,
-    );
+      expect(host.state, DatabaseSessionState.recovering);
+      expect(() => host.session, throwsStateError);
+      await expectLater(host.coordinator.run(() async {}), throwsStateError);
 
-    final result = await DatabaseRestoreRecoveryService(
-      sessionHost: host,
-      backupService: backupService,
-    ).completeRestore(preparation);
+      final result = await DatabaseRestoreRecoveryService(
+        sessionHost: host,
+        backupService: backupService,
+      ).completeRestore(preparation);
 
-    expect(result.outcome, DatabaseRestoreOutcome.restored);
-    expect(host.state, DatabaseSessionState.ready);
-    expect(host.generation, previousGeneration + 1);
-    expect(host.session.database, isNotNull);
-    await host.session.invoiceProvider.loadInvoices();
-  });
+      expect(result.outcome, DatabaseRestoreOutcome.restored);
+      expect(host.state, DatabaseSessionState.ready);
+      expect(host.generation, previousGeneration + 1);
+      expect(host.session.database, isNotNull);
+      await host.session.invoiceProvider.loadInvoices();
+    },
+  );
 
   test('recovers the original database when candidate opening fails', () async {
     await host.close();
@@ -117,6 +117,7 @@ void main() {
       }
       return AppDatabase.open(path: path);
     }
+
     host = await DatabaseSessionHost.open(
       databasePath: activeDatabasePath,
       databaseOpener: opener,
@@ -131,7 +132,10 @@ void main() {
     ).completeRestore(preparation);
 
     expect(result.outcome, DatabaseRestoreOutcome.rolledBack);
-    expect(result.failureReason, contains('Candidate database cannot be opened'));
+    expect(
+      result.failureReason,
+      contains('Candidate database cannot be opened'),
+    );
     expect(host.state, DatabaseSessionState.ready);
     expect(host.generation, 1);
     expect(await readOriginalMarker(), 'original');
@@ -150,6 +154,7 @@ void main() {
           throw StateError('Candidate session initialization failed');
         }
       }
+
       host = await DatabaseSessionHost.open(
         databasePath: activeDatabasePath,
         sessionInitializer: initializer,
@@ -173,76 +178,90 @@ void main() {
     },
   );
 
-  test('uses the safety backup when original database cannot be opened', () async {
-    await host.close();
-    var attempts = 0;
-    Future<AppDatabase> opener(String path) async {
-      attempts++;
-      if (attempts == 2 || attempts == 3) {
-        throw StateError('Simulated open failure $attempts');
+  test(
+    'uses the safety backup when original database cannot be opened',
+    () async {
+      await host.close();
+      var attempts = 0;
+      Future<AppDatabase> opener(String path) async {
+        attempts++;
+        if (attempts == 2 || attempts == 3) {
+          throw StateError('Simulated open failure $attempts');
+        }
+        return AppDatabase.open(path: path);
       }
-      return AppDatabase.open(path: path);
-    }
-    host = await DatabaseSessionHost.open(
-      databasePath: activeDatabasePath,
-      databaseOpener: opener,
-    );
-    await addOriginalMarker();
 
-    final backupService = host.session.backupService;
-    final preparation = await prepareRestore();
-    final result = await DatabaseRestoreRecoveryService(
-      sessionHost: host,
-      backupService: backupService,
-    ).completeRestore(preparation);
+      host = await DatabaseSessionHost.open(
+        databasePath: activeDatabasePath,
+        databaseOpener: opener,
+      );
+      await addOriginalMarker();
 
-    expect(
-      result.outcome,
-      DatabaseRestoreOutcome.recoveredFromSafetyBackup,
-    );
-    expect(result.failureReason, contains('Simulated open failure 2'));
-    expect(result.rollbackFailureReason, contains('Simulated open failure 3'));
-    expect(host.state, DatabaseSessionState.ready);
-    expect(host.generation, 1);
-    expect(await readOriginalMarker(), 'original');
-    expect(await File(preparation.rollbackDatabasePath).exists(), isTrue);
-    expect(await File(preparation.safetyBackupPath).exists(), isTrue);
-  });
+      final backupService = host.session.backupService;
+      final preparation = await prepareRestore();
+      final result = await DatabaseRestoreRecoveryService(
+        sessionHost: host,
+        backupService: backupService,
+      ).completeRestore(preparation);
 
-  test('keeps host failed and preserves artifacts when all opens fail', () async {
-    await host.close();
-    var attempts = 0;
-    Future<AppDatabase> opener(String path) async {
-      attempts++;
-      if (attempts >= 2) {
-        throw StateError('Simulated permanent open failure $attempts');
+      expect(result.outcome, DatabaseRestoreOutcome.recoveredFromSafetyBackup);
+      expect(result.failureReason, contains('Simulated open failure 2'));
+      expect(
+        result.rollbackFailureReason,
+        contains('Simulated open failure 3'),
+      );
+      expect(host.state, DatabaseSessionState.ready);
+      expect(host.generation, 1);
+      expect(await readOriginalMarker(), 'original');
+      expect(await File(preparation.rollbackDatabasePath).exists(), isTrue);
+      expect(await File(preparation.safetyBackupPath).exists(), isTrue);
+    },
+  );
+
+  test(
+    'keeps host failed and preserves artifacts when all opens fail',
+    () async {
+      await host.close();
+      var attempts = 0;
+      Future<AppDatabase> opener(String path) async {
+        attempts++;
+        if (attempts >= 2) {
+          throw StateError('Simulated permanent open failure $attempts');
+        }
+        return AppDatabase.open(path: path);
       }
-      return AppDatabase.open(path: path);
-    }
-    host = await DatabaseSessionHost.open(
-      databasePath: activeDatabasePath,
-      databaseOpener: opener,
-    );
-    await addOriginalMarker();
 
-    final backupService = host.session.backupService;
-    final preparation = await prepareRestore();
-    final result = await DatabaseRestoreRecoveryService(
-      sessionHost: host,
-      backupService: backupService,
-    ).completeRestore(preparation);
+      host = await DatabaseSessionHost.open(
+        databasePath: activeDatabasePath,
+        databaseOpener: opener,
+      );
+      await addOriginalMarker();
 
-    expect(result.outcome, DatabaseRestoreOutcome.recoveryFailed);
-    expect(result.failureReason, contains('permanent open failure'));
-    expect(result.rollbackFailureReason, contains('permanent open failure'));
-    expect(result.safetyBackupFailureReason, contains('permanent open failure'));
-    expect(host.state, DatabaseSessionState.failed);
-    expect(() => host.session, throwsStateError);
-    expect(await File(preparation.candidatePath).exists(), isTrue);
-    expect(await File(preparation.rollbackDatabasePath).exists(), isTrue);
-    expect(await File(preparation.safetyBackupPath).exists(), isTrue);
-    expect(await Directory(preparation.stagingDirectoryPath).exists(), isTrue);
-  });
+      final backupService = host.session.backupService;
+      final preparation = await prepareRestore();
+      final result = await DatabaseRestoreRecoveryService(
+        sessionHost: host,
+        backupService: backupService,
+      ).completeRestore(preparation);
+
+      expect(result.outcome, DatabaseRestoreOutcome.recoveryFailed);
+      expect(result.failureReason, contains('permanent open failure'));
+      expect(result.rollbackFailureReason, contains('permanent open failure'));
+      expect(
+        result.safetyBackupFailureReason,
+        contains('permanent open failure'),
+      );
+      expect(host.state, DatabaseSessionState.failed);
+      expect(() => host.session, throwsStateError);
+      expect(await File(preparation.candidatePath).exists(), isTrue);
+      expect(await File(preparation.rollbackDatabasePath).exists(), isTrue);
+      expect(await File(preparation.safetyBackupPath).exists(), isTrue);
+      expect(
+        await Directory(preparation.stagingDirectoryPath).exists(),
+        isTrue,
+      );
+    },
+  );
 
   test('recovery rejects calls when the host is not recovering', () async {
     final backupService = host.session.backupService;
