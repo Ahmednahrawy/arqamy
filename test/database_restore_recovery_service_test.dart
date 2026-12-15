@@ -119,7 +119,7 @@ void main() {
     await addOriginalMarker();
 
     final backupService = host.session.backupService;
-    final preparation = await prepareRestore(backupService);
+    final preparation = await prepareRestore();
     final result = await DatabaseRestoreRecoveryService(
       sessionHost: host,
       backupService: backupService,
@@ -150,7 +150,7 @@ void main() {
     await addOriginalMarker();
 
     final backupService = host.session.backupService;
-    final preparation = await prepareRestore(backupService);
+    final preparation = await prepareRestore();
     final result = await DatabaseRestoreRecoveryService(
       sessionHost: host,
       backupService: backupService,
@@ -186,7 +186,7 @@ void main() {
     await addOriginalMarker();
 
     final backupService = host.session.backupService;
-    final preparation = await prepareRestore(backupService);
+    final preparation = await prepareRestore();
     final result = await DatabaseRestoreRecoveryService(
       sessionHost: host,
       backupService: backupService,
