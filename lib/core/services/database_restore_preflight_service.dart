@@ -61,7 +61,11 @@ enum DatabaseRestoreOutcome {
   /// Restore failed, but the previous database was successfully recovered.
   rolledBack,
 
-  /// Restore and rollback both failed; normal database access must stay blocked.
+  /// The original database could not be recovered, but the verified safety
+  /// backup was successfully opened and published.
+  recoveredFromSafetyBackup,
+
+  /// Restore and both recovery attempts failed; access must stay blocked.
   recoveryFailed,
 }
 
@@ -73,6 +77,8 @@ class DatabaseRestoreResult {
     this.safetyBackupPath,
     this.failureReason,
     this.rollbackFailureReason,
+    this.safetyBackupFailureReason,
+    this.rollbackDatabasePath,
   });
 
   final DatabaseRestoreOutcome outcome;
@@ -80,6 +86,11 @@ class DatabaseRestoreResult {
   final String? safetyBackupPath;
   final String? failureReason;
   final String? rollbackFailureReason;
+  final String? safetyBackupFailureReason;
+  final String? rollbackDatabasePath;
+
+  bool get isSafetyBackupRecovered =>
+      outcome == DatabaseRestoreOutcome.recoveredFromSafetyBackup;
 
   bool get isRestored => outcome == DatabaseRestoreOutcome.restored;
 
