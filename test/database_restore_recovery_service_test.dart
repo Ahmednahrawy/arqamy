@@ -280,8 +280,11 @@ void main() {
       final backupService = host.session.backupService;
       final preparation = await prepareRestore();
 
-      // Simulate corruption of the retained rollback artifact after the
-      // candidate has been installed. The safety backup must remain usable.
+      // Simulate a failed installed candidate and a corrupted retained rollback
+      // artifact. The verified safety backup must remain usable.
+      await File(
+        preparation.activeDatabasePath,
+      ).writeAsString('not a SQLite database', flush: true);
       await File(
         preparation.rollbackDatabasePath,
       ).writeAsString('not a SQLite database', flush: true);
@@ -307,6 +310,9 @@ void main() {
       final backupService = host.session.backupService;
       final preparation = await prepareRestore();
 
+      await File(
+        preparation.activeDatabasePath,
+      ).writeAsString('corrupt installed candidate', flush: true);
       await File(
         preparation.rollbackDatabasePath,
       ).writeAsString('corrupt rollback database', flush: true);
