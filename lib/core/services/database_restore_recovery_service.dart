@@ -38,16 +38,23 @@ class DatabaseRestoreRecoveryService {
     Object? originalRecoveryFailure;
     Object? safetyBackupFailure;
 
-    try {
-      await _validateBuildAndPublish(preparation.activeDatabasePath);
-      return DatabaseRestoreResult(
-        outcome: DatabaseRestoreOutcome.restored,
-        candidatePath: preparation.candidatePath,
-        safetyBackupPath: preparation.safetyBackupPath,
-        rollbackDatabasePath: preparation.rollbackDatabasePath,
+    if (preparation.candidateInstalled) {
+      try {
+        await _validateBuildAndPublish(preparation.activeDatabasePath);
+        return DatabaseRestoreResult(
+          outcome: DatabaseRestoreOutcome.restored,
+          candidatePath: preparation.candidatePath,
+          safetyBackupPath: preparation.safetyBackupPath,
+          rollbackDatabasePath: preparation.rollbackDatabasePath,
+        );
+      } catch (error) {
+        candidateFailure = error;
+      }
+    } else {
+      candidateFailure = StateError(
+        preparation.replacementFailureReason ??
+            'The selected candidate could not be installed.',
       );
-    } catch (error) {
-      candidateFailure = error;
     }
 
     try {
@@ -128,33 +135,74 @@ class DatabaseRestoreRecoveryService {
   Future<void> _recoverOriginalDatabase(
     DatabaseRestorePreparationResult preparation,
   ) async {
-    await _quarantineActiveDatabase(
-      preparation,
-      label: 'failed-candidate',
-    );
+    final activePath = preparation.activeDatabasePath;
+
+    // A failed file swap may already have put the original file back at the
+    // active path. Prefer validating and opening it in place before using the
+    // retained rollback copy.
+    if (!preparation.candidateInstalled &&
+        await _fileOperations.exists(activePath)) {
+      try {
+        await _copyPreservedSidecars(
+          preparation,
+          onlyWhenDestinationMissing: true,
+        );
+        await _validateBuildAndPublish(activePath);
+        return;
+      } catch (activeOriginalFailure) {
+        await _quarantineActiveDatabase(
+          preparation,
+          label: 'failed-original-active',
+        );
+        if (!await _fileOperations.exists(preparation.rollbackDatabasePath)) {
+          Error.throwWithStackTrace(
+            activeOriginalFailure,
+            StackTrace.current,
+          );
+        }
+      }
+    } else {
+      await _quarantineActiveDatabase(
+        preparation,
+        label: 'failed-candidate',
+      );
+    }
 
     try {
-      await _fileOperations.copyFile(
-        preparation.rollbackDatabasePath,
-        preparation.activeDatabasePath,
-      );
-
-      for (final preservedPath in preparation.preservedSidecarPaths) {
-        if (!await _fileOperations.exists(preservedPath)) continue;
-        final suffix = _sidecarSuffix(preservedPath);
-        await _fileOperations.copyFile(
-          preservedPath,
-          '${preparation.activeDatabasePath}$suffix',
+      if (!await _fileOperations.exists(preparation.rollbackDatabasePath)) {
+        throw FileSystemException(
+          'The preserved original database is unavailable.',
+          preparation.rollbackDatabasePath,
         );
       }
-
-      await _validateBuildAndPublish(preparation.activeDatabasePath);
+      await _fileOperations.copyFile(
+        preparation.rollbackDatabasePath,
+        activePath,
+      );
+      await _copyPreservedSidecars(preparation);
+      await _validateBuildAndPublish(activePath);
     } catch (_) {
       await _quarantineActiveDatabase(
         preparation,
         label: 'failed-original-recovery',
       );
       rethrow;
+    }
+  }
+
+  Future<void> _copyPreservedSidecars(
+    DatabaseRestorePreparationResult preparation, {
+    bool onlyWhenDestinationMissing = false,
+  }) async {
+    for (final preservedPath in preparation.preservedSidecarPaths) {
+      if (!await _fileOperations.exists(preservedPath)) continue;
+      final suffix = _sidecarSuffix(preservedPath);
+      final destination = '${preparation.activeDatabasePath}$suffix';
+      if (onlyWhenDestinationMissing &&
+          await _fileOperations.exists(destination)) {
+        continue;
+      }
+      await _fileOperations.copyFile(preservedPath, destination);
     }
   }
 
