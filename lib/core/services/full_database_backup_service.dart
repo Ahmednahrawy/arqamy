@@ -453,8 +453,8 @@ class FullDatabaseBackupService {
   }
 
   /// Validates an installed or rollback database without requiring a
-  /// backup manifest. It opens an independent read-only inspection connection
-  /// with migrations disabled, so validation cannot modify the database.
+  /// backup manifest. It opens an independent inspection connection with
+  /// migrations disabled and performs no writes to the database.
   Future<DatabaseRestoreCandidateValidationResult> validateDatabaseFile(
     File databaseFile,
   ) async {
