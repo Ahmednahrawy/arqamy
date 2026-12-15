@@ -20,12 +20,15 @@ class DatabaseSessionHost extends ChangeNotifier {
     required this.coordinator,
     required DatabaseSessionOpener databaseOpener,
     required DatabaseSessionInitializer sessionInitializer,
-  }) : _databasePath = databasePath,
+    required String currencyCode,
+  }) : _currencyCode = currencyCode,
+       _databasePath = databasePath,
        _session = session,
        _databaseOpener = databaseOpener,
        _sessionInitializer = sessionInitializer;
 
   String _databasePath;
+  final String _currencyCode;
   String get databasePath => _databasePath;
 
   final DatabaseOperationCoordinator coordinator;
@@ -70,6 +73,7 @@ class DatabaseSessionHost extends ChangeNotifier {
         coordinator: coordinator,
         databaseOpener: opener,
         sessionInitializer: initializer,
+        currencyCode: currencyCode,
       );
     } catch (_) {
       await database.close();
@@ -132,7 +136,7 @@ class DatabaseSessionHost extends ChangeNotifier {
       final replacement = _createSession(
         database: replacementDatabase,
         databasePath: targetPath,
-        currencyCode: 'EGP',
+        currencyCode: _currencyCode,
         coordinator: coordinator,
       );
 
