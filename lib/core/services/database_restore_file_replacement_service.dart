@@ -76,9 +76,10 @@ class DatabaseRestoreFileReplacementService {
     }
 
     final initialSession = _sessionHost.session;
+    final initialDatabasePath = _sessionHost.databasePath;
     final preflight = DatabaseRestorePreflightService(
       backupService: initialSession.backupService,
-      activeDatabasePath: _sessionHost.databasePath,
+      activeDatabasePath: initialDatabasePath,
       fileOperations: _fileOperations,
     );
     final inspection = await preflight.inspect(candidate);
@@ -95,6 +96,12 @@ class DatabaseRestoreFileReplacementService {
     try {
       final session = await _sessionHost.beginRestoreRecovery();
       recoveryStarted = true;
+      if (!identical(session, initialSession) ||
+          _sessionHost.databasePath != initialDatabasePath) {
+        throw StateError(
+          'The active database session changed during restore preflight.',
+        );
+      }
 
       // No application writes can occur after recovery starts. The live
       // database connection remains open while VACUUM INTO creates this copy.
@@ -112,7 +119,7 @@ class DatabaseRestoreFileReplacementService {
         );
       }
 
-      final activePath = _sessionHost.databasePath;
+      final activePath = initialDatabasePath;
       final activeDirectory = p.dirname(activePath);
       final stagingDirectory = await _createStagingDirectory(
         activeDirectory,
