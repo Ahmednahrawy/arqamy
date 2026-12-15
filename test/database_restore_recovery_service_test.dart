@@ -32,6 +32,12 @@ void main() {
     );
     try {
       await candidateDatabase.ensureInitialCurrency();
+      await candidateDatabase.customStatement(
+        'CREATE TABLE candidate_marker (value TEXT NOT NULL)',
+      );
+      await candidateDatabase.customStatement(
+        "INSERT INTO candidate_marker (value) VALUES ('candidate')",
+      );
       final candidateBackupService = FullDatabaseBackupService(
         database: candidateDatabase,
         sourceDatabasePath:
@@ -103,6 +109,10 @@ void main() {
       expect(host.state, DatabaseSessionState.ready);
       expect(host.generation, previousGeneration + 1);
       expect(host.session.database, isNotNull);
+      final candidateMarker = await host.session.database
+          .customSelect('SELECT value FROM candidate_marker')
+          .getSingle();
+      expect(candidateMarker.read<String>('value'), 'candidate');
       await host.session.invoiceProvider.loadInvoices();
     },
   );
@@ -260,6 +270,67 @@ void main() {
         await Directory(preparation.stagingDirectoryPath).exists(),
         isTrue,
       );
+    },
+  );
+
+  test(
+    'recovers from the safety backup when the preserved rollback copy is invalid',
+    () async {
+      await addOriginalMarker();
+      final backupService = host.session.backupService;
+      final preparation = await prepareRestore();
+
+      // Simulate corruption of the retained rollback artifact after the
+      // candidate has been installed. The safety backup must remain usable.
+      await File(preparation.rollbackDatabasePath).writeAsString(
+        'not a SQLite database',
+        flush: true,
+      );
+
+      final result = await DatabaseRestoreRecoveryService(
+        sessionHost: host,
+        backupService: backupService,
+      ).completeRestore(preparation);
+
+      expect(result.outcome, DatabaseRestoreOutcome.recoveredFromSafetyBackup);
+      expect(host.state, DatabaseSessionState.ready);
+      expect(await readOriginalMarker(), 'original');
+      expect(await File(preparation.rollbackDatabasePath).exists(), isTrue);
+      expect(await File(preparation.safetyBackupPath).exists(), isTrue);
+      expect(await candidate.exists(), isTrue);
+    },
+  );
+
+  test(
+    'keeps recovery blocked when both rollback and safety backup are invalid',
+    () async {
+      await addOriginalMarker();
+      final backupService = host.session.backupService;
+      final preparation = await prepareRestore();
+
+      await File(preparation.rollbackDatabasePath).writeAsString(
+        'corrupt rollback database',
+        flush: true,
+      );
+      await File(preparation.safetyBackupPath).writeAsString(
+        'corrupt safety database',
+        flush: true,
+      );
+
+      final result = await DatabaseRestoreRecoveryService(
+        sessionHost: host,
+        backupService: backupService,
+      ).completeRestore(preparation);
+
+      expect(result.outcome, DatabaseRestoreOutcome.recoveryFailed);
+      expect(result.rollbackFailureReason, isNotNull);
+      expect(result.safetyBackupFailureReason, isNotNull);
+      expect(host.state, DatabaseSessionState.failed);
+      expect(() => host.session, throwsStateError);
+      expect(await File(preparation.candidatePath).exists(), isTrue);
+      expect(await File(preparation.rollbackDatabasePath).exists(), isTrue);
+      expect(await File(preparation.safetyBackupPath).exists(), isTrue);
+      expect(await Directory(preparation.stagingDirectoryPath).exists(), isTrue);
     },
   );
 
