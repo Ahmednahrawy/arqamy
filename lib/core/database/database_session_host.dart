@@ -7,35 +7,57 @@ import 'package:arqamy/features/orderscreen/providers/invoice_provider.dart';
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 
+typedef DatabaseSessionOpener = Future<AppDatabase> Function(String path);
+typedef DatabaseSessionInitializer = Future<void> Function(
+  AppDatabase database,
+);
+
 /// Owns the active operational database and every service bound to it.
-///
-/// A future restore can replace [session] as one unit instead of leaving
-/// repositories or widgets attached to a closed database connection.
 class DatabaseSessionHost extends ChangeNotifier {
   DatabaseSessionHost._({
-    required this.databasePath,
+    required String databasePath,
     required DatabaseSession session,
     required this.coordinator,
-  }) : _session = session;
+    required DatabaseSessionOpener databaseOpener,
+    required DatabaseSessionInitializer sessionInitializer,
+  }) : _databasePath = databasePath,
+       _session = session,
+       _databaseOpener = databaseOpener,
+       _sessionInitializer = sessionInitializer;
 
-  final String databasePath;
+  String _databasePath;
+  String get databasePath => _databasePath;
+
   final DatabaseOperationCoordinator coordinator;
-  final DatabaseSession _session;
-  final int _generation = 0;
+  final DatabaseSessionOpener _databaseOpener;
+  final DatabaseSessionInitializer _sessionInitializer;
+  DatabaseSession? _session;
+  int _generation = 0;
   bool _closed = false;
 
-  DatabaseSession get session => _session;
+  DatabaseSession get session {
+    final current = _session;
+    if (current == null || state != DatabaseSessionState.ready) {
+      throw StateError('No usable database session is currently available.');
+    }
+    return current;
+  }
+
   int get generation => _generation;
   DatabaseSessionState get state => coordinator.state;
 
   static Future<DatabaseSessionHost> open({
     required String databasePath,
     String currencyCode = 'EGP',
+    DatabaseSessionOpener? databaseOpener,
+    DatabaseSessionInitializer? sessionInitializer,
   }) async {
+    final opener = databaseOpener ?? _openDatabase;
+    final initializer = sessionInitializer ?? _initializeDatabase;
     final coordinator = DatabaseOperationCoordinator();
-    final database = await AppDatabase.open(path: databasePath);
+    final database = await opener(databasePath);
     try {
-      await database.ensureInitialCurrency();
+      await initializer(database);
       final session = _createSession(
         database: database,
         databasePath: databasePath,
@@ -46,12 +68,20 @@ class DatabaseSessionHost extends ChangeNotifier {
         databasePath: databasePath,
         session: session,
         coordinator: coordinator,
+        databaseOpener: opener,
+        sessionInitializer: initializer,
       );
     } catch (_) {
       await database.close();
       rethrow;
     }
   }
+
+  static Future<AppDatabase> _openDatabase(String path) =>
+      AppDatabase.open(path: path);
+
+  static Future<void> _initializeDatabase(AppDatabase database) =>
+      database.ensureInitialCurrency();
 
   static DatabaseSession _createSession({
     required AppDatabase database,
@@ -76,17 +106,71 @@ class DatabaseSessionHost extends ChangeNotifier {
     );
   }
 
+  /// Replaces the complete session after draining admitted database work.
+  ///
+  /// This controls in-memory session replacement only; it does not replace or
+  /// restore database files. The target database must already be in place.
+  Future<void> replaceSession({String? databasePath}) async {
+    if (_closed) {
+      throw StateError('A closed database session host cannot be reopened.');
+    }
+
+    final targetPath = databasePath ?? _databasePath;
+    await coordinator.beginRecovery();
+
+    AppDatabase? replacementDatabase;
+    try {
+      final previous = _session;
+      _session = null;
+      if (previous != null) {
+        previous.invoiceProvider.dispose();
+        await previous.database.close();
+      }
+
+      replacementDatabase = await _databaseOpener(targetPath);
+      await _sessionInitializer(replacementDatabase);
+      final replacement = _createSession(
+        database: replacementDatabase,
+        databasePath: targetPath,
+        currencyCode: 'EGP',
+        coordinator: coordinator,
+      );
+
+      _session = replacement;
+      _databasePath = targetPath;
+      _generation++;
+      coordinator.markReady();
+      notifyListeners();
+    } catch (_) {
+      if (replacementDatabase != null) {
+        try {
+          await replacementDatabase.close();
+        } catch (_) {
+          // Preserve the original replacement failure.
+        }
+      }
+      _session = null;
+      coordinator.markFailed();
+      notifyListeners();
+      rethrow;
+    }
+  }
+
   /// Closes the owned session after all admitted database operations drain.
   Future<void> close() async {
     if (_closed) return;
     await coordinator.beginRecovery();
     try {
-      _session.invoiceProvider.dispose();
-      await _session.database.close();
+      final current = _session;
+      _session = null;
+      current?.invoiceProvider.dispose();
+      await current?.database.close();
       coordinator.markClosed();
       _closed = true;
+      notifyListeners();
     } catch (_) {
       coordinator.markFailed();
+      notifyListeners();
       rethrow;
     }
   }
