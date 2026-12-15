@@ -90,6 +90,10 @@ void main() {
 
     expect(host.state, DatabaseSessionState.recovering);
     expect(() => host.session, throwsStateError);
+    await expectLater(
+      host.coordinator.run(() async {}),
+      throwsStateError,
+    );
 
     final result = await DatabaseRestoreRecoveryService(
       sessionHost: host,
@@ -133,6 +137,41 @@ void main() {
     expect(await readOriginalMarker(), 'original');
     expect(await File(preparation.rollbackDatabasePath).exists(), isTrue);
   });
+
+  test(
+    'recovers the original database when candidate initialization fails',
+    () async {
+      await host.close();
+      var initializationAttempts = 0;
+      Future<void> initializer(AppDatabase database) async {
+        initializationAttempts++;
+        await database.ensureInitialCurrency();
+        if (initializationAttempts == 2) {
+          throw StateError('Candidate session initialization failed');
+        }
+      }
+      host = await DatabaseSessionHost.open(
+        databasePath: activeDatabasePath,
+        sessionInitializer: initializer,
+      );
+      await addOriginalMarker();
+
+      final backupService = host.session.backupService;
+      final preparation = await prepareRestore();
+      final result = await DatabaseRestoreRecoveryService(
+        sessionHost: host,
+        backupService: backupService,
+      ).completeRestore(preparation);
+
+      expect(result.outcome, DatabaseRestoreOutcome.rolledBack);
+      expect(
+        result.failureReason,
+        contains('Candidate session initialization failed'),
+      );
+      expect(host.state, DatabaseSessionState.ready);
+      expect(await readOriginalMarker(), 'original');
+    },
+  );
 
   test('uses the safety backup when original database cannot be opened', () async {
     await host.close();
