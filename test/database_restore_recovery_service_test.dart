@@ -340,7 +340,6 @@ void main() {
     },
   );
 
-
   test(
     'quarantines failed candidate sidecars before restoring the original',
     () async {
@@ -377,15 +376,11 @@ void main() {
       );
       expect(await quarantinedBase.exists(), isTrue);
       for (final entry in candidateSidecars.entries) {
-        final quarantinedSidecar = File(
-          '${quarantinedBase.path}${entry.key}',
-        );
+        final quarantinedSidecar = File('${quarantinedBase.path}${entry.key}');
         expect(await quarantinedSidecar.exists(), isTrue);
         expect(await quarantinedSidecar.readAsBytes(), entry.value);
         expect(
-          await File(
-            '${preparation.activeDatabasePath}${entry.key}',
-          ).exists(),
+          await File('${preparation.activeDatabasePath}${entry.key}').exists(),
           isFalse,
         );
       }

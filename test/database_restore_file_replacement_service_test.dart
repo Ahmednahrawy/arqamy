@@ -182,40 +182,37 @@ void main() {
     },
   );
 
-  test(
-    'preserves all SQLite sidecars with the rollback database',
-    () async {
-      final sidecarBytes = <String, List<int>>{
-        '-journal': [1, 2, 3],
-        '-wal': [4, 5, 6],
-        '-shm': [7, 8, 9],
-      };
-      final preparation =
-          await DatabaseRestoreFileReplacementService(
-            sessionHost: host,
-            fileOperations: _InjectSidecarsOperations(
-              host: host,
-              activeDatabasePath: activeDatabasePath,
-              sidecarBytes: sidecarBytes,
-            ),
-          ).prepareAndReplace(
-            candidate: candidate,
-            safetyBackupDirectory: Directory(
-              '${temporaryDirectory.path}/safety-backups',
-            ),
-            now: DateTime(2026, 12, 15, 17),
-          );
+  test('preserves all SQLite sidecars with the rollback database', () async {
+    final sidecarBytes = <String, List<int>>{
+      '-journal': [1, 2, 3],
+      '-wal': [4, 5, 6],
+      '-shm': [7, 8, 9],
+    };
+    final preparation =
+        await DatabaseRestoreFileReplacementService(
+          sessionHost: host,
+          fileOperations: _InjectSidecarsOperations(
+            host: host,
+            activeDatabasePath: activeDatabasePath,
+            sidecarBytes: sidecarBytes,
+          ),
+        ).prepareAndReplace(
+          candidate: candidate,
+          safetyBackupDirectory: Directory(
+            '${temporaryDirectory.path}/safety-backups',
+          ),
+          now: DateTime(2026, 12, 15, 17),
+        );
 
-      expect(preparation.candidateInstalled, isTrue);
-      expect(preparation.preservedSidecarPaths, hasLength(3));
-      for (final entry in sidecarBytes.entries) {
-        final preservedPath = '${preparation.rollbackDatabasePath}${entry.key}';
-        expect(preparation.preservedSidecarPaths, contains(preservedPath));
-        expect(await File(preservedPath).readAsBytes(), entry.value);
-        expect(await File('$activeDatabasePath${entry.key}').exists(), isFalse);
-      }
-    },
-  );
+    expect(preparation.candidateInstalled, isTrue);
+    expect(preparation.preservedSidecarPaths, hasLength(3));
+    for (final entry in sidecarBytes.entries) {
+      final preservedPath = '${preparation.rollbackDatabasePath}${entry.key}';
+      expect(preparation.preservedSidecarPaths, contains(preservedPath));
+      expect(await File(preservedPath).readAsBytes(), entry.value);
+      expect(await File('$activeDatabasePath${entry.key}').exists(), isFalse);
+    }
+  });
 
   test(
     'retains every original sidecar when sidecar movement fails partway',
@@ -253,7 +250,6 @@ void main() {
       expect(host.state, DatabaseSessionState.recovering);
     },
   );
-
 }
 
 class _InjectSidecarsOperations extends IoDatabaseRestoreFileOperations {
@@ -275,10 +271,9 @@ class _InjectSidecarsOperations extends IoDatabaseRestoreFileOperations {
         path == '$activeDatabasePath-journal') {
       _injected = true;
       for (final entry in sidecarBytes.entries) {
-        await File('$activeDatabasePath${entry.key}').writeAsBytes(
-          entry.value,
-          flush: true,
-        );
+        await File(
+          '$activeDatabasePath${entry.key}',
+        ).writeAsBytes(entry.value, flush: true);
       }
     }
     return super.exists(path);
