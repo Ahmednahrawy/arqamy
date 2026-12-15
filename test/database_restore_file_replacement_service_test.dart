@@ -5,6 +5,7 @@ import 'package:arqamy/core/database/database_operation_coordinator.dart';
 import 'package:arqamy/core/database/database_session_host.dart';
 import 'package:arqamy/core/services/database_restore_file_replacement_service.dart';
 import 'package:arqamy/core/services/database_restore_preflight_service.dart';
+import 'package:arqamy/core/services/database_restore_recovery_service.dart';
 import 'package:arqamy/core/services/full_database_backup_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -136,38 +137,38 @@ void main() {
       );
       final backupService = host.session.backupService;
 
-      await expectLater(
-        DatabaseRestoreFileReplacementService(
-          sessionHost: host,
-          fileOperations: _FailCandidateInstallOperations(activeDatabasePath),
-        ).prepareAndReplace(
-          candidate: candidate,
-          safetyBackupDirectory: Directory(
-            '${temporaryDirectory.path}/safety-backups',
-          ),
-          now: DateTime(2026, 12, 15, 14),
-        ),
-        throwsA(isA<DatabaseRestorePreparationException>()),
-      );
+      final preparation =
+          await DatabaseRestoreFileReplacementService(
+            sessionHost: host,
+            fileOperations: _FailCandidateInstallOperations(activeDatabasePath),
+          ).prepareAndReplace(
+            candidate: candidate,
+            safetyBackupDirectory: Directory(
+              '${temporaryDirectory.path}/safety-backups',
+            ),
+            now: DateTime(2026, 12, 15, 14),
+          );
 
-      expect(host.state, DatabaseSessionState.failed);
-      final recoveredDatabase = await AppDatabase.open(
-        path: activeDatabasePath,
-      );
-      try {
-        final marker = await recoveredDatabase
-            .customSelect('SELECT value FROM restore_marker')
-            .getSingle();
-        expect(marker.read<String>('value'), 'original');
-      } finally {
-        await recoveredDatabase.close();
-      }
+      expect(preparation.candidateInstalled, isFalse);
+      expect(preparation.replacementFailureReason, isNotNull);
+      expect(host.state, DatabaseSessionState.recovering);
+      final result = await DatabaseRestoreRecoveryService(
+        sessionHost: host,
+        backupService: backupService,
+      ).completeRestore(preparation);
+
+      expect(result.outcome, DatabaseRestoreOutcome.rolledBack);
+      expect(host.state, DatabaseSessionState.ready);
+      final marker = await host.session.database
+          .customSelect('SELECT value FROM restore_marker')
+          .getSingle();
+      expect(marker.read<String>('value'), 'original');
+
       final safetyBackups = await Directory(
         '${temporaryDirectory.path}/safety-backups',
       ).list().where((entry) => entry is File).toList();
       expect(safetyBackups, hasLength(2));
       expect(await candidate.exists(), isTrue);
-      expect(() => host.session, throwsStateError);
       // The backup service remains usable for file/manifest verification even
       // though its database connection has been closed.
       expect(
