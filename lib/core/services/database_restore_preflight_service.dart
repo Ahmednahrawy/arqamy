@@ -22,18 +22,16 @@ abstract interface class DatabaseRestoreFileOperations {
 }
 
 /// Production implementation of [DatabaseRestoreFileOperations].
-class IoDatabaseRestoreFileOperations
-    implements DatabaseRestoreFileOperations {
+class IoDatabaseRestoreFileOperations implements DatabaseRestoreFileOperations {
   const IoDatabaseRestoreFileOperations();
 
   @override
-  Future<bool> exists(String path) => FileSystemEntity.type(path).then(
-    (type) => type == FileSystemEntityType.file,
-  );
+  Future<bool> exists(String path) => FileSystemEntity.type(
+    path,
+  ).then((type) => type == FileSystemEntityType.file);
 
   @override
-  Future<String> resolvePath(String path) =>
-      File(path).resolveSymbolicLinks();
+  Future<String> resolvePath(String path) => File(path).resolveSymbolicLinks();
 
   @override
   Future<void> copyFile(String sourcePath, String destinationPath) async {
@@ -87,8 +85,7 @@ class DatabaseRestoreResult {
 
   bool get isRolledBack => outcome == DatabaseRestoreOutcome.rolledBack;
 
-  bool get isRecoveryFailed =>
-      outcome == DatabaseRestoreOutcome.recoveryFailed;
+  bool get isRecoveryFailed => outcome == DatabaseRestoreOutcome.recoveryFailed;
 }
 
 /// Failure categories detected before a restore can begin.
@@ -186,7 +183,8 @@ class DatabaseRestorePreflightService {
     } on FileSystemException catch (error) {
       return DatabaseRestorePreflightResult.failed(
         failure: DatabaseRestorePreflightFailure.pathResolutionFailed,
-        failureReason: 'Could not resolve database file paths: ${error.message}',
+        failureReason:
+            'Could not resolve database file paths: ${error.message}',
       );
     }
 

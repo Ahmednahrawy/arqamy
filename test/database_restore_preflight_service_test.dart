@@ -53,24 +53,27 @@ void main() {
     );
   }
 
-  test('accepts a verified candidate distinct from the active database', () async {
-    final originalCandidateBytes = await candidate.readAsBytes();
+  test(
+    'accepts a verified candidate distinct from the active database',
+    () async {
+      final originalCandidateBytes = await candidate.readAsBytes();
 
-    final result = await createPreflight().inspect(candidate);
+      final result = await createPreflight().inspect(candidate);
 
-    expect(result.isEligible, isTrue);
-    expect(result.failure, isNull);
-    expect(result.failureReason, isNull);
-    expect(result.candidateFile?.path, candidate.resolveSymbolicLinksSync());
-    expect(
-      result.canonicalActiveDatabasePath,
-      File(activeDatabasePath).resolveSymbolicLinksSync(),
-    );
-    expect(result.validation?.isValid, isTrue);
-    expect(result.validation?.schemaVersion, database.schemaVersion);
-    expect(await candidate.readAsBytes(), originalCandidateBytes);
-    expect(await File(activeDatabasePath).exists(), isTrue);
-  });
+      expect(result.isEligible, isTrue);
+      expect(result.failure, isNull);
+      expect(result.failureReason, isNull);
+      expect(result.candidateFile?.path, candidate.resolveSymbolicLinksSync());
+      expect(
+        result.canonicalActiveDatabasePath,
+        File(activeDatabasePath).resolveSymbolicLinksSync(),
+      );
+      expect(result.validation?.isValid, isTrue);
+      expect(result.validation?.schemaVersion, database.schemaVersion);
+      expect(await candidate.readAsBytes(), originalCandidateBytes);
+      expect(await File(activeDatabasePath).exists(), isTrue);
+    },
+  );
 
   test('rejects a missing candidate before database validation', () async {
     final missing = File(
@@ -80,10 +83,7 @@ void main() {
     final result = await createPreflight().inspect(missing);
 
     expect(result.isEligible, isFalse);
-    expect(
-      result.failure,
-      DatabaseRestorePreflightFailure.candidateMissing,
-    );
+    expect(result.failure, DatabaseRestorePreflightFailure.candidateMissing);
     expect(result.failureReason, contains('does not exist'));
   });
 
@@ -122,10 +122,7 @@ void main() {
     final result = await createPreflight().inspect(invalid);
 
     expect(result.isEligible, isFalse);
-    expect(
-      result.failure,
-      DatabaseRestorePreflightFailure.candidateInvalid,
-    );
+    expect(result.failure, DatabaseRestorePreflightFailure.candidateInvalid);
     expect(result.failureReason, contains('manifest'));
     expect(await File(activeDatabasePath).exists(), isTrue);
   });
