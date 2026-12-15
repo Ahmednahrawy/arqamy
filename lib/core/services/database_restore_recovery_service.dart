@@ -252,8 +252,11 @@ class DatabaseRestoreRecoveryService {
       final path = p.join(directoryPath, '$name$extension');
       final sidecars = ['-journal', '-wal', '-shm'];
       var available = !await _fileOperations.exists(path);
+      if (available && extension == '.sqlite') {
+        available = !await _fileOperations.exists(p.setExtension(path, '.json'));
+      }
       if (available) {
-        for (final sidecar in sidecars) {
+        for (final sidecar of sidecars) {
           if (await _fileOperations.exists('$path$sidecar')) {
             available = false;
             break;
