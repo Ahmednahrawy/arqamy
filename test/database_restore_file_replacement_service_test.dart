@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:arqamy/core/database/app_database.dart';
-import 'package:arqamy/core/database/database_operation_coordinator.dart';
 import 'package:arqamy/core/database/database_session_host.dart';
 import 'package:arqamy/core/services/database_restore_file_replacement_service.dart';
 import 'package:arqamy/core/services/database_restore_preflight_service.dart';
@@ -35,9 +34,8 @@ void main() {
       await candidateDatabase.ensureInitialCurrency();
       final candidateBackupService = FullDatabaseBackupService(
         database: candidateDatabase,
-        sourceDatabasePath: candidateDatabase.executor is Object
-            ? '${temporaryDirectory.path}/candidate-source.sqlite'
-            : '',
+        sourceDatabasePath:
+            '${temporaryDirectory.path}/candidate-source.sqlite',
       );
       candidate = await candidateBackupService.createBackup(
         destinationDirectory: candidateDirectory,
