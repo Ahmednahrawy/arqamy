@@ -181,9 +181,82 @@ void main() {
       );
     },
   );
+
+  test(
+    'preserves all SQLite sidecars with the rollback database',
+    () async {
+      final sidecarBytes = <String, List<int>>{
+        '-journal': [1, 2, 3],
+        '-wal': [4, 5, 6],
+        '-shm': [7, 8, 9],
+      };
+      final preparation =
+          await DatabaseRestoreFileReplacementService(
+            sessionHost: host,
+            fileOperations: _InjectSidecarsOperations(
+              host: host,
+              activeDatabasePath: activeDatabasePath,
+              sidecarBytes: sidecarBytes,
+            ),
+          ).prepareAndReplace(
+            candidate: candidate,
+            safetyBackupDirectory: Directory(
+              '${temporaryDirectory.path}/safety-backups',
+            ),
+            now: DateTime(2026, 12, 15, 17),
+          );
+
+      expect(preparation.candidateInstalled, isTrue);
+      expect(preparation.preservedSidecarPaths, hasLength(3));
+      for (final entry in sidecarBytes.entries) {
+        final preservedPath = '${preparation.rollbackDatabasePath}${entry.key}';
+        expect(preparation.preservedSidecarPaths, contains(preservedPath));
+        expect(await File(preservedPath).readAsBytes(), entry.value);
+        expect(await File('$activeDatabasePath${entry.key}').exists(), isFalse);
+      }
+    },
+  );
+
+  test(
+    'retains every original sidecar when sidecar movement fails partway',
+    () async {
+      final sidecarBytes = <String, List<int>>{
+        '-journal': [11, 12],
+        '-wal': [13, 14],
+        '-shm': [15, 16],
+      };
+
+      final preparation =
+          await DatabaseRestoreFileReplacementService(
+            sessionHost: host,
+            fileOperations: _FailSidecarMoveOperations(
+              host: host,
+              activeDatabasePath: activeDatabasePath,
+              sidecarBytes: sidecarBytes,
+            ),
+          ).prepareAndReplace(
+            candidate: candidate,
+            safetyBackupDirectory: Directory(
+              '${temporaryDirectory.path}/safety-backups',
+            ),
+            now: DateTime(2026, 12, 15, 18),
+          );
+
+      expect(preparation.candidateInstalled, isFalse);
+      expect(preparation.replacementFailureReason, contains('sidecar move'));
+      for (final entry in sidecarBytes.entries) {
+        final activeSidecar = File('$activeDatabasePath${entry.key}');
+        expect(await activeSidecar.exists(), isTrue);
+        expect(await activeSidecar.readAsBytes(), entry.value);
+      }
+      expect(await File(activeDatabasePath).exists(), isTrue);
+      expect(host.state, DatabaseSessionState.recovering);
+    },
+  );
+
 }
 
-class _FailCandidateInstallOperations extends IoDatabaseRestoreFileOperations {
+class _InjectSidecarsOperations extends IoDatabaseRestoreFileOperations {
   _FailCandidateInstallOperations(this.activeDatabasePath);
 
   final String activeDatabasePath;
