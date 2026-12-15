@@ -340,6 +340,58 @@ void main() {
     },
   );
 
+
+  test(
+    'quarantines failed candidate sidecars before restoring the original',
+    () async {
+      await addOriginalMarker();
+      final backupService = host.session.backupService;
+      final preparation = await prepareRestore();
+      final candidateSidecars = <String, List<int>>{
+        '-journal': [21, 22],
+        '-wal': [23, 24],
+        '-shm': [25, 26],
+      };
+
+      // Simulate stale sidecars left beside a failed installed candidate.
+      for (final entry in candidateSidecars.entries) {
+        await File(
+          '${preparation.activeDatabasePath}${entry.key}',
+        ).writeAsBytes(entry.value, flush: true);
+      }
+      await File(
+        preparation.activeDatabasePath,
+      ).writeAsString('corrupt candidate database', flush: true);
+
+      final result = await DatabaseRestoreRecoveryService(
+        sessionHost: host,
+        backupService: backupService,
+      ).completeRestore(preparation);
+
+      expect(result.outcome, DatabaseRestoreOutcome.rolledBack);
+      expect(host.state, DatabaseSessionState.ready);
+      expect(await readOriginalMarker(), 'original');
+
+      final quarantinedBase = File(
+        '${preparation.stagingDirectoryPath}/failed-candidate.sqlite',
+      );
+      expect(await quarantinedBase.exists(), isTrue);
+      for (final entry in candidateSidecars.entries) {
+        final quarantinedSidecar = File(
+          '${quarantinedBase.path}${entry.key}',
+        );
+        expect(await quarantinedSidecar.exists(), isTrue);
+        expect(await quarantinedSidecar.readAsBytes(), entry.value);
+        expect(
+          await File(
+            '${preparation.activeDatabasePath}${entry.key}',
+          ).exists(),
+          isFalse,
+        );
+      }
+    },
+  );
+
   test('recovery rejects calls when the host is not recovering', () async {
     final backupService = host.session.backupService;
     final preparation = DatabaseRestorePreparationResult(
