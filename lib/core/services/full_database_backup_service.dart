@@ -452,6 +452,90 @@ class FullDatabaseBackupService {
     }
   }
 
+  /// Validates an installed or rollback database without requiring a
+  /// backup manifest. It opens an independent read-only inspection connection
+  /// with migrations disabled, so validation cannot modify the database.
+  Future<DatabaseRestoreCandidateValidationResult> validateDatabaseFile(
+    File databaseFile,
+  ) async {
+    if (!await databaseFile.exists()) {
+      return const DatabaseRestoreCandidateValidationResult.failure(
+        'Database file does not exist.',
+      );
+    }
+
+    final inspector = _BackupValidationDatabase(
+      NativeDatabase(
+        databaseFile,
+        setup: (connection) => connection.execute('PRAGMA foreign_keys = ON'),
+        enableMigrations: false,
+      ),
+      _database.schemaVersion,
+    );
+
+    try {
+      final versionRow = await inspector
+          .customSelect('PRAGMA user_version')
+          .getSingle();
+      final actualSchemaVersion = versionRow.read<int>('user_version');
+      if (actualSchemaVersion != _database.schemaVersion) {
+        return DatabaseRestoreCandidateValidationResult.failure(
+          'SQLite schema version $actualSchemaVersion does not match the '
+          'supported version ${_database.schemaVersion}.',
+        );
+      }
+
+      final tableRows = await inspector
+          .customSelect(
+            "SELECT name FROM sqlite_master WHERE type = 'table' "
+            "AND name NOT LIKE 'sqlite_%'",
+          )
+          .get();
+      final actualTables = tableRows
+          .map((row) => row.read<String>('name'))
+          .toSet();
+      final missingTables = _expectedTables
+          .where((table) => !actualTables.contains(table))
+          .toList();
+      if (missingTables.isNotEmpty) {
+        return DatabaseRestoreCandidateValidationResult.failure(
+          'Database is missing required tables: ${missingTables.join(', ')}.',
+        );
+      }
+
+      final integrityRows = await inspector
+          .customSelect('PRAGMA integrity_check')
+          .get();
+      if (integrityRows.length != 1 ||
+          integrityRows.single.read<String>('integrity_check') != 'ok') {
+        return const DatabaseRestoreCandidateValidationResult.failure(
+          'SQLite integrity_check failed for the database.',
+        );
+      }
+
+      final foreignKeyRows = await inspector
+          .customSelect('PRAGMA foreign_key_check')
+          .get();
+      if (foreignKeyRows.isNotEmpty) {
+        return const DatabaseRestoreCandidateValidationResult.failure(
+          'SQLite foreign_key_check found violations in the database.',
+        );
+      }
+
+      return DatabaseRestoreCandidateValidationResult.success(
+        schemaVersion: actualSchemaVersion,
+        fileSizeBytes: await databaseFile.length(),
+        checksum: await _calculateSha256(databaseFile),
+      );
+    } catch (error) {
+      return DatabaseRestoreCandidateValidationResult.failure(
+        'Could not open or validate SQLite database: $error',
+      );
+    } finally {
+      await inspector.close();
+    }
+  }
+
   Future<String> _calculateSha256(File file) async =>
       (await sha256.bind(file.openRead()).first).toString();
 
