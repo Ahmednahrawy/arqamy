@@ -123,8 +123,6 @@ class DatabaseSessionHost extends ChangeNotifier {
     final targetPath = databasePath ?? _databasePath;
     await coordinator.beginRecovery();
 
-    AppDatabase? replacementDatabase;
-    DatabaseSession? replacementSession;
     try {
       final previous = _session;
       _session = null;
@@ -133,34 +131,93 @@ class DatabaseSessionHost extends ChangeNotifier {
         await previous.database.close();
       }
 
-      replacementDatabase = await _databaseOpener(targetPath);
-      await _sessionInitializer(replacementDatabase);
-      replacementSession = _createSession(
-        database: replacementDatabase,
+      final replacementSession = await buildRecoverySession(
+        databasePath: targetPath,
+      );
+      publishRecoverySession(
+        replacementSession,
+        databasePath: targetPath,
+      );
+    } catch (_) {
+      _session = null;
+      if (coordinator.state == DatabaseSessionState.recovering) {
+        coordinator.markFailed();
+        notifyListeners();
+      }
+      rethrow;
+    }
+  }
+
+  /// Opens and initializes a session without making it visible to the app.
+  ///
+  /// This is available only after the active session has been detached and
+  /// while the coordinator remains in recovery mode. A failed attempt leaves
+  /// the coordinator recovering so a restore owner can try another database.
+  Future<DatabaseSession> buildRecoverySession({
+    String? databasePath,
+  }) async {
+    if (coordinator.state != DatabaseSessionState.recovering ||
+        _session != null) {
+      throw StateError(
+        'A recovery session can only be built while the host is recovering '
+        'and has no published session.',
+      );
+    }
+
+    final targetPath = databasePath ?? _databasePath;
+    AppDatabase? database;
+    try {
+      database = await _databaseOpener(targetPath);
+      await _sessionInitializer(database);
+      final session = _createSession(
+        database: database,
         databasePath: targetPath,
         currencyCode: _currencyCode,
         coordinator: coordinator,
       );
-
-      _session = replacementSession;
-      _databasePath = targetPath;
-      _generation++;
-      coordinator.markReady();
-      notifyListeners();
+      _pendingRecoverySessions.add(session);
+      return session;
     } catch (_) {
-      replacementSession?.invoiceProvider.dispose();
-      if (replacementDatabase != null) {
+      if (database != null) {
         try {
-          await replacementDatabase.close();
+          await database.close();
         } catch (_) {
-          // Preserve the original replacement failure.
+          // Preserve the original open or initialization failure.
         }
       }
-      _session = null;
-      coordinator.markFailed();
-      notifyListeners();
       rethrow;
     }
+  }
+
+  final Set<DatabaseSession> _pendingRecoverySessions = {};
+
+  /// Publishes a successfully built recovery session and reopens the gate.
+  ///
+  /// Only sessions created by [buildRecoverySession] can be published.
+  void publishRecoverySession(
+    DatabaseSession session, {
+    String? databasePath,
+  }) {
+    if (coordinator.state != DatabaseSessionState.recovering ||
+        _session != null ||
+        !_pendingRecoverySessions.remove(session)) {
+      throw StateError('The recovery session is not eligible for publication.');
+    }
+
+    _session = session;
+    _databasePath = databasePath ?? _databasePath;
+    _generation++;
+    coordinator.markReady();
+    notifyListeners();
+  }
+
+  /// Disposes a recovery session that failed validation or initialization.
+  Future<void> discardRecoverySession(DatabaseSession session) async {
+    if (!_pendingRecoverySessions.remove(session)) {
+      throw StateError('The session is not an unpublished recovery session.');
+    }
+    session.invoiceProvider.dispose();
+    await session.database.close();
   }
 
   /// Enters recovery and returns the current session for a controlled restore.
