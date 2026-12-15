@@ -247,6 +247,7 @@ class DatabaseRestoreFileReplacementService {
     for (var suffix = 0; suffix < 1000; suffix++) {
       final name = suffix == 0 ? stem : '$stem-$suffix';
       final directory = Directory(p.join(parentPath, name));
+      if (await directory.exists()) continue;
       try {
         return await directory.create();
       } on FileSystemException {
