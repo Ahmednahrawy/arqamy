@@ -282,6 +282,33 @@ class MessageLookup extends MessageLookupByLibrary {
     "data_unavailable": MessageLookupByLibrary.simpleMessage(
       "تعذر الوصول إلى بيانات الفاتورة. يرجى المحاولة مرة أخرى.",
     ),
+    "database_diagnostics_accepting_operations":
+        MessageLookupByLibrary.simpleMessage("قبول عمليات جديدة"),
+    "database_diagnostics_active_operations":
+        MessageLookupByLibrary.simpleMessage("عمليات قاعدة البيانات النشطة"),
+    "database_diagnostics_generation": MessageLookupByLibrary.simpleMessage(
+      "رقم إنشاء الجلسة",
+    ),
+    "database_diagnostics_path": MessageLookupByLibrary.simpleMessage(
+      "مسار ملف قاعدة البيانات النشط",
+    ),
+    "database_diagnostics_state": MessageLookupByLibrary.simpleMessage(
+      "حالة جلسة قاعدة البيانات",
+    ),
+    "database_diagnostics_state_closed": MessageLookupByLibrary.simpleMessage(
+      "مغلقة",
+    ),
+    "database_diagnostics_state_failed": MessageLookupByLibrary.simpleMessage(
+      "فشلت",
+    ),
+    "database_diagnostics_state_ready": MessageLookupByLibrary.simpleMessage(
+      "جاهزة",
+    ),
+    "database_diagnostics_state_recovering":
+        MessageLookupByLibrary.simpleMessage("جارٍ الاستعادة"),
+    "database_diagnostics_title": MessageLookupByLibrary.simpleMessage(
+      "تشخيص قاعدة البيانات (للتطوير)",
+    ),
     "date": MessageLookupByLibrary.simpleMessage("التاريخ"),
     "dateRangeFilter": MessageLookupByLibrary.simpleMessage("النطاق الزمني"),
     "default_package_count": MessageLookupByLibrary.simpleMessage(

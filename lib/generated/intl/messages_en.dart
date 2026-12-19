@@ -288,6 +288,33 @@ class MessageLookup extends MessageLookupByLibrary {
     "data_unavailable": MessageLookupByLibrary.simpleMessage(
       "Could not access invoice data. Please try again.",
     ),
+    "database_diagnostics_accepting_operations":
+        MessageLookupByLibrary.simpleMessage("Accepting new operations"),
+    "database_diagnostics_active_operations":
+        MessageLookupByLibrary.simpleMessage("Active database operations"),
+    "database_diagnostics_generation": MessageLookupByLibrary.simpleMessage(
+      "Session generation",
+    ),
+    "database_diagnostics_path": MessageLookupByLibrary.simpleMessage(
+      "Active database file path",
+    ),
+    "database_diagnostics_state": MessageLookupByLibrary.simpleMessage(
+      "Database session state",
+    ),
+    "database_diagnostics_state_closed": MessageLookupByLibrary.simpleMessage(
+      "Closed",
+    ),
+    "database_diagnostics_state_failed": MessageLookupByLibrary.simpleMessage(
+      "Failed",
+    ),
+    "database_diagnostics_state_ready": MessageLookupByLibrary.simpleMessage(
+      "Ready",
+    ),
+    "database_diagnostics_state_recovering":
+        MessageLookupByLibrary.simpleMessage("Recovering"),
+    "database_diagnostics_title": MessageLookupByLibrary.simpleMessage(
+      "Database diagnostics (debug)",
+    ),
     "date": MessageLookupByLibrary.simpleMessage("Date"),
     "dateRangeFilter": MessageLookupByLibrary.simpleMessage("Date range"),
     "default_package_count": MessageLookupByLibrary.simpleMessage(

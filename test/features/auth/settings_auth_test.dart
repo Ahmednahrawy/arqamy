@@ -1,6 +1,10 @@
+import 'dart:io';
+
+import 'package:arqamy/core/database/database_session_host.dart';
 import 'package:arqamy/core/providers/theme.dart';
 import 'package:arqamy/features/auth/providers/auth_provider.dart';
 import 'package:arqamy/features/auth/ui/pages/account_screen.dart';
+import 'package:arqamy/features/settingscreen/ui/pages/database_diagnostics_screen.dart';
 import 'package:arqamy/features/settingscreen/ui/pages/settings_screen.dart';
 import 'package:arqamy/generated/l10n.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
@@ -23,6 +27,7 @@ void main() {
   Future<void> pumpSettings(
     WidgetTester tester, {
     required bool signedIn,
+    DatabaseSessionHost? databaseHost,
   }) async {
     if (signedIn) {
       await repository.signUp(email: 'a@b.co', password: 'password1');
@@ -36,6 +41,10 @@ void main() {
     await tester.pumpWidget(
       MultiProvider(
         providers: [
+          if (databaseHost != null)
+            ChangeNotifierProvider<DatabaseSessionHost>.value(
+              value: databaseHost,
+            ),
           ChangeNotifierProvider<AuthProvider>.value(value: provider),
           ChangeNotifierProvider<ThemeProvider>(create: (_) => ThemeProvider()),
         ],
@@ -78,6 +87,46 @@ void main() {
 
     expect(find.byType(AccountScreen), findsOneWidget);
     expect(find.byKey(const ValueKey('login-email')), findsNothing);
+  });
+
+  group('database diagnostics entry', () {
+    late Directory directory;
+
+    setUp(() async {
+      directory = await Directory.systemTemp.createTemp(
+        'arqamy_settings_diagnostics_',
+      );
+    });
+
+    tearDown(() async {
+      if (await directory.exists()) {
+        await directory.delete(recursive: true);
+      }
+    });
+
+    testWidgets('debug entry opens the diagnostics screen', (
+      WidgetTester tester,
+    ) async {
+      final databasePath =
+          '${directory.path}${Platform.pathSeparator}database.sqlite';
+      final host = (await tester.runAsync(
+        () => DatabaseSessionHost.open(databasePath: databasePath),
+      ))!;
+      addTearDown(() async {
+        await tester.runAsync(host.close);
+      });
+
+      await pumpSettings(tester, signedIn: false, databaseHost: host);
+
+      expect(tile('Database diagnostics (debug)'), findsOneWidget);
+      await tester.tap(tile('Database diagnostics (debug)'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.byType(DatabaseDiagnosticsScreen), findsOneWidget);
+      expect(find.text(databasePath), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   testWidgets('signed in: shows the email and a Log out entry', (

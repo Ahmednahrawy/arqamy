@@ -12,6 +12,7 @@ import 'package:arqamy/core/services/full_database_backup_service.dart';
 import 'package:arqamy/core/widgets/app_snack_bar.dart';
 import 'package:arqamy/features/orderscreen/providers/invoice_provider.dart';
 import 'package:arqamy/features/payment_ledger/data/ledger_import_service.dart';
+import 'package:arqamy/features/settingscreen/ui/pages/database_diagnostics_screen.dart';
 import 'package:arqamy/features/settingscreen/ui/pages/help_screen.dart';
 import 'package:arqamy/features/settingscreen/ui/pages/invoice_setting.dart';
 import 'package:arqamy/features/settingscreen/ui/pages/print_settings.dart';
@@ -432,6 +433,20 @@ class SettingsScreen extends StatelessWidget {
               onSelected: (action) => _openAction(context, action),
             ),
           ),
+          if (kDebugMode)
+            ListTile(
+              key: const ValueKey('settings-database-diagnostics'),
+              leading: const Icon(Icons.storage_outlined),
+              title: Text(S.of(context).database_diagnostics_title),
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => const DatabaseDiagnosticsScreen(),
+                  ),
+                );
+              },
+            ),
           const Divider(),
           ListTile(
             leading: const Icon(Icons.notifications),

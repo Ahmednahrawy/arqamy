@@ -140,6 +140,106 @@ class S {
     return Intl.message('Settings', name: 'settings', desc: '', args: []);
   }
 
+  /// `Database diagnostics (debug)`
+  String get database_diagnostics_title {
+    return Intl.message(
+      'Database diagnostics (debug)',
+      name: 'database_diagnostics_title',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Database session state`
+  String get database_diagnostics_state {
+    return Intl.message(
+      'Database session state',
+      name: 'database_diagnostics_state',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Active database file path`
+  String get database_diagnostics_path {
+    return Intl.message(
+      'Active database file path',
+      name: 'database_diagnostics_path',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Session generation`
+  String get database_diagnostics_generation {
+    return Intl.message(
+      'Session generation',
+      name: 'database_diagnostics_generation',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Active database operations`
+  String get database_diagnostics_active_operations {
+    return Intl.message(
+      'Active database operations',
+      name: 'database_diagnostics_active_operations',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Accepting new operations`
+  String get database_diagnostics_accepting_operations {
+    return Intl.message(
+      'Accepting new operations',
+      name: 'database_diagnostics_accepting_operations',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Ready`
+  String get database_diagnostics_state_ready {
+    return Intl.message(
+      'Ready',
+      name: 'database_diagnostics_state_ready',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Recovering`
+  String get database_diagnostics_state_recovering {
+    return Intl.message(
+      'Recovering',
+      name: 'database_diagnostics_state_recovering',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Failed`
+  String get database_diagnostics_state_failed {
+    return Intl.message(
+      'Failed',
+      name: 'database_diagnostics_state_failed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Closed`
+  String get database_diagnostics_state_closed {
+    return Intl.message(
+      'Closed',
+      name: 'database_diagnostics_state_closed',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Language`
   String get language {
     return Intl.message('Language', name: 'language', desc: '', args: []);
