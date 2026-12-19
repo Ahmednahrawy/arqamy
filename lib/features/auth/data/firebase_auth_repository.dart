@@ -159,9 +159,17 @@ class FirebaseAuthRepository implements AuthRepository {
       );
       throw AuthException(mapGoogleSignInCode(error.code));
     } catch (error) {
-      throw toAuthException(error);
+      debugPrint('Account deletion error: $error');
+      // If the SDK reported an error but the session is already gone, the
+      // account was removed. Only report a failure while it still exists.
+      if (_auth.currentUser != null) throw toAuthException(error);
     }
-
+      // Make sure this device is signed out, whatever the SDK already did.
+    try {
+      await _auth.signOut();
+    } catch (_) {
+    // Already signed out.
+    }
     // The account is gone. Also forget the Google session; a plugin failure
     // here must not turn a completed deletion into an error.
     try {
