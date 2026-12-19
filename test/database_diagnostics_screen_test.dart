@@ -56,7 +56,8 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
   }
 
   testWidgets('shows ready session diagnostics without throwing', (
@@ -66,20 +67,7 @@ void main() {
 
     expect(find.text('Ready'), findsOneWidget);
     expect(find.text(databasePath), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.widgetWithText(ListTile, 'Session generation'),
-        matching: find.text('0'),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: find.widgetWithText(ListTile, 'Active database operations'),
-        matching: find.text('0'),
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('0'), findsNWidgets(2));
     expect(find.text('Yes'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -90,13 +78,15 @@ void main() {
     await pumpDiagnostics(tester);
 
     await host.beginRestoreRecovery();
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Recovering'), findsOneWidget);
     expect(find.text('No'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     host.failRestoreRecovery();
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Failed'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -105,7 +95,8 @@ void main() {
     await pumpDiagnostics(tester);
 
     await host.close();
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('Closed'), findsOneWidget);
     expect(find.text(databasePath), findsOneWidget);

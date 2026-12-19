@@ -286,11 +286,69 @@ class MessageLookup extends MessageLookupByLibrary {
         MessageLookupByLibrary.simpleMessage("قبول عمليات جديدة"),
     "database_diagnostics_active_operations":
         MessageLookupByLibrary.simpleMessage("عمليات قاعدة البيانات النشطة"),
+    "database_diagnostics_backup_catalog": MessageLookupByLibrary.simpleMessage(
+      "سجل نسخ قاعدة البيانات الاحتياطية",
+    ),
+    "database_diagnostics_backup_created": MessageLookupByLibrary.simpleMessage(
+      "تم إنشاء النسخة الاحتياطية",
+    ),
+    "database_diagnostics_backup_path": MessageLookupByLibrary.simpleMessage(
+      "مسار النسخة الاحتياطية",
+    ),
+    "database_diagnostics_bytes": MessageLookupByLibrary.simpleMessage("بايت"),
+    "database_diagnostics_checksum_status":
+        MessageLookupByLibrary.simpleMessage("التحقق من المجموع الاختباري"),
+    "database_diagnostics_create_backup": MessageLookupByLibrary.simpleMessage(
+      "إنشاء نسخة احتياطية لقاعدة البيانات",
+    ),
+    "database_diagnostics_created_at": MessageLookupByLibrary.simpleMessage(
+      "تاريخ الإنشاء",
+    ),
+    "database_diagnostics_creating_backup":
+        MessageLookupByLibrary.simpleMessage(
+          "جارٍ إنشاء نسخة قاعدة البيانات الاحتياطية...",
+        ),
+    "database_diagnostics_creation_duration":
+        MessageLookupByLibrary.simpleMessage("مدة الإنشاء"),
+    "database_diagnostics_empty_catalog": MessageLookupByLibrary.simpleMessage(
+      "لا توجد نسخ احتياطية لقاعدة البيانات",
+    ),
+    "database_diagnostics_failure_reason": MessageLookupByLibrary.simpleMessage(
+      "سبب الفشل",
+    ),
+    "database_diagnostics_file_size": MessageLookupByLibrary.simpleMessage(
+      "حجم الملف",
+    ),
+    "database_diagnostics_filename": MessageLookupByLibrary.simpleMessage(
+      "اسم الملف",
+    ),
     "database_diagnostics_generation": MessageLookupByLibrary.simpleMessage(
       "رقم إنشاء الجلسة",
     ),
+    "database_diagnostics_kilobytes": MessageLookupByLibrary.simpleMessage(
+      "كيلوبايت",
+    ),
+    "database_diagnostics_manifest_path": MessageLookupByLibrary.simpleMessage(
+      "مسار ملف البيان",
+    ),
+    "database_diagnostics_megabytes": MessageLookupByLibrary.simpleMessage(
+      "ميجابايت",
+    ),
+    "database_diagnostics_not_restore_eligible":
+        MessageLookupByLibrary.simpleMessage("غير صالح للاستعادة"),
+    "database_diagnostics_not_verified": MessageLookupByLibrary.simpleMessage(
+      "لم يتم التحقق",
+    ),
     "database_diagnostics_path": MessageLookupByLibrary.simpleMessage(
       "مسار ملف قاعدة البيانات النشط",
+    ),
+    "database_diagnostics_restore_eligible":
+        MessageLookupByLibrary.simpleMessage("صالح للاستعادة"),
+    "database_diagnostics_restore_status": MessageLookupByLibrary.simpleMessage(
+      "أهلية الاستعادة",
+    ),
+    "database_diagnostics_schema_version": MessageLookupByLibrary.simpleMessage(
+      "إصدار مخطط قاعدة البيانات",
     ),
     "database_diagnostics_state": MessageLookupByLibrary.simpleMessage(
       "حالة جلسة قاعدة البيانات",
@@ -308,6 +366,12 @@ class MessageLookup extends MessageLookupByLibrary {
         MessageLookupByLibrary.simpleMessage("جارٍ الاستعادة"),
     "database_diagnostics_title": MessageLookupByLibrary.simpleMessage(
       "تشخيص قاعدة البيانات (للتطوير)",
+    ),
+    "database_diagnostics_unknown": MessageLookupByLibrary.simpleMessage(
+      "غير معروف",
+    ),
+    "database_diagnostics_verified": MessageLookupByLibrary.simpleMessage(
+      "تم التحقق",
     ),
     "date": MessageLookupByLibrary.simpleMessage("التاريخ"),
     "dateRangeFilter": MessageLookupByLibrary.simpleMessage("النطاق الزمني"),

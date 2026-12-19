@@ -292,11 +292,67 @@ class MessageLookup extends MessageLookupByLibrary {
         MessageLookupByLibrary.simpleMessage("Accepting new operations"),
     "database_diagnostics_active_operations":
         MessageLookupByLibrary.simpleMessage("Active database operations"),
+    "database_diagnostics_backup_catalog": MessageLookupByLibrary.simpleMessage(
+      "Database backup catalog",
+    ),
+    "database_diagnostics_backup_created": MessageLookupByLibrary.simpleMessage(
+      "Database backup created",
+    ),
+    "database_diagnostics_backup_path": MessageLookupByLibrary.simpleMessage(
+      "Backup path",
+    ),
+    "database_diagnostics_bytes": MessageLookupByLibrary.simpleMessage("bytes"),
+    "database_diagnostics_checksum_status":
+        MessageLookupByLibrary.simpleMessage("Checksum"),
+    "database_diagnostics_create_backup": MessageLookupByLibrary.simpleMessage(
+      "Create database backup",
+    ),
+    "database_diagnostics_created_at": MessageLookupByLibrary.simpleMessage(
+      "Created",
+    ),
+    "database_diagnostics_creating_backup":
+        MessageLookupByLibrary.simpleMessage("Creating database backup..."),
+    "database_diagnostics_creation_duration":
+        MessageLookupByLibrary.simpleMessage("Creation duration"),
+    "database_diagnostics_empty_catalog": MessageLookupByLibrary.simpleMessage(
+      "No database backups found",
+    ),
+    "database_diagnostics_failure_reason": MessageLookupByLibrary.simpleMessage(
+      "Failure reason",
+    ),
+    "database_diagnostics_file_size": MessageLookupByLibrary.simpleMessage(
+      "File size",
+    ),
+    "database_diagnostics_filename": MessageLookupByLibrary.simpleMessage(
+      "Filename",
+    ),
     "database_diagnostics_generation": MessageLookupByLibrary.simpleMessage(
       "Session generation",
     ),
+    "database_diagnostics_kilobytes": MessageLookupByLibrary.simpleMessage(
+      "KB",
+    ),
+    "database_diagnostics_manifest_path": MessageLookupByLibrary.simpleMessage(
+      "Manifest path",
+    ),
+    "database_diagnostics_megabytes": MessageLookupByLibrary.simpleMessage(
+      "MB",
+    ),
+    "database_diagnostics_not_restore_eligible":
+        MessageLookupByLibrary.simpleMessage("Not restore eligible"),
+    "database_diagnostics_not_verified": MessageLookupByLibrary.simpleMessage(
+      "Not verified",
+    ),
     "database_diagnostics_path": MessageLookupByLibrary.simpleMessage(
       "Active database file path",
+    ),
+    "database_diagnostics_restore_eligible":
+        MessageLookupByLibrary.simpleMessage("Restore eligible"),
+    "database_diagnostics_restore_status": MessageLookupByLibrary.simpleMessage(
+      "Restore eligibility",
+    ),
+    "database_diagnostics_schema_version": MessageLookupByLibrary.simpleMessage(
+      "Database schema version",
     ),
     "database_diagnostics_state": MessageLookupByLibrary.simpleMessage(
       "Database session state",
@@ -314,6 +370,12 @@ class MessageLookup extends MessageLookupByLibrary {
         MessageLookupByLibrary.simpleMessage("Recovering"),
     "database_diagnostics_title": MessageLookupByLibrary.simpleMessage(
       "Database diagnostics (debug)",
+    ),
+    "database_diagnostics_unknown": MessageLookupByLibrary.simpleMessage(
+      "Unknown",
+    ),
+    "database_diagnostics_verified": MessageLookupByLibrary.simpleMessage(
+      "Verified",
     ),
     "date": MessageLookupByLibrary.simpleMessage("Date"),
     "dateRangeFilter": MessageLookupByLibrary.simpleMessage("Date range"),

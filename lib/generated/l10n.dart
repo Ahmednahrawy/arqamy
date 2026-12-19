@@ -240,6 +240,236 @@ class S {
     );
   }
 
+  /// `Database backup catalog`
+  String get database_diagnostics_backup_catalog {
+    return Intl.message(
+      'Database backup catalog',
+      name: 'database_diagnostics_backup_catalog',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Create database backup`
+  String get database_diagnostics_create_backup {
+    return Intl.message(
+      'Create database backup',
+      name: 'database_diagnostics_create_backup',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Creating database backup...`
+  String get database_diagnostics_creating_backup {
+    return Intl.message(
+      'Creating database backup...',
+      name: 'database_diagnostics_creating_backup',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Database backup created`
+  String get database_diagnostics_backup_created {
+    return Intl.message(
+      'Database backup created',
+      name: 'database_diagnostics_backup_created',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `No database backups found`
+  String get database_diagnostics_empty_catalog {
+    return Intl.message(
+      'No database backups found',
+      name: 'database_diagnostics_empty_catalog',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Filename`
+  String get database_diagnostics_filename {
+    return Intl.message(
+      'Filename',
+      name: 'database_diagnostics_filename',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Backup path`
+  String get database_diagnostics_backup_path {
+    return Intl.message(
+      'Backup path',
+      name: 'database_diagnostics_backup_path',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Manifest path`
+  String get database_diagnostics_manifest_path {
+    return Intl.message(
+      'Manifest path',
+      name: 'database_diagnostics_manifest_path',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `File size`
+  String get database_diagnostics_file_size {
+    return Intl.message(
+      'File size',
+      name: 'database_diagnostics_file_size',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Creation duration`
+  String get database_diagnostics_creation_duration {
+    return Intl.message(
+      'Creation duration',
+      name: 'database_diagnostics_creation_duration',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Created`
+  String get database_diagnostics_created_at {
+    return Intl.message(
+      'Created',
+      name: 'database_diagnostics_created_at',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Database schema version`
+  String get database_diagnostics_schema_version {
+    return Intl.message(
+      'Database schema version',
+      name: 'database_diagnostics_schema_version',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Checksum`
+  String get database_diagnostics_checksum_status {
+    return Intl.message(
+      'Checksum',
+      name: 'database_diagnostics_checksum_status',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Restore eligibility`
+  String get database_diagnostics_restore_status {
+    return Intl.message(
+      'Restore eligibility',
+      name: 'database_diagnostics_restore_status',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Verified`
+  String get database_diagnostics_verified {
+    return Intl.message(
+      'Verified',
+      name: 'database_diagnostics_verified',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Not verified`
+  String get database_diagnostics_not_verified {
+    return Intl.message(
+      'Not verified',
+      name: 'database_diagnostics_not_verified',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Restore eligible`
+  String get database_diagnostics_restore_eligible {
+    return Intl.message(
+      'Restore eligible',
+      name: 'database_diagnostics_restore_eligible',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Not restore eligible`
+  String get database_diagnostics_not_restore_eligible {
+    return Intl.message(
+      'Not restore eligible',
+      name: 'database_diagnostics_not_restore_eligible',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Failure reason`
+  String get database_diagnostics_failure_reason {
+    return Intl.message(
+      'Failure reason',
+      name: 'database_diagnostics_failure_reason',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Unknown`
+  String get database_diagnostics_unknown {
+    return Intl.message(
+      'Unknown',
+      name: 'database_diagnostics_unknown',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `bytes`
+  String get database_diagnostics_bytes {
+    return Intl.message(
+      'bytes',
+      name: 'database_diagnostics_bytes',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `KB`
+  String get database_diagnostics_kilobytes {
+    return Intl.message(
+      'KB',
+      name: 'database_diagnostics_kilobytes',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `MB`
+  String get database_diagnostics_megabytes {
+    return Intl.message(
+      'MB',
+      name: 'database_diagnostics_megabytes',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Language`
   String get language {
     return Intl.message('Language', name: 'language', desc: '', args: []);
