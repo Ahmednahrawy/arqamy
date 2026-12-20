@@ -1,137 +1,121 @@
 # Arqamy — Project Audit and Remediation Status
 
-|                             |                                                                                                                                                       |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Repository**              | `Ahmednahrawy/arqamy` (public)                                                                                                                        |
-| **HEAD reviewed**           | `16e049ec23f5f056740d66023d3d5f682c3d5d7c` — `feat(orderscreen): implement invoice discount functionality` (2026-11-26)                               |
-| **Original audit baseline** | `fa56a7c` (2026-11-23). The full original findings text is preserved in Git history at blob `6139c60a8acdb0c8a2ff0cb2d6d80d720d25d738`.               |
-| **Previous status refresh** | 2026-11-25, against `8ab55c7`                                                                                                                         |
-| **App version**             | `1.0.4+22` (`pubspec.yaml`)                                                                                                                           |
-| **Review type**             | Static re-audit of the code and docs on `main` through the GitHub repository. Nothing was built, run or tested for this review.                       |
-| **Documentation change**    | Replaces the 2026-11-23 baseline text with a finding-by-finding status against HEAD. Original finding IDs are kept so older references still resolve. |
+|                             |                                                                                                                                         |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| **Repository**              | `Ahmednahrawy/arqamy` (public)                                                                                                          |
+| **HEAD reviewed**           | `bfc75c2` — `chore(l10n): remove duplicate keys from ARB files` (2026-12-20)                                                            |
+| **Original audit baseline** | `fa56a7c` (2026-11-23). The full original findings text is preserved in Git history at blob `6139c60a8acdb0c8a2ff0cb2d6d80d720d25d738`. |
+| **Previous status refresh** | 2026-11-26, against `16e049e`                                                                                                           |
+| **App version**             | `1.0.8+26` (`pubspec.yaml`)                                                                                                             |
+| **Review type**             | Static re-audit of a clone of `main` plus the GitHub branch and pull-request lists. Nothing was built, run or tested for this review.   |
+| **Documentation change**    | Replaces the 2026-11-26 snapshot with a finding-by-finding status against HEAD. Original finding IDs are kept.                          |
 
 ---
 
-> **Operational invoice persistence status update — 2026-12-08:** This audit's finding-by-finding review is a historical snapshot from 2026-11-26. It is superseded for invoice persistence by the approved Drift cutover on main at b5b4f51. Normal app invoice reads/writes, customer-ID assignment, and backup restoration now use DriftInvoiceRepository (schema v9; EGP seeded at scale 2). The saved_invoices SharedPreferences key is no longer read or written by the operational provider and is intentionally not imported; the owner accepted loss of old development data. SharedPreferences remains for unrelated settings/product defaults. GitHub Actions run [47944217075](https://github.com/Ahmednahrawy/arqamy/actions/runs/47944217075) passed analysis, all 665 tests, and the Android debug build. The legacy snapshot/import tools remain isolated and are not connected to the operational store.
-
 ## 1. Summary
 
-The two critical findings from the baseline are no longer open in code:
-
-- **P0-1 (invoice history destroyed on first save after cold start)** is mitigated. Every mutation loads storage first and the app loads invoices before showing the main UI.
-- **P0-2 (release-signing configuration)** is hardened in code. The **key-compromise incident itself is not closed** (see §4).
+The Drift cutover (schema v9, `b5b4f51`) changed the picture since the last refresh. Operational invoices now live in Drift rows, not in one SharedPreferences blob. That resolves the two biggest persistence findings (P0-1, P1-1). The old `saved_invoices` key is ignored and was intentionally not imported.
 
 The main remaining risks are now:
 
-1. **The production invoice store is still one unversioned JSON blob** in SharedPreferences (`saved_invoices`) with no per-record recovery. Since the cold-start fix, a single malformed record makes loading fail closed. That prevents data loss, but it also leaves the startup retry screen as the only outcome, with no way to skip or repair the bad record (P1-1, P1-2).
-2. **Invoice input validation is incomplete.** Negative or oversize business values are still possible, and the `.abs()` in `calculateOutstandingBalance` is still there (P1-3).
-3. **Customers are still keyed by name for normal invoice creation.** New invoices never receive a `customerId` (P1-4).
-4. **Release and privacy hygiene** items remain open: `AD_ID` permission, Android auto-backup, the iOS identity, unused dependencies, Firebase initialized but unused.
-5. **CI runs analyze and test only.** No format check, no Android or Web build.
-
-The Drift ledger is no longer dead code, but it is also not the invoice store. Its migration is designed and partly implemented (see §5).
+1. **Invoice data quality.** `calculateOutstandingBalance` still applies `.abs()` to the total, and negative-value validation at the form was not re-verified (P1-3). `Invoice.fromJson` still trusts its input (P1-2).
+2. **Customers are still not linked at creation.** New invoices never receive a `customerId` (P1-4).
+3. **Release and privacy hygiene.** `AD_ID` permission, no `allowBackup` setting, the picked-backup copy left in the cache directory, the iOS identity, unused dependencies (P2-5, P2-6, N-2, P1-5, P2-12).
+4. **Signing incident.** Code hardening is merged. The key-compromise incident is not closed by anything in this review (P0-2, §4).
 
 ### Status counts (23 tracked findings: 2 P0, 7 P1, 14 P2)
 
-| Status                               | IDs                                                          |
-| ------------------------------------ | ------------------------------------------------------------ |
-| Resolved in code (2)                 | P1-7, P2-7 (one cosmetic leftover)                           |
-| Mitigated, residual work remains (4) | P0-1, P0-2 (config only; incident open), P2-3, P2-10         |
-| Partially addressed (7)              | P1-3, P1-6, P2-4, P2-8, P2-9, P2-11, P2-14                   |
-| Open, unchanged (10)                 | P1-1, P1-2, P1-4, P1-5, P2-1, P2-2, P2-5, P2-6, P2-12, P2-13 |
-
----|---|
-| Resolved in code | P1-7, P2-7 (one cosmetic leftover) |
-| Mitigated, residual work remains | P0-1, P0-2 (config only; incident open), P2-3, P2-10 |
-| Partially addressed | P1-3, P1-6, P2-4, P2-8, P2-9, P2-11 |
-| Open, unchanged | P1-1, P1-2, P1-4, P1-5, P2-1, P2-2, P2-5, P2-6, P2-12, P2-13, P2-14 |
+| Status                        | IDs                                       |
+| ----------------------------- | ----------------------------------------- |
+| Resolved (5)                  | P0-1, P1-1, P1-7, P2-7, P2-13             |
+| Mitigated (2)                 | P0-2 (code only; incident open), P2-3     |
+| Partial (7)                   | P1-2, P1-3, P1-6, P2-4, P2-8, P2-9, P2-14 |
+| Open (7)                      | P1-4, P1-5, P2-1, P2-2, P2-5, P2-6, P2-12 |
+| Not re-checked this round (2) | P2-10, P2-11                              |
 
 ---
 
 ## 2. Finding status against HEAD
 
-Legend: **Resolved** = fixed as described · **Mitigated** = main risk removed, residual work noted · **Partial** = some of the fix exists · **Open** = no change found.
+Legend: **Resolved** = fixed or superseded · **Mitigated** = main risk removed, residual work noted · **Partial** = some of the fix exists · **Open** = no change found.
 
-| ID        | Original finding                                                    | Status                                 | Evidence at HEAD                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| --------- | ------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **P0-1**  | Invoice history destroyed on first save after cold start            | **Mitigated**                          | `InvoiceProvider` calls `_ensureInvoicesLoaded()` inside `_withInvoiceMutationLock` before `saveInvoice`, `updateInvoice`, `deleteInvoice`, `restoreBackup` and `assignCustomerIds`. `AppBootstrap` loads invoices before `MyApp` is shown (`lib/main.dart`). **Residual:** `_saveInvoicesToStorage` itself has no `_invoicesLoaded` guard (safety depends on every caller going through `_ensureInvoicesLoaded`), and there is no previous-blob copy before each write. |
-| **P0-2**  | Release signing key and password public                             | **Mitigated (code) / Open (incident)** | `android/app/build.gradle.kts` no longer falls back to debug signing; it requires `storeFile`, `storePassword`, `keyAlias`, `keyPassword`, an existing keystore, and fails `assembleRelease` and `bundleRelease` otherwise. `storeFile` may be relative or absolute. Key rotation confirmation and history purge remain pending; see `docs/SECURITY_REMEDIATION_STATUS.md`.                                                                                              |
-| **P1-1**  | Persistence is one unversioned JSON blob, no validation or recovery | **Open**                               | Storage is still a single `saved_invoices` string. `_loadInvoicesFromStorage` maps every entry with `Invoice.fromJson`; one failure throws and fails the whole load. No version envelope, no per-record skip, no previous-blob copy. **Changed risk:** the load failure now blocks startup behind a retry screen instead of silently overwriting data.                                                                                                                   |
-| **P1-2**  | `Invoice.fromJson` trusts input                                     | **Open**                               | `lib/features/orderscreen/data/models/invoice.dart`: `id`, `customerName`, `totalCost`, `paid`, `rest`, dates, serial, product fields are still assigned straight from dynamic JSON. Only the newer optional fields (`subtotalCost`, `discount`) are parsed defensively.                                                                                                                                                                                                 |
-| **P1-3**  | Invalid amounts and quantities accepted                             | **Partial**                            | `product_input_form.dart` now rejects a line whose `netWeight * price` cannot be represented as `Money`, and `Money` rejects NaN and huge values. Still open: validators only check that the text parses, so negative weight, price and package values are not rejected; `calculateOutstandingBalance` still applies `.abs()` to the total; paid is not compared with the total. Discount input has its own validation (percent range, cannot exceed subtotal).          |
-| **P1-4**  | Customer identity never assigned                                    | **Open for normal use**                | `Orderscreen._buildInvoice` still does not set `customerId`. The model, `withCustomerId`, `assignCustomerIds`, the Drift customer registry and the Settings "Link customers" workflow exist, but new invoices are still created unlinked.                                                                                                                                                                                                                                |
-| **P1-5**  | iOS target cannot ship                                              | **Open**                               | `ios/Runner/Info.plist` still has `CFBundleDisplayName` "My Hand", `CFBundleName` "my_hand", landscape orientations, and no `NSPhotoLibraryUsageDescription`. (Bundle ID, deployment target and privacy manifest were not re-checked.)                                                                                                                                                                                                                                   |
-| **P1-6**  | ~4,000 LOC of ledger code dead in production                        | **Partial / changed**                  | The ledger is used by `CustomerLinkingService` and `LedgerImportService`, reached from Settings; the ledger import and customer-link tiles are shown with debug options (`showDebugOptions: kDebugMode`). It is still not the invoice store, and the invoice provider still reads and writes SharedPreferences. The decision to adopt Drift is made and documented (`docs/DEVELOPMENT_PLAN.md`, `docs/DRIFT_MIGRATION_DESIGN.md`); the migration is not complete (§5).   |
-| **P1-7**  | No app-level initialization phase                                   | **Resolved**                           | `AppBootstrap` wraps `MyApp`, loads invoices first, and shows a loading state and retry screen.                                                                                                                                                                                                                                                                                                                                                                          |
-| **P2-1**  | Invoice serials can collide                                         | **Open**                               | `_generateInvoiceSerial()` in `order_screen.dart` is still second-precision local time with no uniqueness check.                                                                                                                                                                                                                                                                                                                                                         |
-| **P2-2**  | Invoice date cannot be set at creation                              | **Open**                               | `selectedDate` is still `DateTime.now()` at widget construction; there is no date picker. Dates are still stored as formatted strings (`formattedDate`, `formattedTime`).                                                                                                                                                                                                                                                                                                |
-| **P2-3**  | Debug prints and listener leak                                      | **Mitigated**                          | Remaining `print(...)` calls found in `lib/` are guarded by `kDebugMode`. A `debugPrint('Selected Product…')` debug line remains in `product_input_form.dart`. **Not re-verified:** the focus listener registered inside `build` in `customer_name.dart`.                                                                                                                                                                                                                |
-| **P2-4**  | Non-functional settings entries                                     | **Partial**                            | Privacy and Help now open screens. Profile, Notifications and Logout still have empty `onTap` handlers (`settings_screen.dart`).                                                                                                                                                                                                                                                                                                                                         |
-| **P2-5**  | `AD_ID` permission without ads                                      | **Open**                               | `com.google.android.gms.permission.AD_ID` is still in `AndroidManifest.xml`.                                                                                                                                                                                                                                                                                                                                                                                             |
-| **P2-6**  | PII unencrypted and auto-backed up                                  | **Open**                               | No `android:allowBackup` setting in the manifest; invoice data remains plaintext in SharedPreferences; backups are plaintext JSON.                                                                                                                                                                                                                                                                                                                                       |
-| **P2-7**  | Fragile release build configuration                                 | **Resolved** (cosmetic leftover)       | Debug-signing fallback removed; keystore path no longer hardcoded in Gradle. The template `TODO: Specify your own unique Application ID` comment is still in `build.gradle.kts`.                                                                                                                                                                                                                                                                                         |
-| **P2-8**  | CI does not test or build                                           | **Partial**                            | `.github/workflows/ci.yml` now runs on pushes to `main` and on pull requests with `flutter analyze` and `flutter test` (Flutter 3.50.1, concurrency group, read-only permissions). Still missing: format check, Android build, Web build. `dart.yml` (manual iOS build) is unchanged, uses `actions/checkout@v3`, and still overwrites release tag `v1.0`.                                                                                                               |
-| **P2-9**  | Tests miss the startup path                                         | **Partial**                            | Startup and retry tests exist (`test/app_bootstrap_test.dart`) and provider tests were updated. Current test count was 362 at the D3.2 baseline per `docs/finished_tasks.md`; coverage was **not** recomputed.                                                                                                                                                                                                                                                           |
-| **P2-10** | Duplicated canonical values and helpers                             | **Mitigated**                          | `InvoiceActionL10n` still carries a second copy of the stored strings, but `test/invoice_action_test.dart` now asserts the constants and list match `InvoiceAction`. **Correction to the baseline:** `lib/core/helpers/helper_date_price.dart` is not unused; `order_screen.dart` imports it (`Utils.formatDate`). The `$` prefix finding was not re-checked.                                                                                                            |
-| **P2-11** | WhatsApp sharing supports one package                               | **Partial**                            | `MainActivity.kt` now tries `com.whatsapp`, then `com.whatsapp.w4b`; the manifest `<queries>` lists both. Still open: no generic share-sheet fallback; the channel name is still hardcoded in Kotlin and Dart.                                                                                                                                                                                                                                                           |
-| **P2-12** | Dependency set nonstandard and partly unused                        | **Open**                               | `http`, `permission_handler`, `google_fonts` and `cupertino_icons` have no imports in `lib/`. `cupertino_ui: any` is still unpinned. `description` is still "A new Flutter project." `file_picker` is now used (`backup_file_picker.dart`) and is a caret range (`^13.4.1`), not the exact pin recorded in the handoff. Others (`url_launcher`, `in_app_update`, `dropdown_search`, `flutter_screenutil`, `shared_preferences_android`) were not re-counted.             |
-| **P2-13** | Firebase initialized but unused                                     | **Open**                               | `Firebase.initializeApp` still runs at startup in `lib/main.dart`, errors are only `debugPrint`ed, and `lib/firebase_options.dart` is tracked in a public repository.                                                                                                                                                                                                                                                                                                    |
-| **P2-14** | Repository and documentation hygiene                                | **Partial**                            | `docs/` now holds real design and status documents. Still open: `README.md` is the default Flutter template (title `my_hand`); no `LICENSE` or `CHANGELOG.md` in the repository root; stale branches (nine ordinary branches listed in `docs/SECURITY_REMEDIATION_STATUS.md`; PRs #1 and #2 are open); the `v1.0` tag is overwritten by `dart.yml`.                                                                                                                      |
+| ID        | Original finding                                                    | Status                                 | Evidence at HEAD                                                                                                                                                                                                                                                                                                                                                          |
+| --------- | ------------------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **P0-1**  | Invoice history destroyed on first save after cold start            | **Resolved (superseded)**              | The overwrite path was the single-blob write. The operational provider now reads and writes through `DriftInvoiceRepository` (`docs/finished_tasks.md` §14). The old `saved_invoices` key is no longer read or written by the operational provider.                                                                                                                       |
+| **P0-2**  | Release signing key and password public                             | **Mitigated (code) / Open (incident)** | `android/app/build.gradle.kts` has no debug-signing fallback and requires complete `key.properties` plus an existing keystore. Key rotation confirmation and history cleanup were not re-checked; see §4.                                                                                                                                                                 |
+| **P1-1**  | Persistence is one unversioned JSON blob, no validation or recovery | **Resolved**                           | Invoices are stored per row in Drift, so one bad record no longer blocks the whole store. `database_restore_journal_service.dart` (recent commits) adds a restore journal. Backup and restore behaviour was not re-tested.                                                                                                                                                |
+| **P1-2**  | `Invoice.fromJson` trusts input                                     | **Partial / changed**                  | `lib/features/orderscreen/data/models/invoice.dart:84` still assigns `id`, `customerName`, `totalCost`, `paid`, `rest`, dates and serial straight from dynamic JSON. Its only caller found in `lib/` is the provider's legacy `invoiceStorageReader` fallback (`invoice_provider.dart:277`). The backup-restore parsing in `invoice_backup_service.dart` was not re-read. |
+| **P1-3**  | Invalid amounts and quantities accepted                             | **Partial**                            | `calculateOutstandingBalance` still uses `Money.fromDouble(totalCost).abs()` (`invoice_provider.dart:101`). Form validators for negative weight, price and package values were not re-read. Discount input validation exists (`InvoiceDiscount.validateText`).                                                                                                            |
+| **P1-4**  | Customer identity never assigned                                    | **Open for normal use**                | `_buildInvoice` in `lib/features/orderscreen/ui/pages/order_screen.dart:154` builds the `Invoice` without `customerId`. The model field, `withCustomerId`, `assignCustomerIds` and the Settings \"Link customers\" workflow exist.                                                                                                                                        |
+| **P1-5**  | iOS target cannot ship                                              | **Open**                               | `ios/Runner/Info.plist` still has `CFBundleDisplayName` \"My Hand\" and `CFBundleName` \"my_hand\"; no `NSPhotoLibraryUsageDescription` found; the bundle ID in `project.pbxproj` is `com.example.myHand`. Orientation values were not re-checked.                                                                                                                        |
+| **P1-6**  | ~4,000 LOC of ledger code dead in production                        | **Partial / changed**                  | Ledger code is used by the customer registry, Settings, and the legacy import and review services under `lib/core/services`. It is not the payment source of truth for the UI; payment-ledger product work is a separately approved stage.                                                                                                                                |
+| **P1-7**  | No app-level initialization phase                                   | **Resolved**                           | `AppBootstrap` wraps `MyApp` and shows loading and retry states.                                                                                                                                                                                                                                                                                                          |
+| **P2-1**  | Invoice serials can collide                                         | **Open**                               | `_generateInvoiceSerial()` (`order_screen.dart:110`) is still second-precision local time with no uniqueness check.                                                                                                                                                                                                                                                       |
+| **P2-2**  | Invoice date cannot be set at creation                              | **Open (re-check)**                    | `selectedDate = DateTime.now()` at `order_screen.dart:46`; dates are stored as formatted strings. `_buildInvoice` calls `_selectDate(context)` for new invoices, but no `showDatePicker` was found under `lib/features/orderscreen`, so this needs a quick manual check.                                                                                                  |
+| **P2-3**  | Debug prints and listener leak                                      | **Mitigated**                          | The `print(...)` calls found in `customer_name.dart:31` and `utils.dart:51` are guarded by `kDebugMode`. `debugPrint('Selected Product...')` remains at `product_input_form.dart:108`. The focus listener in `customer_name.dart` was not re-verified.                                                                                                                    |
+| **P2-4**  | Non-functional settings entries                                     | **Partial**                            | Logout is wired (`confirmAndSignOut`), and Privacy and Help open screens. The Notifications tile still has an empty `onTap` (`settings_screen.dart` ~line 455).                                                                                                                                                                                                           |
+| **P2-5**  | `AD_ID` permission without ads                                      | **Open**                               | `com.google.android.gms.permission.AD_ID` is still declared in `AndroidManifest.xml` (line 3). Match this to the Play Data safety Advertising ID answer before changing it.                                                                                                                                                                                               |
+| **P2-6**  | PII unencrypted and auto-backed up                                  | **Open**                               | No `android:allowBackup`, `dataExtractionRules` or `fullBackupContent` setting in the manifest. Invoice data is now plaintext in the local SQLite database; JSON backups are plaintext.                                                                                                                                                                                   |
+| **P2-7**  | Fragile release build configuration                                 | **Resolved** (cosmetic leftover)       | The template `TODO: Specify your own unique Application ID` comment is still at `build.gradle.kts:47`.                                                                                                                                                                                                                                                                    |
+| **P2-8**  | CI does not test or build                                           | **Partial**                            | `ci.yml` now runs analyze and test, a report-only format job, and an Android debug build (Flutter 3.50.1). Still missing: a Web build. `dart.yml` (manual iOS build) was not re-checked for the `actions/checkout` version or the `v1.0` tag overwrite.                                                                                                                   |
+| **P2-9**  | Tests miss the startup path                                         | **Partial**                            | Test count was not recomputed in this review. The last CI-verified count in the docs is 665 tests at `b5b4f51`. Coverage was not recomputed.                                                                                                                                                                                                                              |
+| **P2-10** | Duplicated canonical values and helpers                             | **Not re-checked**                     | Status at the 2026-11-26 refresh was Mitigated.                                                                                                                                                                                                                                                                                                                           |
+| **P2-11** | WhatsApp sharing supports one package                               | **Not re-checked**                     | Status at the 2026-11-26 refresh was Partial (`com.whatsapp` then `com.whatsapp.w4b`; no generic share-sheet fallback).                                                                                                                                                                                                                                                   |
+| **P2-12** | Dependency set nonstandard and partly unused                        | **Open**                               | No imports in `lib/` or `test/` for `http`, `permission_handler`, `google_fonts`, `cupertino_icons`, `shared_preferences_android`. `cupertino_ui: any` is unpinned. `description` is still \"A new Flutter project.\" Check Android-side use before removing any plugin.                                                                                                  |
+| **P2-13** | Firebase initialized but unused                                     | **Resolved**                           | Firebase Authentication and Google sign-in now use it (`Firebase.initializeApp` in `lib/main.dart:30`). `lib/firebase_options.dart` stays tracked; client configuration is public by design.                                                                                                                                                                              |
+| **P2-14** | Repository and documentation hygiene                                | **Partial**                            | README and `finished_tasks.md` header were updated on 2026-12-20. Still open: no `LICENSE` or `CHANGELOG.md`; 17 non-`main` branches exist; PRs #1 and #2 are open and last updated 2026-11-25; the `v1.0` tag was not re-checked.                                                                                                                                        |
 
 ---
 
-## 3. New findings since the baseline
+## 3. Findings added since the baseline
 
-### N-1 — Planning documents lag `main`
+### N-1 — Planning documents lag `main` — **Partly resolved**
 
-`docs/DEVELOPMENT_PLAN.md` and `docs/finished_tasks.md` state baseline `271d330`. `main` has since gained: atomic and validated migrations with probe tests, the unified `BackupFilePicker`, the approved D4 schema v8 vocabularies, three approved migration policies, and invoice discounts. None of these is reflected in the "finished" list or the current-architecture section. The plan also names the Drift schema as version 7. The code has moved on: the D4 execution-journal schema v8 was added on 2026-11-26 (`e7db948`, then `e801c85` gating its creation on the v8 target), with a v7-to-v8 migration test (`test/core/database/app_database_d4_v7_v8_migration_test.dart`). An earlier draft of this audit wrongly said v8 was not in the code, because a code-search index was out of date.
+`docs/DEVELOPMENT_PLAN.md` is current to `b5b4f51`. The `docs/finished_tasks.md` header now states schema v9 and the completed cutover. Work after `b5b4f51` (the database restore journal) is not yet recorded in `finished_tasks.md`.
 
-### N-2 — Android backup picker copies customer data into the cache directory
+### N-2 — Android backup picker copies customer data into the cache directory — **Open**
 
-`MainActivity.kt` (`copyPickedFileToCache`) writes the chosen backup to `cacheDir/picked-<name>`. No cleanup was found in `MainActivity.kt`. **Not verified:** whether `BackupFilePicker` or the backup services delete the file after restore. Backups contain customer names and amounts, so a leftover copy is a privacy concern. Verify and delete after use.
+`MainActivity.kt:124` writes the chosen backup to `cacheDir/picked-<name>`. No deletion of that copy was found in the Kotlin or Dart code. Backups contain customer names and amounts. Verify and delete the copy after restore.
 
-### N-3 — Discounts add persisted fields that other documents may not cover
+### N-3 — Discount fields in the legacy mapping matrix — **Open (low priority)**
 
-The discount feature adds optional `subtotalCost` and `discount` fields to the invoice JSON (`Invoice.toJson`), written only when a discount exists. `totalCost` is the payable total. **Not verified:** whether `docs/LEGACY_INVOICE_FIELD_MAPPING_MATRIX.md` and the D4 mapping contract account for these fields. They should be confirmed before the importer mapping is finalized.
+`docs/LEGACY_INVOICE_FIELD_MAPPING_MATRIX.md` has no mention of `discount` or `subtotalCost`. The legacy import is inactive after the cutover, so this only matters if that import is ever resumed.
 
-### N-4 — Ledger concurrency tests emit Drift "multiple databases" warnings
+### N-4 — Ledger concurrency tests emit Drift \"multiple databases\" warnings — **Not re-checked**
 
-Already tracked in `docs/finished_tasks.md` ("Known follow-up"). Not reproduced here. They must be investigated, not suppressed.
+No `dontWarnAboutMultipleDatabases` suppression was found. The warnings themselves were not reproduced. Investigate; do not suppress.
 
 ---
 
 ## 4. Security status
 
-The signing-key incident remains **open**. Code-side hardening is merged (PR #5, PR #6). Still pending, in order:
+The signing-key incident status was **not** re-reviewed here; `docs/SECURITY_REMEDIATION_STATUS.md` was last reviewed 2026-11-25. Code-side hardening is in `build.gradle.kts`. Still pending per that document, in order:
 
 1. Google Play confirmation that the replacement upload key is active.
 2. A release build verified against the replacement key.
 3. A reviewed history-cleanup plan, executed only with explicit approval, preserving open-PR work.
 
-Do not rewrite history while the reset is pending. Full sequence and safety rules: `docs/SECURITY_REMEDIATION_STATUS.md` (last reviewed 2026-11-25).
+Do not rewrite history while the reset is pending.
 
 ---
 
-## 5. Data-store and migration status
+## 5. Data-store status
 
-- **Operational invoice store:** SharedPreferences key `saved_invoices` (single JSON array).
-- **Drift:** schema version 8 in code (the D4 execution-journal tables were added on 2026-11-26); holds the payment ledger, the party/customer registry, the party-review journal and the D4 journal. It is not the operational invoice store.
-- **Next steps after the v8 schema:** per `docs/DEVELOPMENT_PLAN.md`, the independently exportable snapshot and restore procedure, the occurrence-key importer, reconciliation, the Drift-backed invoice repository and the cutover. Importer, export/restore, production migration and cutover are explicitly **not** authorized yet.
-- Migration rules that constrain related work (from `docs/DEVELOPMENT_PLAN.md`): never treat duplicate legacy IDs as unique; never synthesize cash events or allocations from invoice-level `paid`/`rest`; no uncontrolled dual-write between SharedPreferences and Drift.
+- **Operational invoice store:** Drift (SQLite), schema v9, EGP seeded at two-decimal scale.
+- **SharedPreferences:** unrelated settings and product defaults only. The `saved_invoices` key is ignored.
+- **Legacy import and evidence tools:** isolated, inactive, not connected to the operational store.
+- **Restore safety:** `database_restore_journal_service.dart` and its tests were added after the cutover; not reviewed in depth here.
 
 ---
 
 ## 6. Not re-verified in this review
 
-These were not recomputed and should not be quoted as current:
-
-- Line coverage (73.6% at `fa56a7c`) and per-file coverage.
-- Test count at HEAD (362 at `271d330`) and the `flutter analyze` result at HEAD.
-- The GitHub Actions result for `16e049e`.
-- `pubspec` dependency freshness (`flutter pub outdated`).
-- Behaviour on devices (WhatsApp sharing on Android 11+, file picker on different Android versions).
-- `docs/DRIFT_MIGRATION_DESIGN.md`, the field-mapping matrix, and the two journal design documents (not read for this review).
-- The startup error and retry screen's localization (previously hardcoded English).
+- Line coverage, test count, and the `flutter analyze` result at HEAD.
+- The GitHub Actions result for `bfc75c2`.
+- Dependency freshness (`flutter pub outdated`).
+- Behaviour on devices (WhatsApp sharing, file picker across Android versions).
+- Design documents under `docs/` other than `DEVELOPMENT_PLAN.md` and `finished_tasks.md`.
+- P2-10, P2-11 and N-4 (see §2 and §3).
 
 ---
 
@@ -139,16 +123,15 @@ These were not recomputed and should not be quoted as current:
 
 This list only orders the open findings above. It authorizes nothing; schema, migration and data changes still need separate approval per `docs/DEVELOPMENT_PLAN.md`.
 
-1. **Close the signing incident** (§4), as Google's confirmation arrives.
-2. **Make the invoice store recoverable:** defensive `Invoice.fromJson` and per-record handling (P1-2, P1-1). This reduces the new startup-blocking risk. Coordinate with the D4 work, which also reads this store.
-3. **Validate amounts at the form** and remove the `.abs()` (P1-3).
-4. **Assign `customerId` at invoice creation** (P1-4), after the customer-identity policy is final.
-5. **Privacy and release hygiene:** `AD_ID`, `allowBackup`, backup cache cleanup (N-2), iOS identity, Firebase decision (P2-5, P2-6, P1-5, P2-13).
-6. **CI:** add format check and Android build (P2-8).
-7. **Housekeeping:** README, LICENSE, CHANGELOG, unused dependencies, stale branches, plan and finished-task docs (N-1, P2-12, P2-14).
+1. **Close the signing incident** (§4) as Google's confirmation arrives.
+2. **Privacy and release hygiene:** backup cache cleanup (N-2), `allowBackup` and `AD_ID` decisions aligned with the Play Data safety form (P2-5, P2-6), iOS identity if iOS is a goal (P1-5).
+3. **Invoice amounts:** remove the `.abs()` and validate negative values at the form (P1-3); harden `Invoice.fromJson` and the backup-restore parser (P1-2).
+4. **Assign `customerId` at invoice creation** (P1-4), once the customer-identity policy is final.
+5. **Small fixes:** invoice serial uniqueness and date picker (P2-1, P2-2), the empty Notifications tile (P2-4), the stray `debugPrint` (P2-3).
+6. **Housekeeping:** unused dependencies and `pubspec` description (P2-12), LICENSE and CHANGELOG, stale branches and PRs #1 and #2 (P2-14), `finished_tasks.md` for the restore journal (N-1).
 
 ---
 
 ## 8. Method
 
-Reviewed by reading `main` at `16e049e` through the GitHub repository connector: `android/app/build.gradle.kts`, `AndroidManifest.xml`, `MainActivity.kt`, `ios/Runner/Info.plist`, `pubspec.yaml`, `.github/workflows/*`, `lib/main.dart`, `invoice_provider.dart`, `invoice.dart`, `order_screen.dart`, `product_input_form.dart`, `settings_screen.dart`, `README.md`, the listed `docs/` files, the latest 30 commits, and open pull requests; plus targeted code searches for imports, `print(` and `InvoiceActionL10n`. No source files were modified.
+Reviewed from a clone of `main` at `bfc75c2` using text searches and targeted reads of `build.gradle.kts`, `AndroidManifest.xml`, `MainActivity.kt`, `ios/Runner/Info.plist`, `pubspec.yaml`, `.github/workflows/*`, `invoice.dart`, `invoice_provider.dart`, `order_screen.dart`, `settings_screen.dart`, `customer_name.dart`, `utils.dart`, `LEGACY_INVOICE_FIELD_MAPPING_MATRIX.md`, `DEVELOPMENT_PLAN.md` and `finished_tasks.md`, plus the GitHub branch and open-PR lists. No source files were modified and nothing was built or run.
