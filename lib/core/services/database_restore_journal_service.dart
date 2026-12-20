@@ -537,6 +537,57 @@ class DatabaseRestoreJournalDiscovery {
   final List<String> suspiciousArtifacts;
 }
 
+/// One transaction directory found by journal discovery without prior
+/// knowledge of its transaction ID.
+@immutable
+class DatabaseRestoreDiscoveredJournalTransaction {
+  const DatabaseRestoreDiscoveredJournalTransaction({
+    required this.transactionId,
+    required this.directory,
+    required this.discovery,
+  });
+
+  final String transactionId;
+  final Directory directory;
+  final DatabaseRestoreJournalDiscovery discovery;
+}
+
+/// Transaction directories and journal artifacts found in a parent directory.
+///
+/// Discovery is intentionally non-destructive. Callers must decide whether the
+/// reported artifacts are safe before changing any database file.
+@immutable
+class DatabaseRestoreJournalGlobalDiscovery {
+  DatabaseRestoreJournalGlobalDiscovery({
+    required List<DatabaseRestoreDiscoveredJournalTransaction> transactions,
+    required List<String> suspiciousPaths,
+    required List<String> conflictingTransactionDirectories,
+    required List<String> duplicateTransactionIds,
+    required List<String> transactionDirectoriesWithoutJournals,
+  }) : transactions = List.unmodifiable(transactions),
+       suspiciousPaths = List.unmodifiable(suspiciousPaths),
+       conflictingTransactionDirectories = List.unmodifiable(
+         conflictingTransactionDirectories,
+       ),
+       duplicateTransactionIds = List.unmodifiable(duplicateTransactionIds),
+       transactionDirectoriesWithoutJournals = List.unmodifiable(
+         transactionDirectoriesWithoutJournals,
+       );
+
+  final List<DatabaseRestoreDiscoveredJournalTransaction> transactions;
+  final List<String> suspiciousPaths;
+  final List<String> conflictingTransactionDirectories;
+  final List<String> duplicateTransactionIds;
+  final List<String> transactionDirectoriesWithoutJournals;
+
+  bool get isEmpty =>
+      transactions.isEmpty &&
+      suspiciousPaths.isEmpty &&
+      conflictingTransactionDirectories.isEmpty &&
+      duplicateTransactionIds.isEmpty &&
+      transactionDirectoriesWithoutJournals.isEmpty;
+}
+
 abstract interface class DatabaseRestoreJournalFileOperations {
   Future<List<FileSystemEntity>> list(Directory directory);
 
@@ -711,18 +762,31 @@ class DatabaseRestoreJournalService {
     final revisions = discovery.publishedRevisions;
     _throwOnConflictingRevisions(revisions);
 
-    final latest = revisions.last;
-    final fileType = await _fileOperations.type(latest.file.path);
+    return _readPublishedJournal(
+      revisions.last,
+      transactionId: transactionId,
+      expectedActiveDatabasePath: expectedActiveDatabasePath,
+      expectedTransactionDirectory: expectedTransactionDirectory,
+    );
+  }
+
+  Future<DatabaseRestoreJournal> _readPublishedJournal(
+    DatabaseRestoreJournalRevision revision, {
+    required String transactionId,
+    required String expectedActiveDatabasePath,
+    required String expectedTransactionDirectory,
+  }) async {
+    final fileType = await _fileOperations.type(revision.file.path);
     if (fileType == FileSystemEntityType.link ||
         fileType != FileSystemEntityType.file) {
       throw DatabaseRestoreJournalException(
         DatabaseRestoreJournalErrorCode.invalidPaths,
         'Published journal artifact is not a regular file: '
-        '${latest.file.path}.',
+        '${revision.file.path}.',
       );
     }
 
-    final contents = await _fileOperations.readAsString(latest.file.path);
+    final contents = await _fileOperations.readAsString(revision.file.path);
 
     final Object? decoded;
     try {
@@ -730,14 +794,14 @@ class DatabaseRestoreJournalService {
     } on FormatException catch (error) {
       throw DatabaseRestoreJournalException(
         DatabaseRestoreJournalErrorCode.corruptPublishedRevision,
-        'Published journal revision ${latest.revision} is malformed: '
+        'Published journal revision ${revision.revision} is malformed: '
         '${error.message}.',
       );
     }
 
     final journal = DatabaseRestoreJournal.fromJson(decoded);
     if (journal.transactionId != transactionId ||
-        journal.revision != latest.revision) {
+        journal.revision != revision.revision) {
       throw const DatabaseRestoreJournalException(
         DatabaseRestoreJournalErrorCode.corruptPublishedRevision,
         'Published journal filename and contents do not match.',
@@ -761,6 +825,181 @@ class DatabaseRestoreJournalService {
       );
     }
     return _discover(transactionId);
+  }
+
+  /// Finds restore transaction directories under [directory] without prior
+  /// knowledge of any transaction ID.
+  ///
+  /// Only exact staging-directory names and exact journal artifact names are
+  /// accepted. Ambiguous artifacts are reported rather than repaired.
+  Future<DatabaseRestoreJournalGlobalDiscovery> discoverGlobalTransactions({
+    required Directory directory,
+  }) async {
+    await _assertNoSymlinkComponents(directory.path);
+    final parentType = await _fileOperations.type(directory.path);
+    if (parentType == FileSystemEntityType.notFound) {
+      return DatabaseRestoreJournalGlobalDiscovery(
+        transactions: const [],
+        suspiciousPaths: const [],
+        conflictingTransactionDirectories: const [],
+        duplicateTransactionIds: const [],
+        transactionDirectoriesWithoutJournals: const [],
+      );
+    }
+    if (parentType != FileSystemEntityType.directory) {
+      throw const DatabaseRestoreJournalException(
+        DatabaseRestoreJournalErrorCode.invalidPaths,
+        'The restore journal search path is not a regular directory.',
+      );
+    }
+
+    final suspicious = <String>[];
+    final withoutJournals = <String>[];
+    final conflictingDirectories = <String>{};
+    final transactions = <DatabaseRestoreDiscoveredJournalTransaction>[];
+    final directoriesByTransaction = <String, List<String>>{};
+    final idPattern = RegExp(
+      r'^database-restore-journal-'
+      r'([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})-',
+    );
+    final directoryPattern = RegExp(r'^\.arqamy-restore-[0-9]+(?:-[0-9]+)?$');
+
+    for (final entity in await _fileOperations.list(directory)) {
+      final name = p.basename(entity.path);
+      if (!_hasTransactionPrefix(name, '.arqamy-restore-')) continue;
+      if (!directoryPattern.hasMatch(name)) {
+        suspicious.add(entity.path);
+        continue;
+      }
+      final type = await _fileOperations.type(entity.path);
+      if (type != FileSystemEntityType.directory) {
+        suspicious.add(entity.path);
+        continue;
+      }
+      await _assertNoSymlinkComponents(entity.path);
+      final transactionDirectory = Directory(entity.path);
+      final ids = <String>{};
+      for (final child in await _fileOperations.list(transactionDirectory)) {
+        final childName = p.basename(child.path);
+        if (!_hasTransactionPrefix(childName, 'database-restore-journal-')) {
+          continue;
+        }
+        final match = idPattern.firstMatch(childName);
+        final transactionId = match?.group(1);
+        if (transactionId == null || !_isValidTransactionId(transactionId)) {
+          suspicious.add(child.path);
+          continue;
+        }
+        ids.add(transactionId);
+      }
+      if (ids.isEmpty) {
+        withoutJournals.add(entity.path);
+        continue;
+      }
+      if (ids.length > 1) {
+        conflictingDirectories.add(entity.path);
+        for (final id in ids) {
+          directoriesByTransaction
+              .putIfAbsent(id, () => <String>[])
+              .add(entity.path);
+        }
+        continue;
+      }
+      final transactionId = ids.single;
+      directoriesByTransaction
+          .putIfAbsent(transactionId, () => <String>[])
+          .add(entity.path);
+      final transactionService = DatabaseRestoreJournalService(
+        transactionDirectory: transactionDirectory,
+        fileOperations: _fileOperations,
+        uuid: _uuid,
+        clock: _clock,
+      );
+      final discovery = await transactionService._discover(transactionId);
+      suspicious.addAll(discovery.suspiciousArtifacts);
+      transactions.add(
+        DatabaseRestoreDiscoveredJournalTransaction(
+          transactionId: transactionId,
+          directory: transactionDirectory,
+          discovery: discovery,
+        ),
+      );
+    }
+
+    final duplicateIds = <String>[];
+    for (final entry in directoriesByTransaction.entries) {
+      if (entry.value.length > 1) {
+        duplicateIds.add(entry.key);
+        conflictingDirectories.addAll(entry.value);
+      }
+    }
+    transactions.sort(
+      (left, right) => left.transactionId.compareTo(right.transactionId),
+    );
+    suspicious.sort();
+    withoutJournals.sort();
+    duplicateIds.sort();
+    final conflictingDirectoryList = conflictingDirectories.toList()..sort();
+    return DatabaseRestoreJournalGlobalDiscovery(
+      transactions: transactions,
+      suspiciousPaths: List.unmodifiable(suspicious),
+      conflictingTransactionDirectories: List.unmodifiable(
+        conflictingDirectoryList,
+      ),
+      duplicateTransactionIds: List.unmodifiable(duplicateIds),
+      transactionDirectoriesWithoutJournals: List.unmodifiable(withoutJournals),
+    );
+  }
+
+  /// Loads and validates every published revision of one transaction.
+  ///
+  /// Startup recovery uses this instead of only reading the latest revision so
+  /// a corrupt earlier revision can never be silently ignored.
+  Future<List<DatabaseRestoreJournal>> loadPublishedJournalHistory({
+    required String transactionId,
+    required String expectedActiveDatabasePath,
+    required String expectedTransactionDirectory,
+  }) async {
+    if (!_isValidTransactionId(transactionId)) {
+      throw const DatabaseRestoreJournalException(
+        DatabaseRestoreJournalErrorCode.invalidTransactionId,
+        'The restore journal transaction ID is invalid.',
+      );
+    }
+    _ensureExpectedDirectory(expectedTransactionDirectory);
+    final discovery = await _discover(transactionId);
+    if (discovery.suspiciousArtifacts.isNotEmpty) {
+      throw DatabaseRestoreJournalException(
+        DatabaseRestoreJournalErrorCode.suspiciousArtifacts,
+        'Suspicious restore journal artifacts were found: '
+        '${discovery.suspiciousArtifacts.join(', ')}.',
+      );
+    }
+    if (discovery.publishedRevisions.isEmpty) {
+      if (discovery.incompleteTemporaryFiles.isNotEmpty ||
+          discovery.claimFiles.isNotEmpty) {
+        throw const DatabaseRestoreJournalException(
+          DatabaseRestoreJournalErrorCode.incompletePublication,
+          'An incomplete restore journal publication exists without a '
+          'published revision.',
+        );
+      }
+      return const <DatabaseRestoreJournal>[];
+    }
+    _throwOnConflictingRevisions(discovery.publishedRevisions);
+    _throwOnRevisionGaps(discovery.publishedRevisions);
+    final history = <DatabaseRestoreJournal>[];
+    for (final revision in discovery.publishedRevisions) {
+      history.add(
+        await _readPublishedJournal(
+          revision,
+          transactionId: transactionId,
+          expectedActiveDatabasePath: expectedActiveDatabasePath,
+          expectedTransactionDirectory: expectedTransactionDirectory,
+        ),
+      );
+    }
+    return List.unmodifiable(history);
   }
 
   Future<void> validateJournal(
@@ -2615,6 +2854,18 @@ void _throwOnConflictingRevisions(
         DatabaseRestoreJournalErrorCode.conflictingRevisions,
         'More than one published journal has revision '
         '${revisions[index].revision}.',
+      );
+    }
+  }
+}
+
+void _throwOnRevisionGaps(List<DatabaseRestoreJournalRevision> revisions) {
+  for (var index = 0; index < revisions.length; index++) {
+    final expected = index + 1;
+    if (revisions[index].revision != expected) {
+      throw DatabaseRestoreJournalException(
+        DatabaseRestoreJournalErrorCode.corruptPublishedRevision,
+        'The published journal history is missing revision $expected.',
       );
     }
   }
