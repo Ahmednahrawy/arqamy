@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:arqamy/core/services/full_database_backup_service.dart';
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 /// File-system operations used by the database restore workflow.
@@ -19,6 +20,8 @@ abstract interface class DatabaseRestoreFileOperations {
   Future<void> deleteFile(String path);
 
   Future<int> fileLength(String path);
+
+  Future<bool> filesMatch(String firstPath, String secondPath);
 }
 
 /// Production implementation of [DatabaseRestoreFileOperations].
@@ -51,6 +54,25 @@ class IoDatabaseRestoreFileOperations implements DatabaseRestoreFileOperations {
 
   @override
   Future<int> fileLength(String path) => File(path).length();
+
+  @override
+  Future<bool> filesMatch(String firstPath, String secondPath) async {
+    final firstType = await FileSystemEntity.type(
+      firstPath,
+      followLinks: false,
+    );
+    final secondType = await FileSystemEntity.type(
+      secondPath,
+      followLinks: false,
+    );
+    if (firstType != FileSystemEntityType.file ||
+        secondType != FileSystemEntityType.file) {
+      return false;
+    }
+    final firstDigest = await sha256.bind(File(firstPath).openRead()).first;
+    final secondDigest = await sha256.bind(File(secondPath).openRead()).first;
+    return firstDigest == secondDigest;
+  }
 }
 
 /// Final outcome of a complete database restore attempt.

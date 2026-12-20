@@ -157,6 +157,7 @@ class DatabaseRestoreFileReplacementService {
       );
       await journalTransaction.runOperation(
         operation: DatabaseRestoreJournalOperation.createSafetyBackup,
+        mutationKind: DatabaseRestoreJournalMutationKind.create,
         sourcePath: activePath,
         destinationPath: safetyBackupPath,
         action: () async {
@@ -175,11 +176,13 @@ class DatabaseRestoreFileReplacementService {
               '${safetyVerification.failureReason ?? 'unknown verification error'}',
             );
           }
+          await journalTransaction.recordSafetyBackupVerified();
         },
       );
 
       await journalTransaction.runOperation(
         operation: DatabaseRestoreJournalOperation.stageCandidateFile,
+        mutationKind: DatabaseRestoreJournalMutationKind.copy,
         sourcePath: canonicalCandidatePath,
         destinationPath: stagedCandidatePath,
         action: () => _fileOperations.copyFile(
@@ -189,6 +192,7 @@ class DatabaseRestoreFileReplacementService {
       );
       await journalTransaction.runOperation(
         operation: DatabaseRestoreJournalOperation.stageManifestFile,
+        mutationKind: DatabaseRestoreJournalMutationKind.copy,
         sourcePath: p.setExtension(canonicalCandidatePath, '.json'),
         destinationPath: stagedManifestPath,
         action: () => _fileOperations.copyFile(
@@ -301,6 +305,7 @@ class DatabaseRestoreFileReplacementService {
         };
         await journalTransaction.runOperation(
           operation: operation,
+          mutationKind: DatabaseRestoreJournalMutationKind.rename,
           sourcePath: original,
           destinationPath: preserved,
           action: () => _fileOperations.renameFile(original, preserved),
@@ -310,6 +315,7 @@ class DatabaseRestoreFileReplacementService {
 
       await journalTransaction.runOperation(
         operation: DatabaseRestoreJournalOperation.preserveOriginalDatabase,
+        mutationKind: DatabaseRestoreJournalMutationKind.rename,
         sourcePath: activePath,
         destinationPath: rollbackPath,
         action: () => _fileOperations.renameFile(activePath, rollbackPath),
@@ -318,6 +324,7 @@ class DatabaseRestoreFileReplacementService {
       try {
         await journalTransaction.runOperation(
           operation: DatabaseRestoreJournalOperation.installCandidate,
+          mutationKind: DatabaseRestoreJournalMutationKind.rename,
           sourcePath: stagedCandidatePath,
           destinationPath: activePath,
           action: () =>
@@ -368,6 +375,7 @@ class DatabaseRestoreFileReplacementService {
   }) async {
     await journalTransaction.runOperation(
       operation: DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+      mutationKind: DatabaseRestoreJournalMutationKind.rename,
       sourcePath: rollbackPath,
       destinationPath: activePath,
       action: () => _fileOperations.renameFile(rollbackPath, activePath),
@@ -382,6 +390,7 @@ class DatabaseRestoreFileReplacementService {
       };
       await journalTransaction.runOperation(
         operation: operation,
+        mutationKind: DatabaseRestoreJournalMutationKind.rename,
         sourcePath: sidecar.$2,
         destinationPath: sidecar.$1,
         action: () => _fileOperations.renameFile(sidecar.$2, sidecar.$1),
@@ -443,6 +452,7 @@ class DatabaseRestoreFileReplacementService {
       await journalTransaction.runOperation(
         operation:
             DatabaseRestoreJournalOperation.undoOriginalSidecarPreservation,
+        mutationKind: DatabaseRestoreJournalMutationKind.rename,
         sourcePath: preserved,
         destinationPath: original,
         action: () => _fileOperations.renameFile(preserved, original),

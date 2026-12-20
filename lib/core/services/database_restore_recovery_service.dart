@@ -180,6 +180,7 @@ class DatabaseRestoreRecoveryService {
     DatabaseSession? unpublishedSession;
     await journalTransaction.runOperation(
       operation: DatabaseRestoreJournalOperation.publishRecoverySession,
+      mutationKind: DatabaseRestoreJournalMutationKind.publish,
       sourcePath: databasePath,
       destinationPath: databasePath,
       action: () async {
@@ -292,6 +293,7 @@ class DatabaseRestoreRecoveryService {
       )) {
         await journalTransaction.runOperation(
           operation: DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+          mutationKind: DatabaseRestoreJournalMutationKind.copy,
           sourcePath: preparation.rollbackDatabasePath,
           destinationPath: activePath,
           action: () => _fileOperations.copyFile(
@@ -346,6 +348,7 @@ class DatabaseRestoreRecoveryService {
         await journalTransaction.runOperation(
           operation:
               DatabaseRestoreJournalOperation.undoOriginalSidecarPreservation,
+          mutationKind: DatabaseRestoreJournalMutationKind.copy,
           sourcePath: preservedPath,
           destinationPath: destination,
           action: () => _fileOperations.copyFile(preservedPath, destination),
@@ -360,6 +363,7 @@ class DatabaseRestoreRecoveryService {
       };
       await journalTransaction.runOperation(
         operation: operation,
+        mutationKind: DatabaseRestoreJournalMutationKind.copy,
         sourcePath: preservedPath,
         destinationPath: destination,
         action: () => _fileOperations.copyFile(preservedPath, destination),
@@ -395,6 +399,7 @@ class DatabaseRestoreRecoveryService {
       };
       await journalTransaction.runOperation(
         operation: operation,
+        mutationKind: DatabaseRestoreJournalMutationKind.copy,
         sourcePath: source,
         destinationPath: target,
         action: () => _fileOperations.copyFile(source, target),
@@ -419,6 +424,7 @@ class DatabaseRestoreRecoveryService {
       };
       await journalTransaction.runOperation(
         operation: operation,
+        mutationKind: DatabaseRestoreJournalMutationKind.copy,
         sourcePath: sidecar.preservedPath,
         destinationPath: destination,
         action: () =>
@@ -460,6 +466,7 @@ class DatabaseRestoreRecoveryService {
     try {
       await journalTransaction.runOperation(
         operation: DatabaseRestoreJournalOperation.restoreSafetyBackup,
+        mutationKind: DatabaseRestoreJournalMutationKind.copy,
         sourcePath: safetyBackup.path,
         destinationPath: preparation.activeDatabasePath,
         action: () => _fileOperations.copyFile(
@@ -501,6 +508,7 @@ class DatabaseRestoreRecoveryService {
     if (await _fileOperations.exists(activePath)) {
       await journalTransaction.runOperation(
         operation: DatabaseRestoreJournalOperation.quarantineActiveDatabase,
+        mutationKind: DatabaseRestoreJournalMutationKind.rename,
         sourcePath: activePath,
         destinationPath: targetBase,
         action: () => _fileOperations.renameFile(activePath, targetBase),
@@ -518,6 +526,7 @@ class DatabaseRestoreRecoveryService {
       };
       await journalTransaction.runOperation(
         operation: operation,
+        mutationKind: DatabaseRestoreJournalMutationKind.rename,
         sourcePath: activeSidecar,
         destinationPath: '$targetBase$suffix',
         action: () =>

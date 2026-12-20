@@ -5,8 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
-const int _currentFormatVersion = 3;
-const int _previousFormatVersion = 2;
+const int _currentFormatVersion = 4;
+const int _previousFormatVersion = 3;
 const int _oldestFormatVersion = 1;
 const Object _notProvided = Object();
 
@@ -53,6 +53,19 @@ enum DatabaseRestoreJournalOperation {
   restoreShmSidecar,
   restoreSafetyBackup,
   publishRecoverySession,
+}
+
+enum DatabaseRestoreJournalMutationKind {
+  copy,
+  rename,
+  create,
+  publish,
+  unknown,
+}
+
+enum DatabaseRestoreJournalOperationResolution {
+  completed,
+  notStarted,
 }
 
 enum DatabaseRestoreJournalErrorCode {
@@ -109,17 +122,34 @@ class DatabaseRestoreJournalSidecar {
 @immutable
 class DatabaseRestoreJournalPendingOperation {
   const DatabaseRestoreJournalPendingOperation({
+    this.operationId = '',
     required this.operation,
+    this.mutationKind = DatabaseRestoreJournalMutationKind.copy,
     required this.sourcePath,
     required this.destinationPath,
   });
 
+  final String operationId;
   final DatabaseRestoreJournalOperation operation;
+  final DatabaseRestoreJournalMutationKind mutationKind;
   final String sourcePath;
   final String destinationPath;
 
+  DatabaseRestoreJournalPendingOperation copyWith({
+    String? operationId,
+    DatabaseRestoreJournalMutationKind? mutationKind,
+  }) => DatabaseRestoreJournalPendingOperation(
+    operationId: operationId ?? this.operationId,
+    operation: operation,
+    mutationKind: mutationKind ?? this.mutationKind,
+    sourcePath: sourcePath,
+    destinationPath: destinationPath,
+  );
+
   Map<String, Object?> toJson() => {
+    'operationId': operationId,
     'operation': operation.name,
+    'mutationKind': mutationKind.name,
     'sourcePath': sourcePath,
     'destinationPath': destinationPath,
   };
@@ -127,15 +157,81 @@ class DatabaseRestoreJournalPendingOperation {
   factory DatabaseRestoreJournalPendingOperation.fromJson(
     Object? value, {
     int formatVersion = _currentFormatVersion,
+    String? legacyOperationId,
   }) {
     final map = _requiredMap(value, 'pendingOperation');
     final operationName = _requiredString(map, 'operation');
+    final operation = _parseOperation(operationName, formatVersion: formatVersion);
     return DatabaseRestoreJournalPendingOperation(
-      operation: _parseOperation(operationName, formatVersion: formatVersion),
+      operationId: formatVersion >= _currentFormatVersion
+          ? _requiredString(map, 'operationId')
+          : legacyOperationId ?? _legacyOperationId(operation, map),
+      operation: operation,
+      mutationKind: formatVersion >= _currentFormatVersion
+          ? _parseMutationKind(_requiredString(map, 'mutationKind'))
+          : _legacyMutationKind(operation),
       sourcePath: _requiredString(map, 'sourcePath'),
       destinationPath: _requiredString(map, 'destinationPath'),
     );
   }
+}
+
+@immutable
+class DatabaseRestoreJournalReconciledOperation {
+  const DatabaseRestoreJournalReconciledOperation({
+    required this.operation,
+    required this.resolution,
+  });
+
+  final DatabaseRestoreJournalPendingOperation operation;
+  final DatabaseRestoreJournalOperationResolution resolution;
+
+  Map<String, Object?> toJson() => {
+    'operation': operation.toJson(),
+    'resolution': resolution.name,
+  };
+
+  factory DatabaseRestoreJournalReconciledOperation.fromJson(Object? value) {
+    final map = _requiredMap(value, 'reconciledOperation');
+    final resolutionName = _requiredString(map, 'resolution');
+    DatabaseRestoreJournalOperationResolution? resolution;
+    for (final candidate in DatabaseRestoreJournalOperationResolution.values) {
+      if (candidate.name == resolutionName) resolution = candidate;
+    }
+    if (resolution == null) {
+      throw const DatabaseRestoreJournalException(
+        DatabaseRestoreJournalErrorCode.invalidOperation,
+        'The journal contains an invalid operation resolution.',
+      );
+    }
+    return DatabaseRestoreJournalReconciledOperation(
+      operation: DatabaseRestoreJournalPendingOperation.fromJson(
+        map['operation'],
+      ),
+      resolution: resolution,
+    );
+  }
+}
+
+@immutable
+class DatabaseRestoreJournalOperationEvidence {
+  const DatabaseRestoreJournalOperationEvidence({
+    required this.sourceExists,
+    required this.destinationExists,
+    this.contentsMatch = false,
+    this.destinationManifestExists = false,
+    this.partialBackupExists = false,
+    this.partialManifestExists = false,
+    this.safetyBackupVerified = false,
+  });
+
+  final bool sourceExists;
+  final bool destinationExists;
+  final bool contentsMatch;
+  final bool destinationManifestExists;
+  final bool partialBackupExists;
+  final bool partialManifestExists;
+  final bool safetyBackupVerified;
 }
 
 @immutable
@@ -146,6 +242,7 @@ class DatabaseRestoreJournal {
     required this.activeDatabasePath,
     required this.selectedBackupPath,
     required this.safetyBackupPath,
+    required this.safetyBackupVerified,
     required this.originalRollbackDatabasePath,
     required this.transactionDirectoryPath,
     required this.stagingDirectoryPath,
@@ -156,22 +253,28 @@ class DatabaseRestoreJournal {
     required this.pendingOperation,
     required List<DatabaseRestoreJournalOperation>
     completedRestorationOperations,
+    required List<DatabaseRestoreJournalPendingOperation> completedOperations,
     required List<DatabaseRestoreJournalSidecar> candidateSidecars,
     required List<DatabaseRestoreJournalPendingOperation> unresolvedOperations,
+    required List<DatabaseRestoreJournalReconciledOperation>
+    reconciledOperations,
     required this.revision,
     required this.updatedAt,
   }) : originalSidecars = List.unmodifiable(originalSidecars),
        completedRestorationOperations = List.unmodifiable(
          completedRestorationOperations,
        ),
+       completedOperations = List.unmodifiable(completedOperations),
        candidateSidecars = List.unmodifiable(candidateSidecars),
-       unresolvedOperations = List.unmodifiable(unresolvedOperations);
+       unresolvedOperations = List.unmodifiable(unresolvedOperations),
+       reconciledOperations = List.unmodifiable(reconciledOperations);
 
   final int formatVersion;
   final String transactionId;
   final String activeDatabasePath;
   final String selectedBackupPath;
   final String? safetyBackupPath;
+  final bool safetyBackupVerified;
   final String? originalRollbackDatabasePath;
   final String transactionDirectoryPath;
   final String stagingDirectoryPath;
@@ -181,8 +284,10 @@ class DatabaseRestoreJournal {
   final DatabaseRestoreJournalPhase phase;
   final DatabaseRestoreJournalPendingOperation? pendingOperation;
   final List<DatabaseRestoreJournalOperation> completedRestorationOperations;
+  final List<DatabaseRestoreJournalPendingOperation> completedOperations;
   final List<DatabaseRestoreJournalSidecar> candidateSidecars;
   final List<DatabaseRestoreJournalPendingOperation> unresolvedOperations;
+  final List<DatabaseRestoreJournalReconciledOperation> reconciledOperations;
   final int revision;
   final DateTime updatedAt;
 
@@ -192,6 +297,7 @@ class DatabaseRestoreJournal {
     'activeDatabasePath': activeDatabasePath,
     'selectedBackupPath': selectedBackupPath,
     'safetyBackupPath': safetyBackupPath,
+    'safetyBackupVerified': safetyBackupVerified,
     'originalRollbackDatabasePath': originalRollbackDatabasePath,
     'transactionDirectoryPath': transactionDirectoryPath,
     'stagingDirectoryPath': stagingDirectoryPath,
@@ -203,10 +309,16 @@ class DatabaseRestoreJournal {
     'completedRestorationOperations': completedRestorationOperations
         .map((operation) => operation.name)
         .toList(),
+    'completedOperations': completedOperations
+        .map((operation) => operation.toJson())
+        .toList(),
     'candidateSidecars': candidateSidecars
         .map((item) => item.toJson())
         .toList(),
     'unresolvedOperations': unresolvedOperations
+        .map((operation) => operation.toJson())
+        .toList(),
+    'reconciledOperations': reconciledOperations
         .map((operation) => operation.toJson())
         .toList(),
     'revision': revision,
@@ -216,9 +328,7 @@ class DatabaseRestoreJournal {
   factory DatabaseRestoreJournal.fromJson(Object? value) {
     final map = _requiredMap(value, 'journal');
     final version = _requiredInt(map, 'formatVersion');
-    if (version != _currentFormatVersion &&
-        version != _previousFormatVersion &&
-        version != _oldestFormatVersion) {
+    if (version < _oldestFormatVersion || version > _currentFormatVersion) {
       throw DatabaseRestoreJournalException(
         DatabaseRestoreJournalErrorCode.unsupportedFormatVersion,
         'Unsupported restore journal format version: $version.',
@@ -236,24 +346,6 @@ class DatabaseRestoreJournal {
     final phaseName = _requiredString(map, 'phase');
     final sidecarsValue = _requiredList(map, 'originalSidecars');
     final pendingValue = _requiredNullableValue(map, 'pendingOperation');
-    final completedRestorationOperations = version == _oldestFormatVersion
-        ? const <DatabaseRestoreJournalOperation>[]
-        : _parseCompletedRestorationOperations(
-            _requiredList(map, 'completedRestorationOperations'),
-            formatVersion: version,
-          );
-    final candidateSidecars = version < _currentFormatVersion
-        ? const <DatabaseRestoreJournalSidecar>[]
-        : _requiredList(
-            map,
-            'candidateSidecars',
-          ).map(DatabaseRestoreJournalSidecar.fromJson).toList();
-    final unresolvedOperations = version < _currentFormatVersion
-        ? const <DatabaseRestoreJournalPendingOperation>[]
-        : _requiredList(
-            map,
-            'unresolvedOperations',
-          ).map(DatabaseRestoreJournalPendingOperation.fromJson).toList();
     final revision = _requiredInt(map, 'revision');
     if (revision < 1) {
       throw const DatabaseRestoreJournalException(
@@ -261,6 +353,56 @@ class DatabaseRestoreJournal {
         'The journal revision must be a positive integer.',
       );
     }
+    final safetyBackupPath = _requiredNullableString(map, 'safetyBackupPath');
+    final completedRestorationOperations = version == _oldestFormatVersion
+        ? const <DatabaseRestoreJournalOperation>[]
+        : _parseCompletedRestorationOperations(
+            _requiredList(map, 'completedRestorationOperations'),
+            formatVersion: version,
+          );
+    final candidateSidecars = version < _previousFormatVersion
+        ? const <DatabaseRestoreJournalSidecar>[]
+        : _requiredList(
+            map,
+            'candidateSidecars',
+          ).map(DatabaseRestoreJournalSidecar.fromJson).toList();
+    final unresolvedOperations = version < _previousFormatVersion
+        ? const <DatabaseRestoreJournalPendingOperation>[]
+        : _requiredList(map, 'unresolvedOperations')
+              .asMap()
+              .entries
+              .map(
+                (entry) => DatabaseRestoreJournalPendingOperation.fromJson(
+                  entry.value,
+                  formatVersion: version,
+                  legacyOperationId:
+                      'legacy-unresolved-$revision-${entry.key}',
+                ),
+              )
+              .toList();
+    final completedOperations = version < _currentFormatVersion
+        ? const <DatabaseRestoreJournalPendingOperation>[]
+        : _requiredList(map, 'completedOperations')
+              .map(
+                (operation) =>
+                    DatabaseRestoreJournalPendingOperation.fromJson(operation),
+              )
+              .toList();
+    final reconciledOperations = version < _currentFormatVersion
+        ? const <DatabaseRestoreJournalReconciledOperation>[]
+        : _requiredList(map, 'reconciledOperations')
+              .map(DatabaseRestoreJournalReconciledOperation.fromJson)
+              .toList();
+    final pendingOperation = pendingValue == null
+        ? null
+        : DatabaseRestoreJournalPendingOperation.fromJson(
+            pendingValue,
+            formatVersion: version,
+            legacyOperationId: 'legacy-pending-$revision',
+          );
+    final safetyBackupVerified = version == _currentFormatVersion
+        ? _requiredBool(map, 'safetyBackupVerified')
+        : safetyBackupPath != null;
 
     final updatedAtValue = _requiredString(map, 'updatedAt');
     final updatedAt = DateTime.tryParse(updatedAtValue);
@@ -276,7 +418,8 @@ class DatabaseRestoreJournal {
       transactionId: transactionId,
       activeDatabasePath: _requiredString(map, 'activeDatabasePath'),
       selectedBackupPath: _requiredString(map, 'selectedBackupPath'),
-      safetyBackupPath: _requiredNullableString(map, 'safetyBackupPath'),
+      safetyBackupPath: safetyBackupPath,
+      safetyBackupVerified: safetyBackupVerified,
       originalRollbackDatabasePath: _requiredNullableString(
         map,
         'originalRollbackDatabasePath',
@@ -292,15 +435,12 @@ class DatabaseRestoreJournal {
           .map(DatabaseRestoreJournalSidecar.fromJson)
           .toList(),
       phase: _parsePhase(phaseName, formatVersion: version),
-      pendingOperation: pendingValue == null
-          ? null
-          : DatabaseRestoreJournalPendingOperation.fromJson(
-              pendingValue,
-              formatVersion: version,
-            ),
+      pendingOperation: pendingOperation,
       completedRestorationOperations: completedRestorationOperations,
+      completedOperations: completedOperations,
       candidateSidecars: candidateSidecars,
       unresolvedOperations: unresolvedOperations,
+      reconciledOperations: reconciledOperations,
       revision: revision,
       updatedAt: updatedAt,
     );
@@ -312,6 +452,7 @@ class DatabaseRestoreJournal {
     String? activeDatabasePath,
     String? selectedBackupPath,
     Object? safetyBackupPath = _notProvided,
+    bool? safetyBackupVerified,
     Object? originalRollbackDatabasePath = _notProvided,
     String? transactionDirectoryPath,
     String? stagingDirectoryPath,
@@ -321,8 +462,10 @@ class DatabaseRestoreJournal {
     DatabaseRestoreJournalPhase? phase,
     Object? pendingOperation = _notProvided,
     List<DatabaseRestoreJournalOperation>? completedRestorationOperations,
+    List<DatabaseRestoreJournalPendingOperation>? completedOperations,
     List<DatabaseRestoreJournalSidecar>? candidateSidecars,
     List<DatabaseRestoreJournalPendingOperation>? unresolvedOperations,
+    List<DatabaseRestoreJournalReconciledOperation>? reconciledOperations,
     int? revision,
     DateTime? updatedAt,
   }) => DatabaseRestoreJournal(
@@ -333,6 +476,7 @@ class DatabaseRestoreJournal {
     safetyBackupPath: identical(safetyBackupPath, _notProvided)
         ? this.safetyBackupPath
         : safetyBackupPath as String?,
+    safetyBackupVerified: safetyBackupVerified ?? this.safetyBackupVerified,
     originalRollbackDatabasePath:
         identical(originalRollbackDatabasePath, _notProvided)
         ? this.originalRollbackDatabasePath
@@ -351,8 +495,10 @@ class DatabaseRestoreJournal {
         : pendingOperation as DatabaseRestoreJournalPendingOperation?,
     completedRestorationOperations:
         completedRestorationOperations ?? this.completedRestorationOperations,
+    completedOperations: completedOperations ?? this.completedOperations,
     candidateSidecars: candidateSidecars ?? this.candidateSidecars,
     unresolvedOperations: unresolvedOperations ?? this.unresolvedOperations,
+    reconciledOperations: reconciledOperations ?? this.reconciledOperations,
     revision: revision ?? this.revision,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -502,6 +648,7 @@ class DatabaseRestoreJournalService {
       activeDatabasePath: activeDatabasePath,
       selectedBackupPath: selectedBackupPath,
       safetyBackupPath: null,
+      safetyBackupVerified: false,
       originalRollbackDatabasePath: null,
       transactionDirectoryPath: _transactionDirectory.path,
       stagingDirectoryPath: stagingDirectoryPath,
@@ -511,8 +658,10 @@ class DatabaseRestoreJournalService {
       phase: DatabaseRestoreJournalPhase.prepared,
       pendingOperation: null,
       completedRestorationOperations: const [],
+      completedOperations: const [],
       candidateSidecars: const [],
       unresolvedOperations: const [],
+      reconciledOperations: const [],
       revision: 1,
       updatedAt: (now ?? _clock()).toUtc(),
     );
@@ -622,30 +771,23 @@ class DatabaseRestoreJournalService {
     expectedTransactionDirectory: expectedTransactionDirectory,
   );
 
-  Future<DatabaseRestoreJournal> recordSafetyBackupCreated(
-    DatabaseRestoreJournal journal,
-    String safetyBackupPath, {
+  Future<DatabaseRestoreJournal> recordSafetyBackupVerified(
+    DatabaseRestoreJournal journal, {
     DateTime? now,
   }) async {
-    if (journal.pendingOperation != null ||
-        journal.safetyBackupPath != null ||
-        journal.phase == DatabaseRestoreJournalPhase.installingCandidate ||
-        journal.phase == DatabaseRestoreJournalPhase.candidateInstalled ||
-        journal.phase == DatabaseRestoreJournalPhase.candidateValidated ||
-        journal.phase == DatabaseRestoreJournalPhase.rollingBack ||
-        journal.phase == DatabaseRestoreJournalPhase.originalRestored ||
-        journal.phase == DatabaseRestoreJournalPhase.safetyRecovery ||
-        journal.phase == DatabaseRestoreJournalPhase.safetyRestored ||
-        journal.phase == DatabaseRestoreJournalPhase.sessionPublished ||
-        journal.phase == DatabaseRestoreJournalPhase.completed ||
-        journal.phase == DatabaseRestoreJournalPhase.failed) {
+    final pending = journal.pendingOperation;
+    if (journal.safetyBackupVerified ||
+        pending?.operation != DatabaseRestoreJournalOperation.createSafetyBackup ||
+        pending?.mutationKind != DatabaseRestoreJournalMutationKind.create ||
+        pending?.destinationPath == null) {
       throw const DatabaseRestoreJournalException(
         DatabaseRestoreJournalErrorCode.invalidPhaseTransition,
-        'A safety backup cannot be recorded in the current journal state.',
+        'There is no pending safety-backup creation to verify.',
       );
     }
     final updated = journal.copyWith(
-      safetyBackupPath: safetyBackupPath,
+      safetyBackupPath: pending!.destinationPath,
+      safetyBackupVerified: true,
       revision: journal.revision + 1,
       updatedAt: (now ?? _clock()).toUtc(),
     );
@@ -674,6 +816,12 @@ class DatabaseRestoreJournalService {
         'before leaving the rollback phase.',
       );
     }
+    if (nextPhase == DatabaseRestoreJournalPhase.completed) {
+      _validateCompletionInvariant(
+        journal,
+        DatabaseRestoreJournalErrorCode.invalidPhaseTransition,
+      );
+    }
     final updated = journal.copyWith(
       phase: nextPhase,
       revision: journal.revision + 1,
@@ -688,21 +836,40 @@ class DatabaseRestoreJournalService {
     DatabaseRestoreJournalPendingOperation operation, {
     DateTime? now,
   }) async {
-    if (journal.pendingOperation != null) {
+    if (journal.pendingOperation != null ||
+        journal.unresolvedOperations.isNotEmpty) {
       throw const DatabaseRestoreJournalException(
         DatabaseRestoreJournalErrorCode.invalidPhaseTransition,
-        'A journal operation is already pending.',
+        'Resolve the current journal operation before starting another.',
       );
     }
-    final nextPhase = _phaseForPendingOperation(journal.phase, operation);
+    if (operation.mutationKind == DatabaseRestoreJournalMutationKind.unknown ||
+        !_isValidMutation(operation.operation, operation.mutationKind)) {
+      throw const DatabaseRestoreJournalException(
+        DatabaseRestoreJournalErrorCode.invalidOperation,
+        'The journal operation does not declare a valid filesystem action.',
+      );
+    }
+    final trackedOperation = operation.copyWith(
+      operationId: operation.operationId.isEmpty
+          ? _uuid.v4()
+          : operation.operationId,
+    );
+    if (_operationIdExists(journal, trackedOperation.operationId)) {
+      throw const DatabaseRestoreJournalException(
+        DatabaseRestoreJournalErrorCode.invalidOperation,
+        'The journal operation ID is already in use.',
+      );
+    }
+    final nextPhase = _phaseForPendingOperation(journal.phase, trackedOperation);
     final rollbackPath =
         operation.operation ==
             DatabaseRestoreJournalOperation.preserveOriginalDatabase
-        ? operation.destinationPath
+        ? trackedOperation.destinationPath
         : journal.originalRollbackDatabasePath;
     final updated = journal.copyWith(
       phase: nextPhase,
-      pendingOperation: operation,
+      pendingOperation: trackedOperation,
       originalRollbackDatabasePath: rollbackPath,
       revision: journal.revision + 1,
       updatedAt: (now ?? _clock()).toUtc(),
@@ -718,7 +885,10 @@ class DatabaseRestoreJournalService {
     DateTime? now,
   }) async {
     final pending = journal.pendingOperation;
-    if (pending == null) {
+    if (pending == null ||
+        journal.unresolvedOperations.any(
+          (item) => item.operationId == pending.operationId,
+        )) {
       throw const DatabaseRestoreJournalException(
         DatabaseRestoreJournalErrorCode.invalidPhaseTransition,
         'There is no pending operation to retain.',
@@ -746,13 +916,92 @@ class DatabaseRestoreJournalService {
         'The pending journal operation cannot be completed in this state.',
       );
     }
+    if (operation.operation ==
+            DatabaseRestoreJournalOperation.createSafetyBackup &&
+        (!journal.safetyBackupVerified ||
+            !_samePath(
+              journal.safetyBackupPath ?? '',
+              operation.destinationPath,
+            ))) {
+      throw const DatabaseRestoreJournalException(
+        DatabaseRestoreJournalErrorCode.invalidPhaseTransition,
+        'A safety backup must be verified before creation can be completed.',
+      );
+    }
+    final updated = _completeOperationState(
+      journal,
+      operation,
+      now: now,
+    );
+    await _persistUpdate(journal, updated);
+    return updated;
+  }
+
+  Future<DatabaseRestoreJournal> reconcileUnresolvedOperation(
+    DatabaseRestoreJournal journal, {
+    required String operationId,
+    required DatabaseRestoreJournalOperationResolution resolution,
+    required DatabaseRestoreJournalOperationEvidence evidence,
+    DateTime? now,
+  }) async {
+    final index = journal.unresolvedOperations.indexWhere(
+      (operation) => operation.operationId == operationId,
+    );
+    if (index < 0) {
+      throw const DatabaseRestoreJournalException(
+        DatabaseRestoreJournalErrorCode.invalidPhaseTransition,
+        'The unresolved operation does not exist.',
+      );
+    }
+    final operation = journal.unresolvedOperations[index];
+    _validateReconciliationEvidence(operation, resolution, evidence);
+    final unresolved = [...journal.unresolvedOperations]..removeAt(index);
+    var updated = journal.copyWith(
+      unresolvedOperations: unresolved,
+      reconciledOperations: [
+        ...journal.reconciledOperations,
+        DatabaseRestoreJournalReconciledOperation(
+          operation: operation,
+          resolution: resolution,
+        ),
+      ],
+      revision: journal.revision + 1,
+      updatedAt: (now ?? _clock()).toUtc(),
+    );
+    if (resolution == DatabaseRestoreJournalOperationResolution.completed) {
+      updated = _completeOperationState(
+        updated,
+        operation,
+        now: now,
+        incrementRevision: false,
+      );
+    }
+    await _persistUpdate(journal, updated);
+    return updated;
+  }
+
+  DatabaseRestoreJournal _completeOperationState(
+    DatabaseRestoreJournal journal,
+    DatabaseRestoreJournalPendingOperation operation, {
+    DateTime? now,
+    bool incrementRevision = true,
+  }) {
+    if (journal.completedOperations.any(
+      (completed) => completed.operationId == operation.operationId,
+    )) {
+      throw const DatabaseRestoreJournalException(
+        DatabaseRestoreJournalErrorCode.invalidOperation,
+        'The journal operation has already been completed.',
+      );
+    }
 
     var sidecars = journal.originalSidecars;
     var candidateSidecars = journal.candidateSidecars;
     var completedRestorations = journal.completedRestorationOperations;
-    String? safetyBackupPath = journal.safetyBackupPath;
     if (_isPreserveSidecar(operation.operation)) {
-      if (sidecars.any((item) => item.originalPath == operation.sourcePath)) {
+      if (sidecars.any(
+        (item) => _samePath(item.originalPath, operation.sourcePath),
+      )) {
         throw const DatabaseRestoreJournalException(
           DatabaseRestoreJournalErrorCode.invalidPaths,
           'The original sidecar is already recorded.',
@@ -770,10 +1019,11 @@ class DatabaseRestoreJournalService {
       final suffix = _sidecarSuffixForOperation(operation.operation);
       if (candidateSidecars.any(
         (item) => _samePath(item.originalPath, operation.sourcePath),
-      )) {
+      ) ||
+          suffix == null) {
         throw const DatabaseRestoreJournalException(
           DatabaseRestoreJournalErrorCode.invalidPaths,
-          'The candidate sidecar snapshot is already recorded.',
+          'The candidate sidecar snapshot is invalid or already recorded.',
         );
       }
       candidateSidecars = [
@@ -783,17 +1033,8 @@ class DatabaseRestoreJournalService {
           preservedPath: operation.destinationPath,
         ),
       ];
-      if (suffix == null) {
-        throw const DatabaseRestoreJournalException(
-          DatabaseRestoreJournalErrorCode.invalidOperation,
-          'The candidate sidecar operation is invalid.',
-        );
-      }
     }
     if (_isOriginalRestoreOperation(operation.operation)) {
-      if (!completedRestorations.contains(operation.operation)) {
-        completedRestorations = [...completedRestorations, operation.operation];
-      }
       if (_isRestoreSidecar(operation.operation) &&
           !journal.originalSidecars.any(
             (sidecar) => _sidecarRestoreMatches(operation.operation, sidecar),
@@ -803,57 +1044,84 @@ class DatabaseRestoreJournalService {
           'A sidecar restoration operation is not recorded in the journal.',
         );
       }
+      if (!completedRestorations.contains(operation.operation)) {
+        completedRestorations = [...completedRestorations, operation.operation];
+      }
     }
 
     final nextPhase = switch (operation.operation) {
-      DatabaseRestoreJournalOperation.createSafetyBackup => journal.phase,
       DatabaseRestoreJournalOperation.preserveOriginalDatabase =>
         DatabaseRestoreJournalPhase.originalPreserved,
-      DatabaseRestoreJournalOperation.stageCandidateFile ||
-      DatabaseRestoreJournalOperation.stageManifestFile ||
-      DatabaseRestoreJournalOperation.undoOriginalSidecarPreservation ||
-      DatabaseRestoreJournalOperation.preserveJournalSidecar ||
-      DatabaseRestoreJournalOperation.preserveWalSidecar ||
-      DatabaseRestoreJournalOperation.preserveShmSidecar ||
-      DatabaseRestoreJournalOperation.snapshotCandidateJournalSidecar ||
-      DatabaseRestoreJournalOperation.snapshotCandidateWalSidecar ||
-      DatabaseRestoreJournalOperation.snapshotCandidateShmSidecar ||
-      DatabaseRestoreJournalOperation.restoreCandidateJournalSidecar ||
-      DatabaseRestoreJournalOperation.restoreCandidateWalSidecar ||
-      DatabaseRestoreJournalOperation.restoreCandidateShmSidecar ||
-      DatabaseRestoreJournalOperation.quarantineActiveDatabase ||
-      DatabaseRestoreJournalOperation.quarantineJournalSidecar ||
-      DatabaseRestoreJournalOperation.quarantineWalSidecar ||
-      DatabaseRestoreJournalOperation.quarantineShmSidecar => journal.phase,
       DatabaseRestoreJournalOperation.installCandidate =>
         DatabaseRestoreJournalPhase.candidateInstalled,
       DatabaseRestoreJournalOperation.restoreOriginalDatabase =>
         DatabaseRestoreJournalPhase.rollingBack,
-      DatabaseRestoreJournalOperation.restoreJournalSidecar ||
-      DatabaseRestoreJournalOperation.restoreWalSidecar ||
-      DatabaseRestoreJournalOperation.restoreShmSidecar => journal.phase,
       DatabaseRestoreJournalOperation.restoreSafetyBackup =>
         DatabaseRestoreJournalPhase.safetyRestored,
       DatabaseRestoreJournalOperation.publishRecoverySession =>
         DatabaseRestoreJournalPhase.sessionPublished,
+      _ => journal.phase,
     };
-
-    if (operation.operation ==
-        DatabaseRestoreJournalOperation.createSafetyBackup) {
-      safetyBackupPath = operation.destinationPath;
-    }
-    final updated = journal.copyWith(
+    final pending = journal.pendingOperation?.operationId == operation.operationId
+        ? null
+        : journal.pendingOperation;
+    return journal.copyWith(
       phase: nextPhase,
-      pendingOperation: null,
+      pendingOperation: pending,
       originalSidecars: sidecars,
       completedRestorationOperations: completedRestorations,
+      completedOperations: [...journal.completedOperations, operation],
       candidateSidecars: candidateSidecars,
-      safetyBackupPath: safetyBackupPath,
-      revision: journal.revision + 1,
+      safetyBackupPath:
+          operation.operation == DatabaseRestoreJournalOperation.createSafetyBackup
+          ? operation.destinationPath
+          : journal.safetyBackupPath,
+      safetyBackupVerified:
+          operation.operation == DatabaseRestoreJournalOperation.createSafetyBackup
+          ? true
+          : journal.safetyBackupVerified,
+      revision: incrementRevision ? journal.revision + 1 : journal.revision,
       updatedAt: (now ?? _clock()).toUtc(),
     );
-    await _persistUpdate(journal, updated);
-    return updated;
+  }
+
+  void _validateReconciliationEvidence(
+    DatabaseRestoreJournalPendingOperation operation,
+    DatabaseRestoreJournalOperationResolution resolution,
+    DatabaseRestoreJournalOperationEvidence evidence,
+  ) {
+    final matched = switch (operation.mutationKind) {
+      DatabaseRestoreJournalMutationKind.copy =>
+        resolution == DatabaseRestoreJournalOperationResolution.completed
+            ? evidence.sourceExists &&
+                  evidence.destinationExists &&
+                  evidence.contentsMatch
+            : evidence.sourceExists && !evidence.destinationExists,
+      DatabaseRestoreJournalMutationKind.rename =>
+        resolution == DatabaseRestoreJournalOperationResolution.completed
+            ? !evidence.sourceExists && evidence.destinationExists
+            : evidence.sourceExists && !evidence.destinationExists,
+      DatabaseRestoreJournalMutationKind.create =>
+        resolution == DatabaseRestoreJournalOperationResolution.completed
+            ? evidence.destinationExists &&
+                  evidence.destinationManifestExists &&
+                  !evidence.partialBackupExists &&
+                  !evidence.partialManifestExists &&
+                  evidence.safetyBackupVerified
+            : !evidence.destinationExists &&
+                  !evidence.destinationManifestExists &&
+                  !evidence.partialBackupExists &&
+                  !evidence.partialManifestExists,
+      DatabaseRestoreJournalMutationKind.publish ||
+      DatabaseRestoreJournalMutationKind.unknown => false,
+    };
+    if (!matched) {
+      throw const DatabaseRestoreJournalException(
+        DatabaseRestoreJournalErrorCode.invalidPhaseTransition,
+        'Filesystem evidence does not prove the requested operation '
+        'reconciliation.',
+      );
+    }
   }
 
   Future<void> _persistUpdate(
@@ -1124,6 +1392,12 @@ class DatabaseRestoreJournalService {
         'The journal revision must be a positive integer.',
       );
     }
+    if (journal.safetyBackupVerified != (journal.safetyBackupPath != null)) {
+      throw const DatabaseRestoreJournalException(
+        DatabaseRestoreJournalErrorCode.malformedJournal,
+        'Safety-backup verification state does not match its recorded path.',
+      );
+    }
     if (journal.completedRestorationOperations.toSet().length !=
             journal.completedRestorationOperations.length ||
         journal.completedRestorationOperations.any(
@@ -1170,6 +1444,13 @@ class DatabaseRestoreJournalService {
         DatabaseRestoreJournalErrorCode.malformedJournal,
         'The original-restored phase is missing completed restoration '
         'operations.',
+      );
+    }
+    _validateOperationHistory(journal, expectedTransactionDirectory);
+    if (journal.phase == DatabaseRestoreJournalPhase.completed) {
+      _validateCompletionInvariant(
+        journal,
+        DatabaseRestoreJournalErrorCode.malformedJournal,
       );
     }
 
@@ -1316,12 +1597,150 @@ class DatabaseRestoreJournalService {
     }
   }
 
+  void _validateOperationHistory(
+    DatabaseRestoreJournal journal,
+    String expectedTransactionDirectory,
+  ) {
+    final completedIds = journal.completedOperations
+        .map((operation) => operation.operationId)
+        .toList();
+    final unresolvedIds = journal.unresolvedOperations
+        .map((operation) => operation.operationId)
+        .toList();
+    final reconciledIds = journal.reconciledOperations
+        .map((operation) => operation.operation.operationId)
+        .toList();
+    bool hasDuplicates(List<String> values) =>
+        values.any((value) => value.isEmpty) ||
+        values.toSet().length != values.length;
+    if (hasDuplicates(completedIds) ||
+        hasDuplicates(unresolvedIds) ||
+        hasDuplicates(reconciledIds) ||
+        journal.pendingOperation?.operationId.isEmpty == true ||
+        unresolvedIds.any(
+          (id) => completedIds.contains(id) || reconciledIds.contains(id),
+        ) ||
+        (journal.pendingOperation != null &&
+            (completedIds.contains(journal.pendingOperation!.operationId) ||
+                unresolvedIds.contains(
+                  journal.pendingOperation!.operationId,
+                ) ||
+                reconciledIds.contains(
+                  journal.pendingOperation!.operationId,
+                )))) {
+      throw const DatabaseRestoreJournalException(
+        DatabaseRestoreJournalErrorCode.malformedJournal,
+        'Journal operation history contains conflicting operation IDs.',
+      );
+    }
+
+    for (final operation in [
+      ...journal.completedOperations,
+      ...journal.unresolvedOperations,
+      if (journal.pendingOperation != null) journal.pendingOperation!,
+      ...journal.reconciledOperations.map((item) => item.operation),
+    ]) {
+      _validateUnresolvedOperation(
+        journal,
+        operation,
+        expectedTransactionDirectory,
+      );
+    }
+    for (final reconciled in journal.reconciledOperations) {
+      final markedCompleted = completedIds.contains(
+        reconciled.operation.operationId,
+      );
+      if (markedCompleted !=
+          (reconciled.resolution ==
+              DatabaseRestoreJournalOperationResolution.completed)) {
+        throw const DatabaseRestoreJournalException(
+          DatabaseRestoreJournalErrorCode.malformedJournal,
+          'Reconciled operation history does not match its resolution.',
+        );
+      }
+    }
+    final completedSafetyBackup = journal.completedOperations.any(
+      (operation) =>
+          operation.operation ==
+          DatabaseRestoreJournalOperation.createSafetyBackup,
+    );
+    final pendingSafetyBackup =
+        journal.pendingOperation?.operation ==
+        DatabaseRestoreJournalOperation.createSafetyBackup;
+    if (journal.safetyBackupVerified &&
+        !completedSafetyBackup &&
+        !(pendingSafetyBackup &&
+            _samePath(
+              journal.safetyBackupPath!,
+              journal.pendingOperation!.destinationPath,
+            ))) {
+      throw const DatabaseRestoreJournalException(
+        DatabaseRestoreJournalErrorCode.malformedJournal,
+        'A verified safety backup has no matching journal operation.',
+      );
+    }
+  }
+
+  void _validateCompletionInvariant(
+    DatabaseRestoreJournal journal,
+    DatabaseRestoreJournalErrorCode errorCode,
+  ) {
+    final completedSafetyBackup = journal.completedOperations.any(
+      (operation) =>
+          operation.operation ==
+              DatabaseRestoreJournalOperation.createSafetyBackup &&
+          operation.mutationKind == DatabaseRestoreJournalMutationKind.create &&
+          _samePath(
+            operation.destinationPath,
+            journal.safetyBackupPath ?? '',
+          ),
+    );
+    final publishedSession = journal.completedOperations.any(
+      (operation) =>
+          operation.operation ==
+              DatabaseRestoreJournalOperation.publishRecoverySession &&
+          operation.mutationKind == DatabaseRestoreJournalMutationKind.publish,
+    );
+    final safetyRecoveryCompleted = journal.completedOperations.any(
+      (operation) =>
+          operation.operation ==
+          DatabaseRestoreJournalOperation.restoreSafetyBackup,
+    );
+    final originalRestoreStarted = journal.completedRestorationOperations
+        .contains(DatabaseRestoreJournalOperation.restoreOriginalDatabase);
+    if ((journal.phase != DatabaseRestoreJournalPhase.sessionPublished &&
+            journal.phase != DatabaseRestoreJournalPhase.completed) ||
+        journal.pendingOperation != null ||
+        journal.unresolvedOperations.isNotEmpty ||
+        !journal.safetyBackupVerified ||
+        journal.safetyBackupPath == null ||
+        !completedSafetyBackup ||
+        !publishedSession ||
+        (originalRestoreStarted &&
+            !safetyRecoveryCompleted &&
+            !_hasCompletedOriginalRestoration(journal))) {
+      throw DatabaseRestoreJournalException(
+        errorCode,
+        'The restore transaction cannot complete while filesystem work, '
+        'safety-backup verification, or session publication is incomplete.',
+      );
+    }
+  }
+
   void _validatePendingOperation(
     DatabaseRestoreJournal journal,
     String expectedTransactionDirectory,
   ) {
     final pending = journal.pendingOperation;
     if (pending == null) return;
+    if (pending.operationId.isEmpty ||
+        (pending.mutationKind != DatabaseRestoreJournalMutationKind.unknown &&
+            !_isValidMutation(pending.operation, pending.mutationKind))) {
+      throw const DatabaseRestoreJournalException(
+        DatabaseRestoreJournalErrorCode.invalidOperation,
+        'The pending operation has invalid mutation metadata.',
+      );
+    }
     _requireAbsolutePath(pending.sourcePath);
     _requireAbsolutePath(pending.destinationPath);
 
@@ -1500,6 +1919,14 @@ class DatabaseRestoreJournalService {
   ) {
     _requireAbsolutePath(operation.sourcePath);
     _requireAbsolutePath(operation.destinationPath);
+    if (operation.operationId.isEmpty ||
+        (operation.mutationKind != DatabaseRestoreJournalMutationKind.unknown &&
+            !_isValidMutation(operation.operation, operation.mutationKind))) {
+      throw const DatabaseRestoreJournalException(
+        DatabaseRestoreJournalErrorCode.invalidOperation,
+        'The operation has invalid mutation metadata.',
+      );
+    }
     if (_isGeneratedDestination(operation.operation) &&
         !_isInside(operation.destinationPath, expectedTransactionDirectory)) {
       throw const DatabaseRestoreJournalException(
@@ -1707,6 +2134,7 @@ class DatabaseRestoreJournalTransaction {
 
   Future<void> runOperation({
     required DatabaseRestoreJournalOperation operation,
+    required DatabaseRestoreJournalMutationKind mutationKind,
     required String sourcePath,
     required String destinationPath,
     required Future<void> Function() action,
@@ -1715,6 +2143,7 @@ class DatabaseRestoreJournalTransaction {
       journal,
       DatabaseRestoreJournalPendingOperation(
         operation: operation,
+        mutationKind: mutationKind,
         sourcePath: sourcePath,
         destinationPath: destinationPath,
       ),
@@ -1726,6 +2155,23 @@ class DatabaseRestoreJournalTransaction {
   Future<void> retainPendingOperationForInspection() async {
     if (journal.pendingOperation == null) return;
     journal = await _service.retainPendingOperationForInspection(journal);
+  }
+
+  Future<void> reconcileUnresolvedOperation({
+    required String operationId,
+    required DatabaseRestoreJournalOperationResolution resolution,
+    required DatabaseRestoreJournalOperationEvidence evidence,
+  }) async {
+    journal = await _service.reconcileUnresolvedOperation(
+      journal,
+      operationId: operationId,
+      resolution: resolution,
+      evidence: evidence,
+    );
+  }
+
+  Future<void> recordSafetyBackupVerified() async {
+    journal = await _service.recordSafetyBackupVerified(journal);
   }
 
   Future<void> completePendingOperationAfterInspection() async {
@@ -1803,6 +2249,21 @@ int _requiredInt(Map<String, Object?> map, String key) {
   );
 }
 
+bool _requiredBool(Map<String, Object?> map, String key) {
+  if (!map.containsKey(key)) {
+    throw DatabaseRestoreJournalException(
+      DatabaseRestoreJournalErrorCode.missingRequiredField,
+      'The journal is missing the required "$key" field.',
+    );
+  }
+  final value = map[key];
+  if (value is bool) return value;
+  throw DatabaseRestoreJournalException(
+    DatabaseRestoreJournalErrorCode.malformedJournal,
+    'The journal "$key" field must be a boolean.',
+  );
+}
+
 List<Object?> _requiredList(Map<String, Object?> map, String key) {
   if (!map.containsKey(key)) {
     throw DatabaseRestoreJournalException(
@@ -1847,7 +2308,7 @@ DatabaseRestoreJournalPhase _parsePhase(
 }) {
   for (final phase in DatabaseRestoreJournalPhase.values) {
     if (phase.name == value) {
-      if (formatVersion < _currentFormatVersion &&
+      if (formatVersion < _previousFormatVersion &&
           phase == DatabaseRestoreJournalPhase.aborted) {
         break;
       }
@@ -1866,7 +2327,7 @@ DatabaseRestoreJournalOperation _parseOperation(
 }) {
   for (final operation in DatabaseRestoreJournalOperation.values) {
     if (operation.name == value) {
-      if (formatVersion < _currentFormatVersion &&
+      if (formatVersion < _previousFormatVersion &&
           _isFormatThreeOperation(operation)) {
         break;
       }
@@ -1893,6 +2354,103 @@ bool _isFormatThreeOperation(DatabaseRestoreJournalOperation operation) =>
     operation == DatabaseRestoreJournalOperation.quarantineWalSidecar ||
     operation == DatabaseRestoreJournalOperation.quarantineShmSidecar ||
     operation == DatabaseRestoreJournalOperation.publishRecoverySession;
+
+DatabaseRestoreJournalMutationKind _parseMutationKind(String value) {
+  for (final kind in DatabaseRestoreJournalMutationKind.values) {
+    if (kind.name == value) return kind;
+  }
+  throw DatabaseRestoreJournalException(
+    DatabaseRestoreJournalErrorCode.invalidOperation,
+    'The journal mutation kind "$value" is invalid.',
+  );
+}
+
+String _legacyOperationId(
+  DatabaseRestoreJournalOperation operation,
+  Map<String, Object?> map,
+) {
+  final source = _requiredString(map, 'sourcePath');
+  final destination = _requiredString(map, 'destinationPath');
+  final encoded = base64Url.encode(utf8.encode('$source\u0000$destination'));
+  return 'legacy-${operation.name}-$encoded';
+}
+
+DatabaseRestoreJournalMutationKind _legacyMutationKind(
+  DatabaseRestoreJournalOperation operation,
+) => switch (operation) {
+  DatabaseRestoreJournalOperation.stageCandidateFile ||
+  DatabaseRestoreJournalOperation.stageManifestFile ||
+  DatabaseRestoreJournalOperation.snapshotCandidateJournalSidecar ||
+  DatabaseRestoreJournalOperation.snapshotCandidateWalSidecar ||
+  DatabaseRestoreJournalOperation.snapshotCandidateShmSidecar ||
+  DatabaseRestoreJournalOperation.restoreCandidateJournalSidecar ||
+  DatabaseRestoreJournalOperation.restoreCandidateWalSidecar ||
+  DatabaseRestoreJournalOperation.restoreCandidateShmSidecar ||
+  DatabaseRestoreJournalOperation.restoreSafetyBackup =>
+    DatabaseRestoreJournalMutationKind.copy,
+  DatabaseRestoreJournalOperation.createSafetyBackup =>
+    DatabaseRestoreJournalMutationKind.create,
+  DatabaseRestoreJournalOperation.preserveOriginalDatabase ||
+  DatabaseRestoreJournalOperation.preserveJournalSidecar ||
+  DatabaseRestoreJournalOperation.preserveWalSidecar ||
+  DatabaseRestoreJournalOperation.preserveShmSidecar ||
+  DatabaseRestoreJournalOperation.installCandidate ||
+  DatabaseRestoreJournalOperation.quarantineActiveDatabase ||
+  DatabaseRestoreJournalOperation.quarantineJournalSidecar ||
+  DatabaseRestoreJournalOperation.quarantineWalSidecar ||
+  DatabaseRestoreJournalOperation.quarantineShmSidecar =>
+    DatabaseRestoreJournalMutationKind.rename,
+  DatabaseRestoreJournalOperation.publishRecoverySession =>
+    DatabaseRestoreJournalMutationKind.publish,
+  DatabaseRestoreJournalOperation.undoOriginalSidecarPreservation ||
+  DatabaseRestoreJournalOperation.restoreOriginalDatabase ||
+  DatabaseRestoreJournalOperation.restoreJournalSidecar ||
+  DatabaseRestoreJournalOperation.restoreWalSidecar ||
+  DatabaseRestoreJournalOperation.restoreShmSidecar =>
+    DatabaseRestoreJournalMutationKind.unknown,
+};
+
+bool _isValidMutation(
+  DatabaseRestoreJournalOperation operation,
+  DatabaseRestoreJournalMutationKind mutation,
+) {
+  final allowed = switch (operation) {
+    DatabaseRestoreJournalOperation.stageCandidateFile ||
+    DatabaseRestoreJournalOperation.stageManifestFile ||
+    DatabaseRestoreJournalOperation.snapshotCandidateJournalSidecar ||
+    DatabaseRestoreJournalOperation.snapshotCandidateWalSidecar ||
+    DatabaseRestoreJournalOperation.snapshotCandidateShmSidecar ||
+    DatabaseRestoreJournalOperation.restoreCandidateJournalSidecar ||
+    DatabaseRestoreJournalOperation.restoreCandidateWalSidecar ||
+    DatabaseRestoreJournalOperation.restoreCandidateShmSidecar ||
+    DatabaseRestoreJournalOperation.restoreSafetyBackup =>
+      {DatabaseRestoreJournalMutationKind.copy},
+    DatabaseRestoreJournalOperation.createSafetyBackup =>
+      {DatabaseRestoreJournalMutationKind.create},
+    DatabaseRestoreJournalOperation.preserveOriginalDatabase ||
+    DatabaseRestoreJournalOperation.preserveJournalSidecar ||
+    DatabaseRestoreJournalOperation.preserveWalSidecar ||
+    DatabaseRestoreJournalOperation.preserveShmSidecar ||
+    DatabaseRestoreJournalOperation.installCandidate ||
+    DatabaseRestoreJournalOperation.quarantineActiveDatabase ||
+    DatabaseRestoreJournalOperation.quarantineJournalSidecar ||
+    DatabaseRestoreJournalOperation.quarantineWalSidecar ||
+    DatabaseRestoreJournalOperation.quarantineShmSidecar =>
+      {DatabaseRestoreJournalMutationKind.rename},
+    DatabaseRestoreJournalOperation.publishRecoverySession =>
+      {DatabaseRestoreJournalMutationKind.publish},
+    DatabaseRestoreJournalOperation.undoOriginalSidecarPreservation ||
+    DatabaseRestoreJournalOperation.restoreOriginalDatabase ||
+    DatabaseRestoreJournalOperation.restoreJournalSidecar ||
+    DatabaseRestoreJournalOperation.restoreWalSidecar ||
+    DatabaseRestoreJournalOperation.restoreShmSidecar =>
+      {
+        DatabaseRestoreJournalMutationKind.copy,
+        DatabaseRestoreJournalMutationKind.rename,
+      },
+  };
+  return allowed.contains(mutation);
+}
 
 bool _isValidTransactionId(String value) => RegExp(
   r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',

@@ -187,6 +187,9 @@ class _PathResolutionFailureOperations
   Future<int> fileLength(String path) async => 0;
 
   @override
+  Future<bool> filesMatch(String firstPath, String secondPath) async => false;
+
+  @override
   Future<void> renameFile(String sourcePath, String destinationPath) async {}
 
   @override

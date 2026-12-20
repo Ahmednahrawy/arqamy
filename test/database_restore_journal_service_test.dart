@@ -133,6 +133,7 @@ void main() {
             '-shm' => DatabaseRestoreJournalOperation.preserveShmSidecar,
             _ => throw ArgumentError.value(suffix, 'suffix'),
           },
+          mutationKind: DatabaseRestoreJournalMutationKind.rename,
           sourcePath: '$activeDatabasePath$suffix',
           destinationPath: p.join(
             transactionDirectory.path,
@@ -148,6 +149,7 @@ void main() {
       journal,
       DatabaseRestoreJournalPendingOperation(
         operation: DatabaseRestoreJournalOperation.preserveOriginalDatabase,
+        mutationKind: DatabaseRestoreJournalMutationKind.rename,
         sourcePath: activeDatabasePath,
         destinationPath: rollbackPath,
       ),
@@ -168,6 +170,7 @@ void main() {
       journal,
       DatabaseRestoreJournalPendingOperation(
         operation: DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+        mutationKind: DatabaseRestoreJournalMutationKind.copy,
         sourcePath: journal.originalRollbackDatabasePath!,
         destinationPath: activeDatabasePath,
       ),
@@ -192,6 +195,7 @@ void main() {
       journal,
       DatabaseRestoreJournalPendingOperation(
         operation: operation,
+        mutationKind: DatabaseRestoreJournalMutationKind.copy,
         sourcePath: sidecar.preservedPath,
         destinationPath: sidecar.originalPath,
       ),
@@ -673,6 +677,7 @@ void main() {
       initial,
       DatabaseRestoreJournalPendingOperation(
         operation: DatabaseRestoreJournalOperation.preserveOriginalDatabase,
+        mutationKind: DatabaseRestoreJournalMutationKind.rename,
         sourcePath: activeDatabasePath,
         destinationPath: rollbackPath,
       ),
@@ -723,6 +728,7 @@ void main() {
         journal,
         DatabaseRestoreJournalPendingOperation(
           operation: DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+          mutationKind: DatabaseRestoreJournalMutationKind.copy,
           sourcePath: journal.originalRollbackDatabasePath!,
           destinationPath: activeDatabasePath,
         ),
@@ -778,6 +784,7 @@ void main() {
           current,
           DatabaseRestoreJournalPendingOperation(
             operation: operation,
+            mutationKind: DatabaseRestoreJournalMutationKind.copy,
             sourcePath: sourcePath,
             destinationPath: destinationPath,
           ),
@@ -878,6 +885,7 @@ void main() {
         journal,
         DatabaseRestoreJournalPendingOperation(
           operation: entry.value.$1,
+          mutationKind: DatabaseRestoreJournalMutationKind.rename,
           sourcePath: source,
           destinationPath: destination,
         ),

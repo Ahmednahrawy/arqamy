@@ -110,6 +110,7 @@ class FullDatabaseBackupService {
     final temporaryManifest = paths.temporaryManifest;
     final finalManifest = paths.finalManifest;
     var backupPublished = false;
+    final preserveIncompleteArtifacts = destinationFile != null;
 
     try {
       await _database.customStatement('VACUUM INTO ?', [temporaryFile.path]);
@@ -143,9 +144,11 @@ class FullDatabaseBackupService {
       await temporaryManifest.rename(finalManifest.path);
       return finalFile;
     } catch (_) {
-      await _deleteDatabaseArtifacts(temporaryFile);
-      await _deleteIfExists(temporaryManifest);
-      if (backupPublished) await _deleteDatabaseArtifacts(finalFile);
+      if (!preserveIncompleteArtifacts) {
+        await _deleteDatabaseArtifacts(temporaryFile);
+        await _deleteIfExists(temporaryManifest);
+        if (backupPublished) await _deleteDatabaseArtifacts(finalFile);
+      }
       rethrow;
     }
   }
