@@ -2,9 +2,8 @@
 
 **Repository:** `Ahmednahrawy/arqamy`  
 **Branch:** `main`  
-**Last updated:** 2026-12-04  
-**Current baseline:** D4 occurrence-aware mapper, execution-journal repository, atomic invoice importer, and verified raw-snapshot export/staging restore implemented; Drift schema version 8. Owner reports CI green for the snapshot export/restore stage.
-
+**Last updated:** 2026-12-20  
+**Current baseline:** Drift operational invoice cutover complete (§14); Drift schema version 9. The database restore journal work added after `b5b4f51` is not recorded in this file yet.
 This file records completed engineering work removed from the active roadmap. Completion means the stated scope is implemented and merged; it does not imply that adjacent roadmap work or broader production rollout is complete.
 
 ---
@@ -171,7 +170,6 @@ The following remain active roadmap items and must not be treated as finished:
 - Full current-HEAD re-audit of `docs/AUDIT.md`.
 - Investigation of Drift multiple-database warnings in concurrency tests.
 
-
 ## D4 read-only source-to-destination occurrence reconciliation
 
 Implemented on `main` in:
@@ -186,7 +184,6 @@ The returned report separates consistency from completeness: a run can be intern
 The service is read-only. It does not update run or occurrence states, append audit events, mutate SharedPreferences, write invoices/lines, synthesize cash events or allocations, or authorize production cutover. Focused tests cover unresolved ready occurrences without journal mutation, successful reconciliation after import, and detection of snapshot/destination tampering. The owner reports CI green for this stage.
 
 **Remaining:** complete evidence-bundle export, formal owner review/acceptance, Drift-backed operational invoice repository and lifecycle integration, post-cutover recovery, and separately approved cutover.
-
 
 ## 13. Drift invoice schema v8-to-v9 migration
 
@@ -203,7 +200,6 @@ Implemented on `main` in commit `3f657b9` (2026-12-06).
 - [x] Owner reports `flutter analyze`, focused database tests, and the full `flutter test` suite passed. GitHub Actions CI for commit `3f657b9` completed successfully.
 
 **Historical boundary at the v8-to-v9 schema stage:** This entry records the schema-only stage before operational cutover. It was superseded by §14, which integrates the Drift repository and provider, seeds EGP, and completes the approved direct cutover. No old saved_invoices import was performed.
-
 
 ## 14. Drift operational invoice persistence cutover
 

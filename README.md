@@ -7,7 +7,7 @@ Arqamy is a Flutter app for small-business invoicing, available in Arabic and En
 Arqamy is under active development and is published on Google Play.
 
 - **Invoices, customers, products, expenses and settings are stored on the device.** Nothing is uploaded to a server.
-- **The invoice store is being migrated** from SharedPreferences to a local Drift (SQLite) database. The migration tooling is built and tested, but the cutover has not happened. See the [development plan](docs/DEVELOPMENT_PLAN.md).
+- **Invoices are stored in a local Drift (SQLite) database.** The move from SharedPreferences is complete. The old `saved_invoices` preference is no longer read and was intentionally not imported. SharedPreferences remains in use for unrelated settings. See the [development plan](docs/DEVELOPMENT_PLAN.md).
 - **Accounts are optional.** Signing in does not yet scope any business data, and there is no cloud database or server-side authorization.
 
 ## Features
@@ -28,7 +28,7 @@ Arqamy is under active development and is published on Google Play.
 | ---------------- | ---------------------------------------------------------------- |
 | Framework        | Flutter 3.50.1 (the version CI uses)                             |
 | State management | Provider                                                         |
-| Local database   | Drift on SQLite (schema version 8)                               |
+| Local database   | Drift on SQLite (schema version 9)                               |
 | Light storage    | SharedPreferences                                                |
 | Authentication   | Firebase Authentication, Google Sign-In                          |
 | Localization     | Flutter Intl (`.arb` files in `lib/l10n`)                        |
