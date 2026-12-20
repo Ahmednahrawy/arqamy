@@ -233,6 +233,22 @@ void main() {
     expect(migrated.completedRestorationOperations, isEmpty);
   });
 
+  test('rejects a persisted v1 journal in originalRestored state', () async {
+    final initial = await createInitial();
+    final legacy = initial.toJson()
+      ..['formatVersion'] = 1
+      ..['phase'] = DatabaseRestoreJournalPhase.originalRestored.name
+      ..remove('completedRestorationOperations');
+    await (await journalFile(
+      initial.revision,
+    )).writeAsString(jsonEncode(legacy), flush: true);
+
+    await expectJournalError(
+      loadLatest(),
+      DatabaseRestoreJournalErrorCode.malformedJournal,
+    );
+  });
+
   test('distinguishes no published journal from a persisted one', () async {
     expect(await loadLatest(), isNull);
     final discovery = await service.listPublishedRevisions(
