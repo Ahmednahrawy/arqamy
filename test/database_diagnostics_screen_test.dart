@@ -838,6 +838,67 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'unexpected preparation exception fails a recovering host closed',
+    (WidgetTester tester) async {
+      final backup = createRestoreCandidate();
+      final service = serviceWithEligibleBackup(backup);
+      final replacement = _FakeRestoreReplacementService(
+        host,
+        preparationError: StateError('unexpected preparation exception'),
+      );
+      await pumpWithService(
+        tester,
+        service,
+        replacementServiceBuilder: (_) => replacement,
+      );
+
+      await _confirmRestore(tester, backup);
+
+      expect(host.state, DatabaseSessionState.failed);
+      expect(() => host.session, throwsStateError);
+      expect(
+        find.textContaining('unexpected preparation exception'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Current database state: Failed'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('unexpected recovery exception fails a recovering host closed', (
+    WidgetTester tester,
+  ) async {
+    final backup = createRestoreCandidate();
+    final service = serviceWithEligibleBackup(backup);
+    final replacement = _FakeRestoreReplacementService(host);
+    final recovery = _FakeRestoreRecoveryService(
+      host,
+      recoveryError: StateError('unexpected recovery exception'),
+    );
+    await pumpWithService(
+      tester,
+      service,
+      replacementServiceBuilder: (_) => replacement,
+      recoveryServiceBuilder: (_, _) => recovery,
+    );
+
+    await _confirmRestore(tester, backup);
+
+    expect(host.state, DatabaseSessionState.failed);
+    expect(() => host.session, throwsStateError);
+    expect(
+      find.textContaining('unexpected recovery exception'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Current database state: Failed'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('successful restore reports outcome and refreshes catalog', (
     WidgetTester tester,
   ) async {
@@ -1050,11 +1111,15 @@ DatabaseRestorePreparationResult _preparationFor(
 
 class _FakeRestoreReplacementService
     extends DatabaseRestoreFileReplacementService {
-  _FakeRestoreReplacementService(this.host, {this.preparationCompleter})
-    : super(sessionHost: host);
+  _FakeRestoreReplacementService(
+    this.host, {
+    this.preparationCompleter,
+    this.preparationError,
+  }) : super(sessionHost: host);
 
   final DatabaseSessionHost host;
   final Completer<DatabaseRestorePreparationResult>? preparationCompleter;
+  final Object? preparationError;
   int calls = 0;
 
   @override
@@ -1065,17 +1130,23 @@ class _FakeRestoreReplacementService
   }) async {
     calls++;
     await host.beginRestoreRecovery();
+    if (preparationError != null) throw preparationError!;
     return preparationCompleter?.future ?? _preparationFor(host, candidate);
   }
 }
 
 class _FakeRestoreRecoveryService extends DatabaseRestoreRecoveryService {
-  _FakeRestoreRecoveryService(this.host, {this.result, this.resultCompleter})
-    : super(sessionHost: host, backupService: host.session.backupService);
+  _FakeRestoreRecoveryService(
+    this.host, {
+    this.result,
+    this.resultCompleter,
+    this.recoveryError,
+  }) : super(sessionHost: host, backupService: host.session.backupService);
 
   final DatabaseSessionHost host;
   final DatabaseRestoreResult? result;
   final Completer<DatabaseRestoreResult>? resultCompleter;
+  final Object? recoveryError;
   int calls = 0;
 
   @override
@@ -1083,6 +1154,7 @@ class _FakeRestoreRecoveryService extends DatabaseRestoreRecoveryService {
     DatabaseRestorePreparationResult preparation,
   ) async {
     calls++;
+    if (recoveryError != null) throw recoveryError!;
     final restoreResult =
         await resultCompleter?.future ??
         result ??

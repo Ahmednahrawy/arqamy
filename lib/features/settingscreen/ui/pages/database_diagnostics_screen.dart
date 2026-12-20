@@ -372,6 +372,9 @@ class _DatabaseDiagnosticsScreenState extends State<DatabaseDiagnosticsScreen> {
           candidate: backupFile,
         );
       } catch (error) {
+        if (host.state == DatabaseSessionState.recovering) {
+          host.failRestoreRecovery();
+        }
         _setRestoreResult(
           host,
           token,
@@ -401,6 +404,9 @@ class _DatabaseDiagnosticsScreenState extends State<DatabaseDiagnosticsScreen> {
           _restoreOutcomeMessage(strings, result, backupFile),
         );
       } catch (error) {
+        if (host.state == DatabaseSessionState.recovering) {
+          host.failRestoreRecovery();
+        }
         _setRestoreResult(
           host,
           token,
