@@ -42,6 +42,7 @@
   "database_diagnostics_not_verified": "لم يتم التحقق",
   "database_diagnostics_restore_eligible": "صالح للاستعادة",
   "database_diagnostics_not_restore_eligible": "غير صالح للاستعادة",
+  "database_diagnostics_missing_backup_file": "ملف نسخة قاعدة البيانات بصيغة SQLite غير موجود.",
   "database_diagnostics_failure_reason": "سبب الفشل",
   "database_diagnostics_unknown": "غير معروف",
   "database_diagnostics_bytes": "بايت",

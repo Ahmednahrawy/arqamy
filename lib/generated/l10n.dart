@@ -420,6 +420,16 @@ class S {
     );
   }
 
+  /// `The corresponding SQLite backup file is missing.`
+  String get database_diagnostics_missing_backup_file {
+    return Intl.message(
+      'The corresponding SQLite backup file is missing.',
+      name: 'database_diagnostics_missing_backup_file',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Failure reason`
   String get database_diagnostics_failure_reason {
     return Intl.message(

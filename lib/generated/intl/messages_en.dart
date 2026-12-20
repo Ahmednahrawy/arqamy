@@ -338,6 +338,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "database_diagnostics_megabytes": MessageLookupByLibrary.simpleMessage(
       "MB",
     ),
+    "database_diagnostics_missing_backup_file":
+        MessageLookupByLibrary.simpleMessage(
+          "The corresponding SQLite backup file is missing.",
+        ),
     "database_diagnostics_not_restore_eligible":
         MessageLookupByLibrary.simpleMessage("Not restore eligible"),
     "database_diagnostics_not_verified": MessageLookupByLibrary.simpleMessage(

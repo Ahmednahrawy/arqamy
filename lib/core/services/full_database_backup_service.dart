@@ -147,10 +147,9 @@ class FullDatabaseBackupService {
 
   /// Lists SQLite backup candidates from the application backup directory.
   ///
-  /// Only completed `.sqlite` files are included. Temporary files and
-  /// manifests without a matching database file are ignored. Invalid or
-  /// incomplete backup pairs remain in the catalog with a failed verification
-  /// result so the UI can explain why they cannot be restored.
+  /// Completed `.sqlite` files and orphaned `.json` manifests are included.
+  /// Temporary files and unrelated files are ignored. Invalid or incomplete
+  /// pairs remain visible with a failed verification result.
   Future<List<DatabaseBackupCatalogEntry>> listBackups({
     Directory? sourceDirectory,
   }) async {
@@ -165,8 +164,10 @@ class FullDatabaseBackupService {
         );
     if (!await folder.exists()) return const [];
 
-    final files = await folder
-        .list(followLinks: false)
+    final entities = await folder.list(followLinks: false).toList();
+
+    final entries = <DatabaseBackupCatalogEntry>[];
+    final sqliteFiles = entities
         .where(
           (entity) =>
               entity is File &&
@@ -174,40 +175,46 @@ class FullDatabaseBackupService {
         )
         .cast<File>()
         .toList();
+    final pairedManifestPaths = sqliteFiles
+        .map((file) => _normalizeCatalogPath(manifestFileFor(file).path))
+        .toSet();
 
-    final entries = <DatabaseBackupCatalogEntry>[];
-    for (final file in files) {
+    for (final file in sqliteFiles) {
       final verification = await verifyBackup(file);
-      DateTime? createdAt;
-      int? schemaVersion;
-      int? fileSizeBytes;
-
-      final manifestFile = manifestFileFor(file);
-      if (await manifestFile.exists()) {
-        try {
-          final decoded = jsonDecode(await manifestFile.readAsString());
-          if (decoded is Map<String, dynamic>) {
-            final rawDate = decoded['created_at'];
-            if (rawDate is String) createdAt = DateTime.tryParse(rawDate);
-            final rawVersion = decoded['database_schema_version'];
-            if (rawVersion is int) schemaVersion = rawVersion;
-            final rawSize = decoded['file_size_bytes'];
-            if (rawSize is int) fileSizeBytes = rawSize;
-          }
-        } on FormatException {
-          // Keep malformed entries visible with their verification failure.
-        } on FileSystemException {
-          // The verification result contains the corresponding read failure.
-        }
-      }
-
+      final metadata = await _readCatalogManifest(manifestFileFor(file));
       entries.add(
         DatabaseBackupCatalogEntry(
           backupFile: file,
-          createdAt: createdAt,
-          databaseSchemaVersion: schemaVersion,
-          fileSizeBytes: fileSizeBytes,
+          manifestFile: manifestFileFor(file),
+          createdAt: metadata.createdAt,
+          databaseSchemaVersion: metadata.schemaVersion,
+          fileSizeBytes: metadata.fileSizeBytes,
           verification: verification,
+        ),
+      );
+    }
+
+    final orphanManifests = entities
+        .where(
+          (entity) =>
+              entity is File &&
+              p.extension(entity.path).toLowerCase() == '.json' &&
+              !pairedManifestPaths.contains(_normalizeCatalogPath(entity.path)),
+        )
+        .cast<File>();
+    for (final manifestFile in orphanManifests) {
+      if (!await _isBackupManifestCandidate(manifestFile)) continue;
+      final metadata = await _readCatalogManifest(manifestFile);
+      entries.add(
+        DatabaseBackupCatalogEntry(
+          backupFile: null,
+          manifestFile: manifestFile,
+          createdAt: metadata.createdAt,
+          databaseSchemaVersion: metadata.schemaVersion,
+          fileSizeBytes: metadata.fileSizeBytes,
+          verification: const BackupVerificationResult.failure(
+            'The corresponding SQLite backup file is missing.',
+          ),
         ),
       );
     }
@@ -221,9 +228,58 @@ class FullDatabaseBackupService {
         final byDate = rightDate.compareTo(leftDate);
         if (byDate != 0) return byDate;
       }
-      return right.backupFile.path.compareTo(left.backupFile.path);
+      return _catalogEntryPath(right).compareTo(_catalogEntryPath(left));
     });
     return List.unmodifiable(entries);
+  }
+
+  String _catalogEntryPath(DatabaseBackupCatalogEntry entry) =>
+      entry.backupFile?.path ?? entry.manifestFile.path;
+
+  String _normalizeCatalogPath(String path) {
+    final normalized = p.normalize(path);
+    return Platform.isWindows ? normalized.toLowerCase() : normalized;
+  }
+
+  Future<bool> _isBackupManifestCandidate(File file) async {
+    final stem = p.basenameWithoutExtension(file.path).toLowerCase();
+    if (stem.startsWith('arqamy-full-database-backup-')) return true;
+    try {
+      final decoded = jsonDecode(await file.readAsString());
+      if (decoded is! Map<String, dynamic>) return false;
+      return decoded.containsKey('manifest_version') ||
+          decoded.containsKey('backup_type') ||
+          decoded.containsKey('backup_id') ||
+          decoded.containsKey('database_schema_version') ||
+          decoded.containsKey('file_name');
+    } on FormatException {
+      return false;
+    } on FileSystemException {
+      return false;
+    }
+  }
+
+  Future<_CatalogManifestMetadata> _readCatalogManifest(
+    File manifestFile,
+  ) async {
+    try {
+      final decoded = jsonDecode(await manifestFile.readAsString());
+      if (decoded is Map<String, dynamic>) {
+        final rawDate = decoded['created_at'];
+        final rawVersion = decoded['database_schema_version'];
+        final rawSize = decoded['file_size_bytes'];
+        return _CatalogManifestMetadata(
+          createdAt: rawDate is String ? DateTime.tryParse(rawDate) : null,
+          schemaVersion: rawVersion is int ? rawVersion : null,
+          fileSizeBytes: rawSize is int ? rawSize : null,
+        );
+      }
+    } on FormatException {
+      // Keep malformed entries visible with their verification failure.
+    } on FileSystemException {
+      // The verification result contains the corresponding read failure.
+    }
+    return const _CatalogManifestMetadata();
   }
 
   /// Returns the manifest path associated with [backupFile].
@@ -701,19 +757,35 @@ class FullDatabaseBackupService {
 class DatabaseBackupCatalogEntry {
   const DatabaseBackupCatalogEntry({
     required this.backupFile,
+    required this.manifestFile,
     required this.createdAt,
     required this.databaseSchemaVersion,
     required this.fileSizeBytes,
     required this.verification,
   });
 
-  final File backupFile;
+  /// Null only when the catalog entry is an orphaned manifest.
+  final File? backupFile;
+  final File manifestFile;
   final DateTime? createdAt;
   final int? databaseSchemaVersion;
   final int? fileSizeBytes;
   final BackupVerificationResult verification;
 
   bool get isVerified => verification.isValid;
+  bool get isOrphanedManifest => backupFile == null;
+}
+
+class _CatalogManifestMetadata {
+  const _CatalogManifestMetadata({
+    this.createdAt,
+    this.schemaVersion,
+    this.fileSizeBytes,
+  });
+
+  final DateTime? createdAt;
+  final int? schemaVersion;
+  final int? fileSizeBytes;
 }
 
 /// Result of validating a database backup for a future restore operation.

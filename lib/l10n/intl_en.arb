@@ -40,6 +40,7 @@
   "database_diagnostics_not_verified": "Not verified",
   "database_diagnostics_restore_eligible": "Restore eligible",
   "database_diagnostics_not_restore_eligible": "Not restore eligible",
+  "database_diagnostics_missing_backup_file": "The corresponding SQLite backup file is missing.",
   "database_diagnostics_failure_reason": "Failure reason",
   "database_diagnostics_unknown": "Unknown",
   "database_diagnostics_bytes": "bytes",

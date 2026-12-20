@@ -334,6 +334,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "database_diagnostics_megabytes": MessageLookupByLibrary.simpleMessage(
       "ميجابايت",
     ),
+    "database_diagnostics_missing_backup_file":
+        MessageLookupByLibrary.simpleMessage(
+          "ملف نسخة قاعدة البيانات بصيغة SQLite غير موجود.",
+        ),
     "database_diagnostics_not_restore_eligible":
         MessageLookupByLibrary.simpleMessage("غير صالح للاستعادة"),
     "database_diagnostics_not_verified": MessageLookupByLibrary.simpleMessage(

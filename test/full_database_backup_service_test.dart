@@ -310,30 +310,61 @@ void main() {
     final entries = await service.listBackups(sourceDirectory: backupDirectory);
 
     expect(entries, hasLength(1));
-    expect(entries.single.backupFile.path, backup.path);
+    expect(entries.single.backupFile!.path, backup.path);
     expect(entries.single.createdAt, DateTime(2026, 12, 8, 3, 15, 20));
     expect(entries.single.databaseSchemaVersion, database.schemaVersion);
     expect(entries.single.fileSizeBytes, await backup.length());
     expect(entries.single.isVerified, isTrue);
   });
 
-  test('ignores partial files and manifests without a database file', () async {
-    await createBackup();
-    await File(
-      '${backupDirectory.path}${Platform.pathSeparator}unfinished.sqlite.partial',
-    ).writeAsString('partial');
-    await File(
-      '${backupDirectory.path}${Platform.pathSeparator}orphan.json',
-    ).writeAsString('{}');
-    await File(
-      '${backupDirectory.path}${Platform.pathSeparator}notes.txt',
-    ).writeAsString('not a backup');
+  test(
+    'lists orphaned manifests and ignores partial and unrelated files',
+    () async {
+      await createBackup();
+      await File(
+        '${backupDirectory.path}${Platform.pathSeparator}unfinished.sqlite.partial',
+      ).writeAsString('partial');
+      final orphanManifest = File(
+        '${backupDirectory.path}${Platform.pathSeparator}orphan.json',
+      );
+      await orphanManifest.writeAsString(
+        jsonEncode({
+          'created_at': '2026-12-09T03:15:20.000',
+          'database_schema_version': 9,
+          'file_size_bytes': 123,
+        }),
+      );
+      await File(
+        '${backupDirectory.path}${Platform.pathSeparator}notes.txt',
+      ).writeAsString('not a backup');
+      await File(
+        '${backupDirectory.path}${Platform.pathSeparator}notes.json',
+      ).writeAsString('{}');
 
-    final entries = await service.listBackups(sourceDirectory: backupDirectory);
+      final entries = await service.listBackups(
+        sourceDirectory: backupDirectory,
+      );
 
-    expect(entries, hasLength(1));
-    expect(entries.single.isVerified, isTrue);
-  });
+      expect(entries, hasLength(2));
+      final pairedEntry = entries.singleWhere(
+        (entry) => entry.backupFile != null,
+      );
+      final orphanEntry = entries.singleWhere(
+        (entry) => entry.backupFile == null,
+      );
+      expect(pairedEntry.isVerified, isTrue);
+      expect(orphanEntry.isOrphanedManifest, isTrue);
+      expect(orphanEntry.manifestFile.path, orphanManifest.path);
+      expect(orphanEntry.createdAt, DateTime(2026, 12, 9, 3, 15, 20));
+      expect(orphanEntry.databaseSchemaVersion, 9);
+      expect(orphanEntry.fileSizeBytes, 123);
+      expect(orphanEntry.isVerified, isFalse);
+      expect(
+        orphanEntry.verification.failureReason,
+        contains('corresponding SQLite backup file is missing'),
+      );
+    },
+  );
 
   test(
     'keeps incomplete backup pairs visible as unverifiable candidates',
@@ -349,7 +380,7 @@ void main() {
       );
 
       expect(entries, hasLength(1));
-      expect(entries.single.backupFile.path, incomplete.path);
+      expect(entries.single.backupFile!.path, incomplete.path);
       expect(entries.single.isVerified, isFalse);
       expect(entries.single.verification.failureReason, contains('manifest'));
     },
@@ -370,6 +401,42 @@ void main() {
     },
   );
 
+  test(
+    'orders timestamp-less entries deterministically and keeps malformed orphan manifests',
+    () async {
+      await backupDirectory.create(recursive: true);
+      final firstBackup = File(
+        '${backupDirectory.path}${Platform.pathSeparator}a.sqlite',
+      );
+      final secondBackup = File(
+        '${backupDirectory.path}${Platform.pathSeparator}z.sqlite',
+      );
+      final malformedOrphan = File(
+        '${backupDirectory.path}${Platform.pathSeparator}'
+        'arqamy-full-database-backup-20261209-031520.json',
+      );
+      await firstBackup.writeAsBytes([1]);
+      await secondBackup.writeAsBytes([2]);
+      await malformedOrphan.writeAsString('{invalid');
+
+      final entries = await service.listBackups(
+        sourceDirectory: backupDirectory,
+      );
+
+      expect(entries, hasLength(3));
+      expect(entries.map((entry) => entry.createdAt), everyElement(isNull));
+      expect(entries.first.backupFile!.path, secondBackup.path);
+      expect(entries[1].backupFile, isNull);
+      expect(entries[1].manifestFile.path, malformedOrphan.path);
+      expect(entries[1].isVerified, isFalse);
+      expect(
+        entries[1].verification.failureReason,
+        contains('corresponding SQLite backup file is missing'),
+      );
+      expect(entries.last.backupFile!.path, firstBackup.path);
+    },
+  );
+
   test('orders backup catalog newest first', () async {
     final older = await service.createBackup(
       destinationDirectory: backupDirectory,
@@ -383,8 +450,8 @@ void main() {
     final entries = await service.listBackups(sourceDirectory: backupDirectory);
 
     expect(entries, hasLength(2));
-    expect(entries.first.backupFile.path, newer.path);
-    expect(entries.last.backupFile.path, older.path);
+    expect(entries.first.backupFile!.path, newer.path);
+    expect(entries.last.backupFile!.path, older.path);
   });
 
   test('accepts a verified schema-compatible restore candidate', () async {

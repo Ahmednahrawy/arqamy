@@ -34,7 +34,9 @@ class _DatabaseDiagnosticsScreenState extends State<DatabaseDiagnosticsScreen> {
   _restoreEligibility = {};
   bool _catalogLoading = false;
   bool _creatingBackup = false;
+  int _creationToken = 0;
   int _catalogLoadToken = 0;
+  int? _resolvedGeneration;
   _BackupSuccessDetails? _successDetails;
   String? _creationError;
 
@@ -44,9 +46,24 @@ class _DatabaseDiagnosticsScreenState extends State<DatabaseDiagnosticsScreen> {
     final host = context.read<DatabaseSessionHost>();
     if (identical(_host, host)) return;
     _host?.removeListener(_handleHostChanged);
+    _catalogLoadToken++;
     _host = host;
+    _catalogEntries = const <DatabaseBackupCatalogEntry>[];
+    _restoreEligibility.clear();
+    _catalogLoading = false;
+    _successDetails = null;
+    _creationError = null;
     _host!.addListener(_handleHostChanged);
-    _resolveBackupService();
+    if (host.state == DatabaseSessionState.ready) {
+      _resolveBackupService();
+      unawaited(_loadCatalog());
+    } else {
+      _backupService = null;
+      _resolvedGeneration = null;
+      _catalogEntries = const <DatabaseBackupCatalogEntry>[];
+      _restoreEligibility.clear();
+      _catalogLoading = false;
+    }
   }
 
   @override
@@ -57,33 +74,36 @@ class _DatabaseDiagnosticsScreenState extends State<DatabaseDiagnosticsScreen> {
   }
 
   void _handleHostChanged() {
-    if (!mounted) return;
+    final host = _host;
+    if (!mounted || host == null) return;
+    if (host.state != DatabaseSessionState.ready) {
+      _catalogLoadToken++;
+      setState(() {
+        _backupService = null;
+        _catalogLoading = false;
+      });
+      return;
+    }
+
+    final previousGeneration = _resolvedGeneration;
+    final serviceWasUnavailable = _backupService == null;
     setState(() {
       _resolveBackupService();
-      if (_host?.state != DatabaseSessionState.ready) {
-        _creatingBackup = false;
-        _catalogLoading = false;
-        _catalogLoadToken++;
-      }
     });
+    if (serviceWasUnavailable || previousGeneration != host.generation) {
+      unawaited(_loadCatalog());
+    }
   }
 
   void _resolveBackupService() {
     final host = _host;
-    if (host == null) return;
+    if (host == null || host.state != DatabaseSessionState.ready) return;
     if (widget.backupService != null) {
       _backupService = widget.backupService;
-    } else if (host.state == DatabaseSessionState.ready) {
-      _backupService = host.session.backupService;
     } else {
-      _backupService = null;
+      _backupService = host.session.backupService;
     }
-
-    if (host.state == DatabaseSessionState.ready &&
-        !_catalogLoading &&
-        _catalogEntries.isEmpty) {
-      unawaited(_loadCatalog());
-    }
+    _resolvedGeneration = host.generation;
   }
 
   Future<void> _loadCatalog() async {
@@ -108,9 +128,19 @@ class _DatabaseDiagnosticsScreenState extends State<DatabaseDiagnosticsScreen> {
       );
       final eligibility = <String, DatabaseRestoreCandidateValidationResult>{};
       for (final entry in entries) {
-        if (!entry.isVerified) continue;
-        final result = await service.validateRestoreCandidate(entry.backupFile);
-        eligibility[entry.backupFile.path] = result;
+        final backupFile = entry.backupFile;
+        if (!entry.isVerified || backupFile == null) continue;
+        final DatabaseRestoreCandidateValidationResult result;
+        try {
+          result = await service.validateRestoreCandidate(backupFile);
+        } catch (error) {
+          eligibility[backupFile.path] =
+              DatabaseRestoreCandidateValidationResult.failure(
+                'Could not validate backup: $error',
+              );
+          continue;
+        }
+        eligibility[backupFile.path] = result;
       }
 
       if (!mounted ||
@@ -130,7 +160,9 @@ class _DatabaseDiagnosticsScreenState extends State<DatabaseDiagnosticsScreen> {
             final byDate = rightDate.compareTo(leftDate);
             if (byDate != 0) return byDate;
           }
-          return right.backupFile.path.compareTo(left.backupFile.path);
+          final leftPath = left.backupFile?.path ?? left.manifestFile.path;
+          final rightPath = right.backupFile?.path ?? right.manifestFile.path;
+          return rightPath.compareTo(leftPath);
         });
         _catalogEntries = List.unmodifiable(sortedEntries);
         _restoreEligibility
@@ -146,8 +178,6 @@ class _DatabaseDiagnosticsScreenState extends State<DatabaseDiagnosticsScreen> {
         return;
       }
       setState(() {
-        _catalogEntries = const <DatabaseBackupCatalogEntry>[];
-        _restoreEligibility.clear();
         _catalogLoading = false;
         _creationError = 'Could not load backup catalog: $error';
       });
@@ -166,6 +196,7 @@ class _DatabaseDiagnosticsScreenState extends State<DatabaseDiagnosticsScreen> {
       return;
     }
 
+    final creationToken = ++_creationToken;
     final stopwatch = Stopwatch()..start();
     setState(() {
       _creatingBackup = true;
@@ -175,31 +206,39 @@ class _DatabaseDiagnosticsScreenState extends State<DatabaseDiagnosticsScreen> {
 
     try {
       final file = await host.coordinator.run(() => service.createBackup());
-      stopwatch.stop();
       final fileSize = await file.length();
-      if (!mounted ||
-          !identical(_host, host) ||
-          host.state != DatabaseSessionState.ready) {
-        return;
+      if (mounted &&
+          identical(_host, host) &&
+          creationToken == _creationToken) {
+        setState(() {
+          _successDetails = _BackupSuccessDetails(
+            file: file,
+            manifestFile: FullDatabaseBackupService.manifestFileFor(file),
+            fileSizeBytes: fileSize,
+            duration: stopwatch.elapsed,
+          );
+        });
       }
 
-      setState(() {
-        _creatingBackup = false;
-        _successDetails = _BackupSuccessDetails(
-          file: file,
-          manifestFile: FullDatabaseBackupService.manifestFileFor(file),
-          fileSizeBytes: fileSize,
-          duration: stopwatch.elapsed,
-        );
-      });
-      await _loadCatalog();
+      if (mounted &&
+          identical(_host, host) &&
+          host.state == DatabaseSessionState.ready) {
+        await _loadCatalog();
+      }
     } catch (error) {
+      if (mounted &&
+          identical(_host, host) &&
+          creationToken == _creationToken) {
+        setState(() {
+          _creationError = 'Database backup failed: $error';
+        });
+      }
+    } finally {
       stopwatch.stop();
-      if (!mounted || !identical(_host, host)) return;
-      setState(() {
+      if (creationToken == _creationToken) {
         _creatingBackup = false;
-        _creationError = 'Database backup failed: $error';
-      });
+        if (mounted) setState(() {});
+      }
     }
   }
 
@@ -267,6 +306,7 @@ class _DatabaseDiagnosticsScreenState extends State<DatabaseDiagnosticsScreen> {
       builder: (context, _) {
         final strings = S.of(context);
         final coordinator = host.coordinator;
+        final isCreatingBackup = _creatingBackup;
         return Scaffold(
           appBar: ArqamyAppBar(
             title: strings.database_diagnostics_title,
@@ -310,10 +350,10 @@ class _DatabaseDiagnosticsScreenState extends State<DatabaseDiagnosticsScreen> {
                       onPressed:
                           host.state == DatabaseSessionState.ready &&
                               coordinator.isAcceptingOperations &&
-                              !_creatingBackup
+                              !isCreatingBackup
                           ? _createBackup
                           : null,
-                      icon: _creatingBackup
+                      icon: isCreatingBackup
                           ? const SizedBox(
                               width: 18,
                               height: 18,
@@ -321,7 +361,7 @@ class _DatabaseDiagnosticsScreenState extends State<DatabaseDiagnosticsScreen> {
                             )
                           : const Icon(Icons.backup_outlined),
                       label: Text(
-                        _creatingBackup
+                        isCreatingBackup
                             ? strings.database_diagnostics_creating_backup
                             : strings.database_diagnostics_create_backup,
                       ),
@@ -409,14 +449,21 @@ class _DatabaseDiagnosticsScreenState extends State<DatabaseDiagnosticsScreen> {
                   Builder(
                     builder: (context) {
                       final verification = entry.verification;
-                      final eligibility =
-                          _restoreEligibility[entry.backupFile.path];
+                      final backupFile = entry.backupFile;
+                      final eligibility = backupFile == null
+                          ? null
+                          : _restoreEligibility[backupFile.path];
                       final isRestoreEligible = eligibility?.isValid ?? false;
                       final restoreFailure =
                           eligibility?.failureReason ??
                           (!entry.isVerified
                               ? verification.failureReason
                               : null);
+                      final failureReason = entry.isOrphanedManifest
+                          ? strings.database_diagnostics_missing_backup_file
+                          : restoreFailure ??
+                                verification.failureReason ??
+                                strings.database_diagnostics_unknown;
                       final sizeBytes =
                           entry.fileSizeBytes ??
                           verification.fileSizeBytes ??
@@ -432,7 +479,7 @@ class _DatabaseDiagnosticsScreenState extends State<DatabaseDiagnosticsScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               SelectableText(
-                                _filename(entry.backupFile),
+                                _filename(backupFile ?? entry.manifestFile),
                                 style: Theme.of(context).textTheme.titleSmall,
                               ),
                               const SizedBox(height: 6),
@@ -471,7 +518,7 @@ class _DatabaseDiagnosticsScreenState extends State<DatabaseDiagnosticsScreen> {
                               if (!entry.isVerified || !isRestoreEligible)
                                 Text(
                                   '${strings.database_diagnostics_failure_reason}: '
-                                  '${restoreFailure ?? verification.failureReason ?? strings.database_diagnostics_unknown}',
+                                  '$failureReason',
                                 ),
                             ],
                           ),
