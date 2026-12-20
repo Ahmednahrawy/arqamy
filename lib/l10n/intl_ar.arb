@@ -43,6 +43,67 @@
   "database_diagnostics_restore_eligible": "صالح للاستعادة",
   "database_diagnostics_not_restore_eligible": "غير صالح للاستعادة",
   "database_diagnostics_missing_backup_file": "ملف نسخة قاعدة البيانات بصيغة SQLite غير موجود.",
+  "database_diagnostics_restore_action": "استعادة",
+  "database_diagnostics_restore_dialog_title": "استعادة نسخة قاعدة البيانات؟",
+  "database_diagnostics_restore_dialog_message": "هل تريد استعادة {filename}؟ سيتم استبدال قاعدة البيانات النشطة.",
+  "@database_diagnostics_restore_dialog_message": {
+    "placeholders": {
+      "filename": {}
+    }
+  },
+  "database_diagnostics_restore_safety_backup_note": "سيتم إنشاء نسخة أمان قبل استبدال قاعدة البيانات النشطة.",
+  "database_diagnostics_restoring": "جارٍ استعادة {filename}...",
+  "@database_diagnostics_restoring": {
+    "placeholders": {
+      "filename": {}
+    }
+  },
+  "database_diagnostics_restore_succeeded": "تمت استعادة النسخة {filename} بنجاح.",
+  "@database_diagnostics_restore_succeeded": {
+    "placeholders": {
+      "filename": {}
+    }
+  },
+  "database_diagnostics_restore_rolled_back": "تعذرت استعادة {filename}. تمت استعادة قاعدة البيانات الأصلية. سبب الفشل: {reason}",
+  "@database_diagnostics_restore_rolled_back": {
+    "placeholders": {
+      "filename": {},
+      "reason": {}
+    }
+  },
+  "database_diagnostics_restore_recovered_from_safety_backup": "تعذرت استعادة {filename} وفشلت استعادة قاعدة البيانات الأصلية. تمت استعادة نسخة الأمان التي تم التحقق منها. فشل الاستعادة: {failureReason}. فشل استعادة الأصل: {rollbackFailureReason}",
+  "@database_diagnostics_restore_recovered_from_safety_backup": {
+    "placeholders": {
+      "filename": {},
+      "failureReason": {},
+      "rollbackFailureReason": {}
+    }
+  },
+  "database_diagnostics_restore_recovery_failed": "فشلت استعادة قاعدة البيانات من {filename}. لا يزال الوصول العادي إلى قاعدة البيانات محظورًا. فشل النسخة المحددة: {failureReason}. فشل استعادة الأصل: {rollbackFailureReason}. فشل نسخة الأمان: {safetyBackupFailureReason}",
+  "@database_diagnostics_restore_recovery_failed": {
+    "placeholders": {
+      "filename": {},
+      "failureReason": {},
+      "rollbackFailureReason": {},
+      "safetyBackupFailureReason": {}
+    }
+  },
+  "database_diagnostics_restore_preparation_failed": "تعذر تجهيز استعادة {filename}: {error}. حالة قاعدة البيانات الحالية: {state}.",
+  "@database_diagnostics_restore_preparation_failed": {
+    "placeholders": {
+      "filename": {},
+      "error": {},
+      "state": {}
+    }
+  },
+  "database_diagnostics_restore_recovery_exception": "فشلت عملية استعادة {filename} بشكل غير متوقع: {error}. حالة قاعدة البيانات الحالية: {state}.",
+  "@database_diagnostics_restore_recovery_exception": {
+    "placeholders": {
+      "filename": {},
+      "error": {},
+      "state": {}
+    }
+  },
   "database_diagnostics_failure_reason": "سبب الفشل",
   "database_diagnostics_unknown": "غير معروف",
   "database_diagnostics_bytes": "بايت",
@@ -402,6 +463,13 @@
   "auth_email_invalid": "أدخل بريدًا إلكترونيًا صالحًا",
   "auth_password_required": "أدخل كلمة المرور",
   "auth_password_too_short": "يجب ألا تقل كلمة المرور عن {count} أحرف",
+  "@auth_password_too_short": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "auth_confirm_password_required": "أكّد كلمة المرور",
   "auth_passwords_do_not_match": "كلمتا المرور غير متطابقتين",
   "auth_error_wrong_credentials": "البريد الإلكتروني أو كلمة المرور غير صحيحة",

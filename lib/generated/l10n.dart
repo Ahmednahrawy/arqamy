@@ -430,6 +430,141 @@ class S {
     );
   }
 
+  /// `Restore`
+  String get database_diagnostics_restore_action {
+    return Intl.message(
+      'Restore',
+      name: 'database_diagnostics_restore_action',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Restore database backup?`
+  String get database_diagnostics_restore_dialog_title {
+    return Intl.message(
+      'Restore database backup?',
+      name: 'database_diagnostics_restore_dialog_title',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Restore {filename}? The active database will be replaced.`
+  String database_diagnostics_restore_dialog_message(Object filename) {
+    return Intl.message(
+      'Restore $filename? The active database will be replaced.',
+      name: 'database_diagnostics_restore_dialog_message',
+      desc: '',
+      args: [filename],
+    );
+  }
+
+  /// `A safety backup is created before the active database is replaced.`
+  String get database_diagnostics_restore_safety_backup_note {
+    return Intl.message(
+      'A safety backup is created before the active database is replaced.',
+      name: 'database_diagnostics_restore_safety_backup_note',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Restoring {filename}...`
+  String database_diagnostics_restoring(Object filename) {
+    return Intl.message(
+      'Restoring $filename...',
+      name: 'database_diagnostics_restoring',
+      desc: '',
+      args: [filename],
+    );
+  }
+
+  /// `Backup {filename} was restored successfully.`
+  String database_diagnostics_restore_succeeded(Object filename) {
+    return Intl.message(
+      'Backup $filename was restored successfully.',
+      name: 'database_diagnostics_restore_succeeded',
+      desc: '',
+      args: [filename],
+    );
+  }
+
+  /// `Could not restore {filename}. The original database was recovered. Failure: {reason}`
+  String database_diagnostics_restore_rolled_back(
+    Object filename,
+    Object reason,
+  ) {
+    return Intl.message(
+      'Could not restore $filename. The original database was recovered. Failure: $reason',
+      name: 'database_diagnostics_restore_rolled_back',
+      desc: '',
+      args: [filename, reason],
+    );
+  }
+
+  /// `Could not restore {filename}, and original recovery failed. The verified safety backup was recovered. Restore failure: {failureReason}. Original recovery failure: {rollbackFailureReason}`
+  String database_diagnostics_restore_recovered_from_safety_backup(
+    Object filename,
+    Object failureReason,
+    Object rollbackFailureReason,
+  ) {
+    return Intl.message(
+      'Could not restore $filename, and original recovery failed. The verified safety backup was recovered. Restore failure: $failureReason. Original recovery failure: $rollbackFailureReason',
+      name: 'database_diagnostics_restore_recovered_from_safety_backup',
+      desc: '',
+      args: [filename, failureReason, rollbackFailureReason],
+    );
+  }
+
+  /// `Restore recovery for {filename} failed. Normal database access remains blocked. Candidate failure: {failureReason}. Original recovery failure: {rollbackFailureReason}. Safety backup failure: {safetyBackupFailureReason}`
+  String database_diagnostics_restore_recovery_failed(
+    Object filename,
+    Object failureReason,
+    Object rollbackFailureReason,
+    Object safetyBackupFailureReason,
+  ) {
+    return Intl.message(
+      'Restore recovery for $filename failed. Normal database access remains blocked. Candidate failure: $failureReason. Original recovery failure: $rollbackFailureReason. Safety backup failure: $safetyBackupFailureReason',
+      name: 'database_diagnostics_restore_recovery_failed',
+      desc: '',
+      args: [
+        filename,
+        failureReason,
+        rollbackFailureReason,
+        safetyBackupFailureReason,
+      ],
+    );
+  }
+
+  /// `Could not prepare restore of {filename}: {error}. Current database state: {state}.`
+  String database_diagnostics_restore_preparation_failed(
+    Object filename,
+    Object error,
+    Object state,
+  ) {
+    return Intl.message(
+      'Could not prepare restore of $filename: $error. Current database state: $state.',
+      name: 'database_diagnostics_restore_preparation_failed',
+      desc: '',
+      args: [filename, error, state],
+    );
+  }
+
+  /// `Restore recovery for {filename} failed unexpectedly: {error}. Current database state: {state}.`
+  String database_diagnostics_restore_recovery_exception(
+    Object filename,
+    Object error,
+    Object state,
+  ) {
+    return Intl.message(
+      'Restore recovery for $filename failed unexpectedly: $error. Current database state: $state.',
+      name: 'database_diagnostics_restore_recovery_exception',
+      desc: '',
+      args: [filename, error, state],
+    );
+  }
+
   /// `Failure reason`
   String get database_diagnostics_failure_reason {
     return Intl.message(

@@ -22,6 +22,33 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m0(count) => "يجب ألا تقل كلمة المرور عن ${count} أحرف";
 
+  static String m1(filename) =>
+      "هل تريد استعادة ${filename}؟ سيتم استبدال قاعدة البيانات النشطة.";
+
+  static String m2(filename, error, state) =>
+      "تعذر تجهيز استعادة ${filename}: ${error}. حالة قاعدة البيانات الحالية: ${state}.";
+
+  static String m3(filename, failureReason, rollbackFailureReason) =>
+      "تعذرت استعادة ${filename} وفشلت استعادة قاعدة البيانات الأصلية. تمت استعادة نسخة الأمان التي تم التحقق منها. فشل الاستعادة: ${failureReason}. فشل استعادة الأصل: ${rollbackFailureReason}";
+
+  static String m4(filename, error, state) =>
+      "فشلت عملية استعادة ${filename} بشكل غير متوقع: ${error}. حالة قاعدة البيانات الحالية: ${state}.";
+
+  static String m5(
+    filename,
+    failureReason,
+    rollbackFailureReason,
+    safetyBackupFailureReason,
+  ) =>
+      "فشلت استعادة قاعدة البيانات من ${filename}. لا يزال الوصول العادي إلى قاعدة البيانات محظورًا. فشل النسخة المحددة: ${failureReason}. فشل استعادة الأصل: ${rollbackFailureReason}. فشل نسخة الأمان: ${safetyBackupFailureReason}";
+
+  static String m6(filename, reason) =>
+      "تعذرت استعادة ${filename}. تمت استعادة قاعدة البيانات الأصلية. سبب الفشل: ${reason}";
+
+  static String m7(filename) => "تمت استعادة النسخة ${filename} بنجاح.";
+
+  static String m8(filename) => "جارٍ استعادة ${filename}...";
+
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
     "about": MessageLookupByLibrary.simpleMessage("حول"),
@@ -346,11 +373,28 @@ class MessageLookup extends MessageLookupByLibrary {
     "database_diagnostics_path": MessageLookupByLibrary.simpleMessage(
       "مسار ملف قاعدة البيانات النشط",
     ),
+    "database_diagnostics_restore_action": MessageLookupByLibrary.simpleMessage(
+      "استعادة",
+    ),
+    "database_diagnostics_restore_dialog_message": m1,
+    "database_diagnostics_restore_dialog_title":
+        MessageLookupByLibrary.simpleMessage("استعادة نسخة قاعدة البيانات؟"),
     "database_diagnostics_restore_eligible":
         MessageLookupByLibrary.simpleMessage("صالح للاستعادة"),
+    "database_diagnostics_restore_preparation_failed": m2,
+    "database_diagnostics_restore_recovered_from_safety_backup": m3,
+    "database_diagnostics_restore_recovery_exception": m4,
+    "database_diagnostics_restore_recovery_failed": m5,
+    "database_diagnostics_restore_rolled_back": m6,
+    "database_diagnostics_restore_safety_backup_note":
+        MessageLookupByLibrary.simpleMessage(
+          "سيتم إنشاء نسخة أمان قبل استبدال قاعدة البيانات النشطة.",
+        ),
     "database_diagnostics_restore_status": MessageLookupByLibrary.simpleMessage(
       "أهلية الاستعادة",
     ),
+    "database_diagnostics_restore_succeeded": m7,
+    "database_diagnostics_restoring": m8,
     "database_diagnostics_schema_version": MessageLookupByLibrary.simpleMessage(
       "إصدار مخطط قاعدة البيانات",
     ),

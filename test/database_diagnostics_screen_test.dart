@@ -3,6 +3,9 @@ import 'dart:io';
 
 import 'package:arqamy/core/database/database_operation_coordinator.dart';
 import 'package:arqamy/core/database/database_session_host.dart';
+import 'package:arqamy/core/services/database_restore_file_replacement_service.dart';
+import 'package:arqamy/core/services/database_restore_preflight_service.dart';
+import 'package:arqamy/core/services/database_restore_recovery_service.dart';
 import 'package:arqamy/core/services/full_database_backup_service.dart';
 import 'package:arqamy/features/settingscreen/ui/pages/database_diagnostics_screen.dart';
 import 'package:arqamy/generated/l10n.dart';
@@ -137,6 +140,11 @@ void main() {
         sourceDatabasePath: databasePath,
       );
 
+  File createRestoreCandidate() => File(
+    '${temporaryDirectory.path}${Platform.pathSeparator}'
+    'arqamy-full-database-backup-20261216-100000.sqlite',
+  );
+
   DatabaseBackupCatalogEntry catalogEntry({
     required File? backupFile,
     required File manifestFile,
@@ -159,10 +167,30 @@ void main() {
         ),
   );
 
+  _FakeFullDatabaseBackupService serviceWithEligibleBackup(File backup) {
+    final service = fakeService()
+      ..entries = [
+        catalogEntry(
+          backupFile: backup,
+          manifestFile: FullDatabaseBackupService.manifestFileFor(backup),
+        ),
+      ];
+    service.eligibility[backup
+        .path] = const DatabaseRestoreCandidateValidationResult.success(
+      schemaVersion: 9,
+      fileSizeBytes: 512,
+      checksum:
+          'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    );
+    return service;
+  }
+
   Future<void> pumpWithService(
     WidgetTester tester,
-    _FakeFullDatabaseBackupService service,
-  ) async {
+    _FakeFullDatabaseBackupService service, {
+    DatabaseRestoreReplacementServiceBuilder? replacementServiceBuilder,
+    DatabaseRestoreRecoveryServiceBuilder? recoveryServiceBuilder,
+  }) async {
     tester.view.physicalSize = const Size(900, 2000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -177,7 +205,11 @@ void main() {
             GlobalWidgetsLocalizations.delegate,
           ],
           supportedLocales: S.delegate.supportedLocales,
-          home: DatabaseDiagnosticsScreen(backupService: service),
+          home: DatabaseDiagnosticsScreen(
+            backupService: service,
+            restoreFileReplacementServiceBuilder: replacementServiceBuilder,
+            restoreRecoveryServiceBuilder: recoveryServiceBuilder,
+          ),
         ),
       ),
     );
@@ -616,4 +648,455 @@ void main() {
     expect(host.coordinator.activeOperations, 0);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('shows Restore only for checksum and schema eligible backups', (
+    WidgetTester tester,
+  ) async {
+    final backup = createRestoreCandidate();
+    final service = serviceWithEligibleBackup(backup);
+    final invalid = File(
+      '${temporaryDirectory.path}${Platform.pathSeparator}invalid.sqlite',
+    );
+    service.entries = [
+      ...service.entries,
+      catalogEntry(
+        backupFile: invalid,
+        manifestFile: FullDatabaseBackupService.manifestFileFor(invalid),
+        verification: const BackupVerificationResult.failure(
+          'Invalid checksum.',
+        ),
+      ),
+    ];
+    final incompatible = File(
+      '${temporaryDirectory.path}${Platform.pathSeparator}incompatible.sqlite',
+    );
+    service.entries.add(
+      catalogEntry(
+        backupFile: incompatible,
+        manifestFile: FullDatabaseBackupService.manifestFileFor(incompatible),
+      ),
+    );
+    service.eligibility[incompatible.path] =
+        const DatabaseRestoreCandidateValidationResult.failure(
+          'Unsupported database schema.',
+        );
+    await pumpWithService(tester, service);
+
+    expect(
+      find.byKey(ValueKey('database-diagnostics-restore-${backup.path}')),
+      findsOneWidget,
+    );
+    expect(find.text('invalid.sqlite'), findsOneWidget);
+    expect(find.text('incompatible.sqlite'), findsOneWidget);
+
+    expect(
+      find.byKey(ValueKey('database-diagnostics-restore-${invalid.path}')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(ValueKey('database-diagnostics-restore-${incompatible.path}')),
+      findsNothing,
+    );
+  });
+
+  testWidgets(
+    'confirmation identifies backup and cancellation leaves host unchanged',
+    (WidgetTester tester) async {
+      final backup = createRestoreCandidate();
+      final service = serviceWithEligibleBackup(backup);
+      final replacement = _FakeRestoreReplacementService(host);
+      final recovery = _FakeRestoreRecoveryService(host);
+      final generation = host.generation;
+      await pumpWithService(
+        tester,
+        service,
+        replacementServiceBuilder: (_) => replacement,
+        recoveryServiceBuilder: (_, _) => recovery,
+      );
+
+      await tester.tap(
+        find.byKey(ValueKey('database-diagnostics-restore-${backup.path}')),
+      );
+      await tester.pump();
+
+      expect(find.text('Restore database backup?'), findsOneWidget);
+      expect(
+        find.textContaining(backup.uri.pathSegments.last),
+        findsNWidgets(2),
+      );
+      expect(
+        find.textContaining('active database will be replaced'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('safety backup is created'), findsOneWidget);
+
+      await tester.tap(
+        find.byKey(const ValueKey('database-diagnostics-restore-cancel')),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(host.state, DatabaseSessionState.ready);
+      expect(host.generation, generation);
+      expect(replacement.calls, 0);
+      expect(recovery.calls, 0);
+    },
+  );
+
+  testWidgets('Restore is disabled while host is not accepting operations', (
+    WidgetTester tester,
+  ) async {
+    final backup = createRestoreCandidate();
+    final service = serviceWithEligibleBackup(backup);
+    await pumpWithService(tester, service);
+
+    await host.beginRestoreRecovery();
+    await tester.pump();
+
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.byKey(ValueKey('database-diagnostics-restore-${backup.path}')),
+          )
+          .onPressed,
+      isNull,
+    );
+    host.cancelRestoreRecovery();
+    await tester.pump();
+  });
+
+  testWidgets('restore progress blocks duplicate and conflicting actions', (
+    WidgetTester tester,
+  ) async {
+    final backup = createRestoreCandidate();
+    final service = serviceWithEligibleBackup(backup);
+    final replacement = _FakeRestoreReplacementService(
+      host,
+      preparationCompleter: Completer<DatabaseRestorePreparationResult>(),
+    );
+    final recovery = _FakeRestoreRecoveryService(
+      host,
+      resultCompleter: Completer<DatabaseRestoreResult>(),
+    );
+    await pumpWithService(
+      tester,
+      service,
+      replacementServiceBuilder: (_) => replacement,
+      recoveryServiceBuilder: (_, _) => recovery,
+    );
+
+    await tester.tap(
+      find.byKey(ValueKey('database-diagnostics-restore-${backup.path}')),
+    );
+    await tester.pump();
+    await tester.tap(
+      find.byKey(const ValueKey('database-diagnostics-restore-confirm')),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(
+      find.textContaining('Restoring ${backup.uri.pathSegments.last}'),
+      findsOneWidget,
+    );
+    expect(replacement.calls, 1);
+    expect(recovery.calls, 0);
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.byKey(const ValueKey('database-diagnostics-create-backup')),
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.byKey(ValueKey('database-diagnostics-restore-${backup.path}')),
+          )
+          .onPressed,
+      isNull,
+    );
+    await tester.tap(
+      find.byKey(ValueKey('database-diagnostics-restore-${backup.path}')),
+    );
+    await tester.pump();
+    expect(replacement.calls, 1);
+
+    replacement.preparationCompleter!.complete(_preparationFor(host, backup));
+    recovery.resultCompleter!.complete(
+      DatabaseRestoreResult(
+        outcome: DatabaseRestoreOutcome.restored,
+        candidatePath: backup.path,
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(host.state, DatabaseSessionState.ready);
+    expect(recovery.calls, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('successful restore reports outcome and refreshes catalog', (
+    WidgetTester tester,
+  ) async {
+    final backup = createRestoreCandidate();
+    final service = serviceWithEligibleBackup(backup);
+    final replacement = _FakeRestoreReplacementService(host);
+    final recovery = _FakeRestoreRecoveryService(
+      host,
+      result: DatabaseRestoreResult(
+        outcome: DatabaseRestoreOutcome.restored,
+        candidatePath: backup.path,
+      ),
+    );
+    await pumpWithService(
+      tester,
+      service,
+      replacementServiceBuilder: (_) => replacement,
+      recoveryServiceBuilder: (_, _) => recovery,
+    );
+
+    await tester.tap(
+      find.byKey(ValueKey('database-diagnostics-restore-${backup.path}')),
+    );
+    await tester.pump();
+    await tester.tap(
+      find.byKey(const ValueKey('database-diagnostics-restore-confirm')),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.textContaining('was restored successfully'), findsOneWidget);
+    expect(find.textContaining(backup.uri.pathSegments.last), findsWidgets);
+    expect(service.listCalls, greaterThan(1));
+    expect(host.state, DatabaseSessionState.ready);
+  });
+
+  testWidgets('reports rollback and original recovery failures', (
+    WidgetTester tester,
+  ) async {
+    final backup = createRestoreCandidate();
+    final service = serviceWithEligibleBackup(backup);
+    final replacement = _FakeRestoreReplacementService(host);
+    final recovery = _FakeRestoreRecoveryService(
+      host,
+      result: DatabaseRestoreResult(
+        outcome: DatabaseRestoreOutcome.rolledBack,
+        candidatePath: backup.path,
+        failureReason: 'candidate could not be opened',
+      ),
+    );
+    await pumpWithService(
+      tester,
+      service,
+      replacementServiceBuilder: (_) => replacement,
+      recoveryServiceBuilder: (_, _) => recovery,
+    );
+    await _confirmRestore(tester, backup);
+
+    expect(
+      find.textContaining('original database was recovered'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('candidate could not be opened'),
+      findsOneWidget,
+    );
+    expect(host.state, DatabaseSessionState.ready);
+  });
+
+  testWidgets('reports recovery through the verified safety backup', (
+    WidgetTester tester,
+  ) async {
+    final backup = createRestoreCandidate();
+    final service = serviceWithEligibleBackup(backup);
+    final recovery = _FakeRestoreRecoveryService(
+      host,
+      result: DatabaseRestoreResult(
+        outcome: DatabaseRestoreOutcome.recoveredFromSafetyBackup,
+        candidatePath: backup.path,
+        failureReason: 'candidate invalid',
+        rollbackFailureReason: 'original could not be reopened',
+      ),
+    );
+    await pumpWithService(
+      tester,
+      service,
+      replacementServiceBuilder: (_) => _FakeRestoreReplacementService(host),
+      recoveryServiceBuilder: (_, _) => recovery,
+    );
+    await _confirmRestore(tester, backup);
+
+    expect(
+      find.textContaining('verified safety backup was recovered'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('candidate invalid'), findsOneWidget);
+    expect(
+      find.textContaining('original could not be reopened'),
+      findsOneWidget,
+    );
+    expect(host.state, DatabaseSessionState.ready);
+  });
+
+  testWidgets('recovery failure remains blocked and reports all reasons', (
+    WidgetTester tester,
+  ) async {
+    final backup = createRestoreCandidate();
+    final service = serviceWithEligibleBackup(backup);
+    final recovery = _FakeRestoreRecoveryService(
+      host,
+      result: DatabaseRestoreResult(
+        outcome: DatabaseRestoreOutcome.recoveryFailed,
+        candidatePath: backup.path,
+        failureReason: 'candidate invalid',
+        rollbackFailureReason: 'original invalid',
+        safetyBackupFailureReason: 'safety backup invalid',
+      ),
+    );
+    await pumpWithService(
+      tester,
+      service,
+      replacementServiceBuilder: (_) => _FakeRestoreReplacementService(host),
+      recoveryServiceBuilder: (_, _) => recovery,
+    );
+    await _confirmRestore(tester, backup);
+
+    expect(
+      find.textContaining('Normal database access remains blocked'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('candidate invalid'), findsOneWidget);
+    expect(find.textContaining('original invalid'), findsOneWidget);
+    expect(find.textContaining('safety backup invalid'), findsOneWidget);
+    expect(host.state, DatabaseSessionState.failed);
+    expect(() => host.session, throwsStateError);
+  });
+
+  testWidgets('restore recovery continues after navigating away', (
+    WidgetTester tester,
+  ) async {
+    final backup = createRestoreCandidate();
+    final service = serviceWithEligibleBackup(backup);
+    final replacement = _FakeRestoreReplacementService(
+      host,
+      preparationCompleter: Completer<DatabaseRestorePreparationResult>(),
+    );
+    final recovery = _FakeRestoreRecoveryService(
+      host,
+      resultCompleter: Completer<DatabaseRestoreResult>(),
+    );
+    await pumpWithService(
+      tester,
+      service,
+      replacementServiceBuilder: (_) => replacement,
+      recoveryServiceBuilder: (_, _) => recovery,
+    );
+    await tester.tap(
+      find.byKey(ValueKey('database-diagnostics-restore-${backup.path}')),
+    );
+    await tester.pump();
+    await tester.tap(
+      find.byKey(const ValueKey('database-diagnostics-restore-confirm')),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpWidget(const SizedBox.shrink());
+
+    replacement.preparationCompleter!.complete(_preparationFor(host, backup));
+    await tester.pump();
+    expect(recovery.calls, 1);
+    recovery.resultCompleter!.complete(
+      DatabaseRestoreResult(
+        outcome: DatabaseRestoreOutcome.restored,
+        candidatePath: backup.path,
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(host.state, DatabaseSessionState.ready);
+    expect(tester.takeException(), isNull);
+  });
+}
+
+Future<void> _confirmRestore(WidgetTester tester, File backup) async {
+  await tester.tap(
+    find.byKey(ValueKey('database-diagnostics-restore-${backup.path}')),
+  );
+  await tester.pump();
+  await tester.tap(
+    find.byKey(const ValueKey('database-diagnostics-restore-confirm')),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.pump();
+}
+
+DatabaseRestorePreparationResult _preparationFor(
+  DatabaseSessionHost host,
+  File backup,
+) => DatabaseRestorePreparationResult(
+  candidatePath: backup.path,
+  activeDatabasePath: host.databasePath,
+  safetyBackupPath: '${host.databasePath}.safety.sqlite',
+  rollbackDatabasePath: '${host.databasePath}.rollback.sqlite',
+  stagingDirectoryPath: '${host.databasePath}.restore-stage',
+  stagedManifestPath: '${host.databasePath}.restore-stage\\candidate.json',
+  preservedSidecarPaths: const [],
+);
+
+class _FakeRestoreReplacementService
+    extends DatabaseRestoreFileReplacementService {
+  _FakeRestoreReplacementService(this.host, {this.preparationCompleter})
+    : super(sessionHost: host);
+
+  final DatabaseSessionHost host;
+  final Completer<DatabaseRestorePreparationResult>? preparationCompleter;
+  int calls = 0;
+
+  @override
+  Future<DatabaseRestorePreparationResult> prepareAndReplace({
+    required File candidate,
+    Directory? safetyBackupDirectory,
+    DateTime? now,
+  }) async {
+    calls++;
+    await host.beginRestoreRecovery();
+    return preparationCompleter?.future ?? _preparationFor(host, candidate);
+  }
+}
+
+class _FakeRestoreRecoveryService extends DatabaseRestoreRecoveryService {
+  _FakeRestoreRecoveryService(this.host, {this.result, this.resultCompleter})
+    : super(sessionHost: host, backupService: host.session.backupService);
+
+  final DatabaseSessionHost host;
+  final DatabaseRestoreResult? result;
+  final Completer<DatabaseRestoreResult>? resultCompleter;
+  int calls = 0;
+
+  @override
+  Future<DatabaseRestoreResult> completeRestore(
+    DatabaseRestorePreparationResult preparation,
+  ) async {
+    calls++;
+    final restoreResult =
+        await resultCompleter?.future ??
+        result ??
+        DatabaseRestoreResult(
+          outcome: DatabaseRestoreOutcome.restored,
+          candidatePath: preparation.candidatePath,
+        );
+    if (host.state == DatabaseSessionState.recovering) {
+      if (restoreResult.outcome == DatabaseRestoreOutcome.recoveryFailed) {
+        host.failRestoreRecovery();
+      } else {
+        host.cancelRestoreRecovery();
+      }
+    }
+    return restoreResult;
+  }
 }

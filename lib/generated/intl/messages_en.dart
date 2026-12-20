@@ -22,6 +22,33 @@ class MessageLookup extends MessageLookupByLibrary {
 
   static String m0(count) => "Use at least ${count} characters";
 
+  static String m1(filename) =>
+      "Restore ${filename}? The active database will be replaced.";
+
+  static String m2(filename, error, state) =>
+      "Could not prepare restore of ${filename}: ${error}. Current database state: ${state}.";
+
+  static String m3(filename, failureReason, rollbackFailureReason) =>
+      "Could not restore ${filename}, and original recovery failed. The verified safety backup was recovered. Restore failure: ${failureReason}. Original recovery failure: ${rollbackFailureReason}";
+
+  static String m4(filename, error, state) =>
+      "Restore recovery for ${filename} failed unexpectedly: ${error}. Current database state: ${state}.";
+
+  static String m5(
+    filename,
+    failureReason,
+    rollbackFailureReason,
+    safetyBackupFailureReason,
+  ) =>
+      "Restore recovery for ${filename} failed. Normal database access remains blocked. Candidate failure: ${failureReason}. Original recovery failure: ${rollbackFailureReason}. Safety backup failure: ${safetyBackupFailureReason}";
+
+  static String m6(filename, reason) =>
+      "Could not restore ${filename}. The original database was recovered. Failure: ${reason}";
+
+  static String m7(filename) => "Backup ${filename} was restored successfully.";
+
+  static String m8(filename) => "Restoring ${filename}...";
+
   final messages = _notInlinedMessages(_notInlinedMessages);
   static Map<String, Function> _notInlinedMessages(_) => <String, Function>{
     "about": MessageLookupByLibrary.simpleMessage("About"),
@@ -350,11 +377,28 @@ class MessageLookup extends MessageLookupByLibrary {
     "database_diagnostics_path": MessageLookupByLibrary.simpleMessage(
       "Active database file path",
     ),
+    "database_diagnostics_restore_action": MessageLookupByLibrary.simpleMessage(
+      "Restore",
+    ),
+    "database_diagnostics_restore_dialog_message": m1,
+    "database_diagnostics_restore_dialog_title":
+        MessageLookupByLibrary.simpleMessage("Restore database backup?"),
     "database_diagnostics_restore_eligible":
         MessageLookupByLibrary.simpleMessage("Restore eligible"),
+    "database_diagnostics_restore_preparation_failed": m2,
+    "database_diagnostics_restore_recovered_from_safety_backup": m3,
+    "database_diagnostics_restore_recovery_exception": m4,
+    "database_diagnostics_restore_recovery_failed": m5,
+    "database_diagnostics_restore_rolled_back": m6,
+    "database_diagnostics_restore_safety_backup_note":
+        MessageLookupByLibrary.simpleMessage(
+          "A safety backup is created before the active database is replaced.",
+        ),
     "database_diagnostics_restore_status": MessageLookupByLibrary.simpleMessage(
       "Restore eligibility",
     ),
+    "database_diagnostics_restore_succeeded": m7,
+    "database_diagnostics_restoring": m8,
     "database_diagnostics_schema_version": MessageLookupByLibrary.simpleMessage(
       "Database schema version",
     ),

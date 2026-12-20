@@ -4,21 +4,37 @@ import 'dart:io';
 import 'package:arqamy/app/widgets/arqamy_app_bar.dart';
 import 'package:arqamy/core/database/database_operation_coordinator.dart';
 import 'package:arqamy/core/database/database_session_host.dart';
+import 'package:arqamy/core/services/database_restore_file_replacement_service.dart';
+import 'package:arqamy/core/services/database_restore_preflight_service.dart';
+import 'package:arqamy/core/services/database_restore_recovery_service.dart';
 import 'package:arqamy/core/services/full_database_backup_service.dart';
 import 'package:arqamy/generated/l10n.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+typedef DatabaseRestoreReplacementServiceBuilder =
+    DatabaseRestoreFileReplacementService Function(DatabaseSessionHost);
+typedef DatabaseRestoreRecoveryServiceBuilder =
+    DatabaseRestoreRecoveryService Function(
+      DatabaseSessionHost,
+      FullDatabaseBackupService,
+    );
+
 class DatabaseDiagnosticsScreen extends StatefulWidget {
   const DatabaseDiagnosticsScreen({
     super.key,
     this.backupService,
     this.backupSourceDirectory,
+    this.restoreFileReplacementServiceBuilder,
+    this.restoreRecoveryServiceBuilder,
   });
 
   final FullDatabaseBackupService? backupService;
   final Directory? backupSourceDirectory;
+  final DatabaseRestoreReplacementServiceBuilder?
+  restoreFileReplacementServiceBuilder;
+  final DatabaseRestoreRecoveryServiceBuilder? restoreRecoveryServiceBuilder;
 
   @override
   State<DatabaseDiagnosticsScreen> createState() =>
@@ -34,11 +50,17 @@ class _DatabaseDiagnosticsScreenState extends State<DatabaseDiagnosticsScreen> {
   _restoreEligibility = {};
   bool _catalogLoading = false;
   bool _creatingBackup = false;
+  bool _restoreConfirmationOpen = false;
+  DatabaseSessionHost? _restoringHost;
+  String? _restoringBackupFilename;
   int _creationToken = 0;
+  int _restoreToken = 0;
   int _catalogLoadToken = 0;
   int? _resolvedGeneration;
   _BackupSuccessDetails? _successDetails;
   String? _creationError;
+  String? _restoreResult;
+  DatabaseSessionHost? _restoreResultHost;
 
   @override
   void didChangeDependencies() {
@@ -53,6 +75,8 @@ class _DatabaseDiagnosticsScreenState extends State<DatabaseDiagnosticsScreen> {
     _catalogLoading = false;
     _successDetails = null;
     _creationError = null;
+    _restoreResult = null;
+    _restoreResultHost = null;
     _host!.addListener(_handleHostChanged);
     if (host.state == DatabaseSessionState.ready) {
       _resolveBackupService();
@@ -90,7 +114,8 @@ class _DatabaseDiagnosticsScreenState extends State<DatabaseDiagnosticsScreen> {
     setState(() {
       _resolveBackupService();
     });
-    if (serviceWasUnavailable || previousGeneration != host.generation) {
+    if (!_isRestoring(host) &&
+        (serviceWasUnavailable || previousGeneration != host.generation)) {
       unawaited(_loadCatalog());
     }
   }
@@ -192,7 +217,9 @@ class _DatabaseDiagnosticsScreenState extends State<DatabaseDiagnosticsScreen> {
         service == null ||
         host.state != DatabaseSessionState.ready ||
         !host.coordinator.isAcceptingOperations ||
-        _creatingBackup) {
+        _creatingBackup ||
+        _restoreConfirmationOpen ||
+        _isRestoring(host)) {
       return;
     }
 
@@ -240,6 +267,211 @@ class _DatabaseDiagnosticsScreenState extends State<DatabaseDiagnosticsScreen> {
         if (mounted) setState(() {});
       }
     }
+  }
+
+  bool _isRestoring(DatabaseSessionHost host) =>
+      identical(_restoringHost, host);
+
+  bool _isRestoreEligible(DatabaseBackupCatalogEntry entry) {
+    final backupFile = entry.backupFile;
+    return backupFile != null &&
+        entry.isVerified &&
+        (_restoreEligibility[backupFile.path]?.isValid ?? false);
+  }
+
+  Future<void> _confirmRestore(DatabaseBackupCatalogEntry entry) async {
+    final host = _host;
+    final backupFile = entry.backupFile;
+    if (!mounted ||
+        host == null ||
+        backupFile == null ||
+        !_isRestoreEligible(entry) ||
+        host.state != DatabaseSessionState.ready ||
+        !host.coordinator.isAcceptingOperations ||
+        _creatingBackup ||
+        _restoreConfirmationOpen ||
+        _isRestoring(host)) {
+      return;
+    }
+
+    _restoreConfirmationOpen = true;
+    setState(() {});
+    try {
+      final strings = S.of(context);
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(strings.database_diagnostics_restore_dialog_title),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                strings.database_diagnostics_restore_dialog_message(
+                  _filename(backupFile),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(strings.database_diagnostics_restore_safety_backup_note),
+            ],
+          ),
+          actions: [
+            TextButton(
+              key: const ValueKey('database-diagnostics-restore-cancel'),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(strings.cancel),
+            ),
+            FilledButton(
+              key: const ValueKey('database-diagnostics-restore-confirm'),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(strings.confirm),
+            ),
+          ],
+        ),
+      );
+
+      if (confirmed != true) return;
+      await _restoreBackup(host, entry, backupFile);
+    } finally {
+      _restoreConfirmationOpen = false;
+      if (mounted && identical(_host, host)) setState(() {});
+    }
+  }
+
+  Future<void> _restoreBackup(
+    DatabaseSessionHost host,
+    DatabaseBackupCatalogEntry entry,
+    File backupFile,
+  ) async {
+    if (!mounted || !identical(_host, host)) return;
+    final strings = S.of(context);
+    if (host.state != DatabaseSessionState.ready ||
+        !host.coordinator.isAcceptingOperations ||
+        _creatingBackup ||
+        _isRestoring(host) ||
+        !_isRestoreEligible(entry)) {
+      return;
+    }
+
+    final token = ++_restoreToken;
+    final originalBackupService = host.session.backupService;
+    _restoringHost = host;
+    _restoringBackupFilename = _filename(backupFile);
+    setState(() {
+      _restoreResult = null;
+      _restoreResultHost = null;
+    });
+
+    try {
+      final replacementService =
+          widget.restoreFileReplacementServiceBuilder?.call(host) ??
+          DatabaseRestoreFileReplacementService(sessionHost: host);
+      final DatabaseRestorePreparationResult preparation;
+      try {
+        preparation = await replacementService.prepareAndReplace(
+          candidate: backupFile,
+        );
+      } catch (error) {
+        _setRestoreResult(
+          host,
+          token,
+          strings.database_diagnostics_restore_preparation_failed(
+            _filename(backupFile),
+            error.toString(),
+            _stateLabel(strings, host.state),
+          ),
+        );
+        return;
+      }
+
+      final recoveryService =
+          widget.restoreRecoveryServiceBuilder?.call(
+            host,
+            originalBackupService,
+          ) ??
+          DatabaseRestoreRecoveryService(
+            sessionHost: host,
+            backupService: originalBackupService,
+          );
+      try {
+        final result = await recoveryService.completeRestore(preparation);
+        _setRestoreResult(
+          host,
+          token,
+          _restoreOutcomeMessage(strings, result, backupFile),
+        );
+      } catch (error) {
+        _setRestoreResult(
+          host,
+          token,
+          strings.database_diagnostics_restore_recovery_exception(
+            _filename(backupFile),
+            error.toString(),
+            _stateLabel(strings, host.state),
+          ),
+        );
+      }
+
+      if (host.state == DatabaseSessionState.ready &&
+          mounted &&
+          identical(_host, host)) {
+        await _loadCatalog();
+      }
+    } catch (error) {
+      _setRestoreResult(
+        host,
+        token,
+        strings.database_diagnostics_restore_preparation_failed(
+          _filename(backupFile),
+          error.toString(),
+          _stateLabel(strings, host.state),
+        ),
+      );
+    } finally {
+      if (identical(_restoringHost, host) && token == _restoreToken) {
+        _restoringHost = null;
+        _restoringBackupFilename = null;
+        if (mounted && identical(_host, host)) setState(() {});
+      }
+    }
+  }
+
+  void _setRestoreResult(DatabaseSessionHost host, int token, String message) {
+    if (!mounted || !identical(_host, host) || token != _restoreToken) return;
+    setState(() {
+      _restoreResult = message;
+      _restoreResultHost = host;
+    });
+  }
+
+  String _restoreOutcomeMessage(
+    S strings,
+    DatabaseRestoreResult result,
+    File backupFile,
+  ) {
+    final unknown = strings.database_diagnostics_unknown;
+    return switch (result.outcome) {
+      DatabaseRestoreOutcome.restored =>
+        strings.database_diagnostics_restore_succeeded(_filename(backupFile)),
+      DatabaseRestoreOutcome.rolledBack =>
+        strings.database_diagnostics_restore_rolled_back(
+          _filename(backupFile),
+          result.failureReason ?? unknown,
+        ),
+      DatabaseRestoreOutcome.recoveredFromSafetyBackup =>
+        strings.database_diagnostics_restore_recovered_from_safety_backup(
+          _filename(backupFile),
+          result.failureReason ?? unknown,
+          result.rollbackFailureReason ?? unknown,
+        ),
+      DatabaseRestoreOutcome.recoveryFailed =>
+        strings.database_diagnostics_restore_recovery_failed(
+          _filename(backupFile),
+          result.failureReason ?? unknown,
+          result.rollbackFailureReason ?? unknown,
+          result.safetyBackupFailureReason ?? unknown,
+        ),
+    };
   }
 
   String _stateLabel(S strings, DatabaseSessionState state) {
@@ -307,6 +539,13 @@ class _DatabaseDiagnosticsScreenState extends State<DatabaseDiagnosticsScreen> {
         final strings = S.of(context);
         final coordinator = host.coordinator;
         final isCreatingBackup = _creatingBackup;
+        final isRestoringBackup = _isRestoring(host);
+        final restoreActionsDisabled =
+            host.state != DatabaseSessionState.ready ||
+            !coordinator.isAcceptingOperations ||
+            isCreatingBackup ||
+            isRestoringBackup ||
+            _restoreConfirmationOpen;
         return Scaffold(
           appBar: ArqamyAppBar(
             title: strings.database_diagnostics_title,
@@ -350,7 +589,9 @@ class _DatabaseDiagnosticsScreenState extends State<DatabaseDiagnosticsScreen> {
                       onPressed:
                           host.state == DatabaseSessionState.ready &&
                               coordinator.isAcceptingOperations &&
-                              !isCreatingBackup
+                              !isCreatingBackup &&
+                              !isRestoringBackup &&
+                              !_restoreConfirmationOpen
                           ? _createBackup
                           : null,
                       icon: isCreatingBackup
@@ -418,6 +659,45 @@ class _DatabaseDiagnosticsScreenState extends State<DatabaseDiagnosticsScreen> {
                               ).colorScheme.onErrorContainer,
                             ),
                           ),
+                        ),
+                      ),
+                    ],
+                    if (isRestoringBackup) ...[
+                      const SizedBox(height: 8),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Row(
+                            children: [
+                              const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  strings.database_diagnostics_restoring(
+                                    _restoringBackupFilename ??
+                                        strings.database_diagnostics_unknown,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (identical(_restoreResultHost, host) &&
+                        _restoreResult != null) ...[
+                      const SizedBox(height: 8),
+                      Card(
+                        color: Theme.of(context).colorScheme.primaryContainer,
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Text(_restoreResult!),
                         ),
                       ),
                     ],
@@ -519,6 +799,23 @@ class _DatabaseDiagnosticsScreenState extends State<DatabaseDiagnosticsScreen> {
                                 Text(
                                   '${strings.database_diagnostics_failure_reason}: '
                                   '$failureReason',
+                                ),
+                              if (_isRestoreEligible(entry))
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 12),
+                                  child: FilledButton.icon(
+                                    key: ValueKey(
+                                      'database-diagnostics-restore-${backupFile!.path}',
+                                    ),
+                                    onPressed: restoreActionsDisabled
+                                        ? null
+                                        : () => _confirmRestore(entry),
+                                    icon: const Icon(Icons.restore),
+                                    label: Text(
+                                      strings
+                                          .database_diagnostics_restore_action,
+                                    ),
+                                  ),
                                 ),
                             ],
                           ),

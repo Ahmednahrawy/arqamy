@@ -41,6 +41,67 @@
   "database_diagnostics_restore_eligible": "Restore eligible",
   "database_diagnostics_not_restore_eligible": "Not restore eligible",
   "database_diagnostics_missing_backup_file": "The corresponding SQLite backup file is missing.",
+  "database_diagnostics_restore_action": "Restore",
+  "database_diagnostics_restore_dialog_title": "Restore database backup?",
+  "database_diagnostics_restore_dialog_message": "Restore {filename}? The active database will be replaced.",
+  "@database_diagnostics_restore_dialog_message": {
+    "placeholders": {
+      "filename": {}
+    }
+  },
+  "database_diagnostics_restore_safety_backup_note": "A safety backup is created before the active database is replaced.",
+  "database_diagnostics_restoring": "Restoring {filename}...",
+  "@database_diagnostics_restoring": {
+    "placeholders": {
+      "filename": {}
+    }
+  },
+  "database_diagnostics_restore_succeeded": "Backup {filename} was restored successfully.",
+  "@database_diagnostics_restore_succeeded": {
+    "placeholders": {
+      "filename": {}
+    }
+  },
+  "database_diagnostics_restore_rolled_back": "Could not restore {filename}. The original database was recovered. Failure: {reason}",
+  "@database_diagnostics_restore_rolled_back": {
+    "placeholders": {
+      "filename": {},
+      "reason": {}
+    }
+  },
+  "database_diagnostics_restore_recovered_from_safety_backup": "Could not restore {filename}, and original recovery failed. The verified safety backup was recovered. Restore failure: {failureReason}. Original recovery failure: {rollbackFailureReason}",
+  "@database_diagnostics_restore_recovered_from_safety_backup": {
+    "placeholders": {
+      "filename": {},
+      "failureReason": {},
+      "rollbackFailureReason": {}
+    }
+  },
+  "database_diagnostics_restore_recovery_failed": "Restore recovery for {filename} failed. Normal database access remains blocked. Candidate failure: {failureReason}. Original recovery failure: {rollbackFailureReason}. Safety backup failure: {safetyBackupFailureReason}",
+  "@database_diagnostics_restore_recovery_failed": {
+    "placeholders": {
+      "filename": {},
+      "failureReason": {},
+      "rollbackFailureReason": {},
+      "safetyBackupFailureReason": {}
+    }
+  },
+  "database_diagnostics_restore_preparation_failed": "Could not prepare restore of {filename}: {error}. Current database state: {state}.",
+  "@database_diagnostics_restore_preparation_failed": {
+    "placeholders": {
+      "filename": {},
+      "error": {},
+      "state": {}
+    }
+  },
+  "database_diagnostics_restore_recovery_exception": "Restore recovery for {filename} failed unexpectedly: {error}. Current database state: {state}.",
+  "@database_diagnostics_restore_recovery_exception": {
+    "placeholders": {
+      "filename": {},
+      "error": {},
+      "state": {}
+    }
+  },
   "database_diagnostics_failure_reason": "Failure reason",
   "database_diagnostics_unknown": "Unknown",
   "database_diagnostics_bytes": "bytes",
