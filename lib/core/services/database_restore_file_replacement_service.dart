@@ -176,7 +176,18 @@ class DatabaseRestoreFileReplacementService {
               '${safetyVerification.failureReason ?? 'unknown verification error'}',
             );
           }
-          await journalTransaction.recordSafetyBackupVerified();
+          final manifestPath = p.setExtension(safetyBackupPath, '.json');
+          await journalTransaction!.recordSafetyBackupVerified(
+            evidence: DatabaseRestoreJournalOperationEvidence(
+              sourceExists: true,
+              destinationExists: await _fileOperations.exists(safetyBackupPath),
+              contentsMatch: true,
+              destinationManifestExists: await _fileOperations.exists(
+                manifestPath,
+              ),
+              safetyBackupVerified: true,
+            ),
+          );
         },
       );
 
@@ -333,7 +344,12 @@ class DatabaseRestoreFileReplacementService {
       } catch (replacementError) {
         Object? rollbackError;
         try {
-          await journalTransaction.retainPendingOperationForInspection();
+          final pending = journalTransaction.journal.pendingOperation;
+          if (pending != null) {
+            await journalTransaction.inspectPendingOperationAfterInspection(
+              evidence: await _buildOperationEvidence(pending),
+            );
+          }
           await journalTransaction.transition(
             DatabaseRestoreJournalPhase.rollingBack,
           );
@@ -408,15 +424,9 @@ class DatabaseRestoreFileReplacementService {
   }) async {
     final pending = journalTransaction.journal.pendingOperation;
     if (pending != null) {
-      final sourceExists = await _fileOperations.exists(pending.sourcePath);
-      final destinationExists = await _fileOperations.exists(
-        pending.destinationPath,
+      await journalTransaction.inspectPendingOperationAfterInspection(
+        evidence: await _buildOperationEvidence(pending),
       );
-      if (!sourceExists && destinationExists) {
-        await journalTransaction.completePendingOperationAfterInspection();
-      } else {
-        await journalTransaction.retainPendingOperationForInspection();
-      }
     }
 
     final activeExists = await _fileOperations.exists(activePath);
@@ -462,6 +472,34 @@ class DatabaseRestoreFileReplacementService {
         DatabaseRestoreJournalPhase.preservingOriginal) {
       await journalTransaction.transition(DatabaseRestoreJournalPhase.aborted);
     }
+  }
+
+  Future<DatabaseRestoreJournalOperationEvidence> _buildOperationEvidence(
+    DatabaseRestoreJournalPendingOperation operation,
+  ) async {
+    final sourceExists = await _fileOperations.exists(operation.sourcePath);
+    final destinationExists = await _fileOperations.exists(
+      operation.destinationPath,
+    );
+    final manifestPath = p.setExtension(operation.destinationPath, '.json');
+    return DatabaseRestoreJournalOperationEvidence(
+      sourceExists: sourceExists,
+      destinationExists: destinationExists,
+      contentsMatch:
+          sourceExists &&
+          destinationExists &&
+          await _fileOperations.filesMatch(
+            operation.sourcePath,
+            operation.destinationPath,
+          ),
+      destinationManifestExists: await _fileOperations.exists(manifestPath),
+      partialBackupExists: await _fileOperations.exists(
+        '${operation.destinationPath}.partial',
+      ),
+      partialManifestExists: await _fileOperations.exists(
+        '$manifestPath.partial',
+      ),
+    );
   }
 
   String _sidecarSuffix(String path, String activePath) {

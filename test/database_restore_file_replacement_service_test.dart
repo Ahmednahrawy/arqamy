@@ -415,6 +415,35 @@ void main() {
     );
     expect(host.state, DatabaseSessionState.ready);
   });
+
+  test(
+    'journal write failure after staging leaves the intent recoverable',
+    () async {
+      final journalOperations = _FailJournalCompletionWrite(
+        DatabaseRestoreJournalOperation.stageCandidateFile,
+      );
+      await expectLater(
+        DatabaseRestoreFileReplacementService(
+          sessionHost: host,
+          journalFileOperations: journalOperations,
+        ).prepareAndReplace(candidate: candidate),
+        throwsA(isA<DatabaseRestorePreparationException>()),
+      );
+
+      expect(journalOperations.failed, isTrue);
+      final transactionDirectory = await findTransactionDirectory();
+      final journal = await _loadLatestFromDirectory(transactionDirectory);
+      expect(
+        journal.pendingOperation?.operation,
+        DatabaseRestoreJournalOperation.stageCandidateFile,
+      );
+      expect(
+        await File(journal.pendingOperation!.destinationPath).exists(),
+        isTrue,
+      );
+      expect(host.state, DatabaseSessionState.ready);
+    },
+  );
 }
 
 Future<DatabaseRestoreJournal> _loadPersistedJournal(
@@ -502,6 +531,31 @@ class _FailStageCandidateJournalWrite
         pending['operation'] ==
             DatabaseRestoreJournalOperation.stageCandidateFile.name) {
       throw const FileSystemException('Simulated journal write failure');
+    }
+    await super.writeAndFlush(path, contents);
+  }
+}
+
+class _FailJournalCompletionWrite
+    extends IoDatabaseRestoreJournalFileOperations {
+  _FailJournalCompletionWrite(this.operation);
+
+  final DatabaseRestoreJournalOperation operation;
+  bool failed = false;
+
+  @override
+  Future<void> writeAndFlush(String path, String contents) async {
+    final decoded = jsonDecode(contents) as Map<String, dynamic>;
+    final pending = decoded['pendingOperation'];
+    final completed = decoded['completedOperations'] as List<dynamic>?;
+    final isCompletion =
+        pending == null &&
+        completed != null &&
+        completed.isNotEmpty &&
+        completed.last['operation'] == operation.name;
+    if (!failed && isCompletion) {
+      failed = true;
+      throw FileSystemException('Simulated journal completion failure', path);
     }
     await super.writeAndFlush(path, contents);
   }

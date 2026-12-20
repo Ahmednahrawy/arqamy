@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:arqamy/core/database/app_database.dart';
 import 'package:arqamy/core/database/database_operation_coordinator.dart';
@@ -447,6 +448,277 @@ void main() {
     },
   );
 
+  test('does not use a partial or unverified safety backup', () async {
+    await addOriginalMarker();
+    final backupService = host.session.backupService;
+    final preparation = await prepareRestore();
+    final manifest = FullDatabaseBackupService.manifestFileFor(
+      File(preparation.safetyBackupPath),
+    );
+
+    await File(
+      preparation.activeDatabasePath,
+    ).writeAsString('corrupt candidate', flush: true);
+    await File(
+      preparation.rollbackDatabasePath,
+    ).writeAsString('corrupt rollback', flush: true);
+    await File(
+      '${preparation.safetyBackupPath}.partial',
+    ).writeAsString('partial backup', flush: true);
+    await File('${manifest.path}.partial').writeAsString('{}', flush: true);
+
+    final result = await DatabaseRestoreRecoveryService(
+      sessionHost: host,
+      backupService: backupService,
+    ).completeRestore(preparation);
+
+    expect(result.outcome, DatabaseRestoreOutcome.recoveryFailed);
+    expect(
+      result.safetyBackupFailureReason,
+      contains('not verified and complete'),
+    );
+    expect(host.state, DatabaseSessionState.failed);
+    expect(
+      await File('${preparation.safetyBackupPath}.partial').exists(),
+      isTrue,
+    );
+    expect(await File('${manifest.path}.partial').exists(), isTrue);
+    expect(
+      (await _loadPersistedJournal(preparation)).phase,
+      isNot(DatabaseRestoreJournalPhase.completed),
+    );
+  });
+
+  test(
+    'does not use a safety backup whose journal verification is absent',
+    () async {
+      await addOriginalMarker();
+      final backupService = host.session.backupService;
+      final preparation = await prepareRestore();
+      final journal = await _loadPersistedJournal(preparation);
+      final unverified = journal.copyWith(
+        safetyBackupPath: null,
+        safetyBackupVerified: false,
+      );
+      await _writePersistedJournal(preparation, unverified);
+
+      await File(
+        preparation.activeDatabasePath,
+      ).writeAsString('corrupt candidate', flush: true);
+      await File(
+        preparation.rollbackDatabasePath,
+      ).writeAsString('corrupt rollback', flush: true);
+
+      final unverifiedPreparation = DatabaseRestorePreparationResult(
+        candidatePath: preparation.candidatePath,
+        activeDatabasePath: preparation.activeDatabasePath,
+        safetyBackupPath: preparation.safetyBackupPath,
+        rollbackDatabasePath: preparation.rollbackDatabasePath,
+        stagingDirectoryPath: preparation.stagingDirectoryPath,
+        stagedManifestPath: preparation.stagedManifestPath,
+        journal: unverified,
+        preservedSidecarPaths: preparation.preservedSidecarPaths,
+      );
+
+      final result = await DatabaseRestoreRecoveryService(
+        sessionHost: host,
+        backupService: backupService,
+      ).completeRestore(unverifiedPreparation);
+
+      expect(result.outcome, DatabaseRestoreOutcome.recoveryFailed);
+      expect(
+        result.safetyBackupFailureReason,
+        contains('not verified and complete'),
+      );
+      expect(host.state, DatabaseSessionState.failed);
+    },
+  );
+
+  test(
+    'does not report success when rollback journal persistence fails',
+    () async {
+      await addOriginalMarker();
+      final backupService = host.session.backupService;
+      final preparation = await prepareRestore();
+      await File(
+        preparation.activeDatabasePath,
+      ).writeAsString('corrupt candidate', flush: true);
+      await File(
+        '${preparation.safetyBackupPath}.partial',
+      ).writeAsString('partial backup', flush: true);
+
+      final journalOperations = _FailJournalPredicateOperations(
+        (decoded) =>
+            _journalPendingOperation(decoded) ==
+            DatabaseRestoreJournalOperation.restoreOriginalDatabase.name,
+      );
+      final result = await DatabaseRestoreRecoveryService(
+        sessionHost: host,
+        backupService: backupService,
+        journalFileOperations: journalOperations,
+      ).completeRestore(preparation);
+
+      expect(journalOperations.failed, isTrue);
+      expect(result.outcome, DatabaseRestoreOutcome.recoveryFailed);
+      expect(host.state, DatabaseSessionState.failed);
+      expect(
+        (await _loadPersistedJournal(preparation)).phase,
+        isNot(DatabaseRestoreJournalPhase.completed),
+      );
+    },
+  );
+
+  test(
+    'does not report success when safety recovery journal persistence fails',
+    () async {
+      await addOriginalMarker();
+      final backupService = host.session.backupService;
+      final preparation = await prepareRestore();
+      await File(
+        preparation.activeDatabasePath,
+      ).writeAsString('corrupt candidate', flush: true);
+      await File(
+        preparation.rollbackDatabasePath,
+      ).writeAsString('corrupt rollback', flush: true);
+
+      final journalOperations = _FailJournalPredicateOperations(
+        (decoded) =>
+            _journalPendingOperation(decoded) ==
+            DatabaseRestoreJournalOperation.restoreSafetyBackup.name,
+      );
+      final result = await DatabaseRestoreRecoveryService(
+        sessionHost: host,
+        backupService: backupService,
+        journalFileOperations: journalOperations,
+      ).completeRestore(preparation);
+
+      expect(journalOperations.failed, isTrue);
+      expect(result.outcome, DatabaseRestoreOutcome.recoveryFailed);
+      expect(host.state, DatabaseSessionState.failed);
+      expect(await File(preparation.safetyBackupPath).exists(), isTrue);
+      expect(
+        (await _loadPersistedJournal(preparation)).phase,
+        isNot(DatabaseRestoreJournalPhase.completed),
+      );
+    },
+  );
+
+  test(
+    'does not publish a session when publication intent persistence fails',
+    () async {
+      final backupService = host.session.backupService;
+      final preparation = await prepareRestore();
+
+      final journalOperations = _FailJournalPredicateOperations(
+        (decoded) =>
+            _journalPendingOperation(decoded) ==
+            DatabaseRestoreJournalOperation.publishRecoverySession.name,
+      );
+      final result = await DatabaseRestoreRecoveryService(
+        sessionHost: host,
+        backupService: backupService,
+        journalFileOperations: journalOperations,
+      ).completeRestore(preparation);
+
+      expect(journalOperations.failed, isTrue);
+      expect(result.outcome, isNot(DatabaseRestoreOutcome.restored));
+      expect(
+        (await _loadPersistedJournal(preparation)).phase,
+        isNot(DatabaseRestoreJournalPhase.sessionPublished),
+      );
+    },
+  );
+
+  test(
+    'does not complete the transaction when completion persistence fails',
+    () async {
+      final backupService = host.session.backupService;
+      final preparation = await prepareRestore();
+
+      final journalOperations = _FailJournalPredicateOperations(
+        (decoded) =>
+            decoded['phase'] == DatabaseRestoreJournalPhase.completed.name,
+      );
+      await expectLater(
+        DatabaseRestoreRecoveryService(
+          sessionHost: host,
+          backupService: backupService,
+          journalFileOperations: journalOperations,
+        ).completeRestore(preparation),
+        throwsA(isA<FileSystemException>()),
+      );
+
+      expect(journalOperations.failed, isTrue);
+      expect(
+        (await _loadPersistedJournal(preparation)).phase,
+        DatabaseRestoreJournalPhase.sessionPublished,
+      );
+      expect(
+        (await _loadPersistedJournal(preparation)).phase,
+        isNot(DatabaseRestoreJournalPhase.completed),
+      );
+    },
+  );
+
+  test(
+    'resumes sidecar restoration without overwriting a valid copy',
+    () async {
+      await addOriginalMarker();
+      final backupService = host.session.backupService;
+      final preparation = await prepareRestore();
+      final preservedSidecar = '${preparation.rollbackDatabasePath}-journal';
+      final sidecarBytes = Uint8List.fromList(
+        utf8.encode('preserved-journal-sidecar'),
+      );
+      await File(preservedSidecar).writeAsBytes(sidecarBytes, flush: true);
+      await File(
+        '${preparation.activeDatabasePath}-journal',
+      ).writeAsBytes(sidecarBytes, flush: true);
+      await File(preparation.activeDatabasePath).writeAsBytes(
+        await File(preparation.rollbackDatabasePath).readAsBytes(),
+        flush: true,
+      );
+
+      final journal = await _loadPersistedJournal(preparation);
+      final resumed = journal.copyWith(
+        phase: DatabaseRestoreJournalPhase.rollingBack,
+        completedRestorationOperations: const [
+          DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+        ],
+        originalSidecars: [
+          DatabaseRestoreJournalSidecar(
+            originalPath: '${preparation.activeDatabasePath}-journal',
+            preservedPath: preservedSidecar,
+          ),
+        ],
+      );
+      await _writePersistedJournal(preparation, resumed);
+      final resumedPreparation = DatabaseRestorePreparationResult(
+        candidatePath: preparation.candidatePath,
+        activeDatabasePath: preparation.activeDatabasePath,
+        safetyBackupPath: preparation.safetyBackupPath,
+        rollbackDatabasePath: preparation.rollbackDatabasePath,
+        stagingDirectoryPath: preparation.stagingDirectoryPath,
+        stagedManifestPath: preparation.stagedManifestPath,
+        journal: resumed,
+        preservedSidecarPaths: [preservedSidecar],
+        candidateInstalled: false,
+      );
+
+      final fileOperations = _FailSidecarOverwriteOperations();
+      final result = await DatabaseRestoreRecoveryService(
+        sessionHost: host,
+        backupService: backupService,
+        fileOperations: fileOperations,
+      ).completeRestore(resumedPreparation);
+
+      expect(result.outcome, isNot(DatabaseRestoreOutcome.recoveryFailed));
+      expect(fileOperations.overwriteAttempts, isZero);
+      expect(await File(preservedSidecar).readAsBytes(), sidecarBytes);
+      expect(await readOriginalMarker(), 'original');
+    },
+  );
+
   test('recovery rejects calls when the host is not recovering', () async {
     final backupService = host.session.backupService;
     final preparation = DatabaseRestorePreparationResult(
@@ -544,4 +816,61 @@ void _expectOperationIntentAndCompletion(
   final completion = history[intentIndex + 1];
   expect(completion['revision'], (intent['revision'] as int) + 1);
   expect(completion['pendingOperation'], isNull);
+}
+
+String? _journalPendingOperation(Map<String, dynamic> decoded) {
+  final pending = decoded['pendingOperation'];
+  return pending is Map<String, dynamic>
+      ? pending['operation'] as String?
+      : null;
+}
+
+Future<void> _writePersistedJournal(
+  DatabaseRestorePreparationResult preparation,
+  DatabaseRestoreJournal journal,
+) async {
+  final service = DatabaseRestoreJournalService(
+    transactionDirectory: Directory(preparation.stagingDirectoryPath),
+  );
+  final discovery = await service.listPublishedRevisions(
+    transactionId: preparation.journal.transactionId,
+  );
+  await discovery.publishedRevisions.last.file.writeAsString(
+    jsonEncode(journal.toJson()),
+    flush: true,
+  );
+}
+
+class _FailJournalPredicateOperations
+    extends IoDatabaseRestoreJournalFileOperations {
+  _FailJournalPredicateOperations(this.shouldFail);
+
+  final bool Function(Map<String, dynamic> decoded) shouldFail;
+  bool failed = false;
+
+  @override
+  Future<void> writeAndFlush(String path, String contents) async {
+    final decoded = jsonDecode(contents) as Map<String, dynamic>;
+    if (!failed && shouldFail(decoded)) {
+      failed = true;
+      throw FileSystemException('Simulated journal persistence failure', path);
+    }
+    await super.writeAndFlush(path, contents);
+  }
+}
+
+class _FailSidecarOverwriteOperations extends IoDatabaseRestoreFileOperations {
+  int overwriteAttempts = 0;
+
+  @override
+  Future<void> copyFile(String sourcePath, String destinationPath) async {
+    if (await exists(destinationPath)) {
+      overwriteAttempts++;
+      throw FileSystemException(
+        'Simulated sidecar overwrite attempt',
+        destinationPath,
+      );
+    }
+    await super.copyFile(sourcePath, destinationPath);
+  }
 }

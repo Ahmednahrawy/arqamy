@@ -233,7 +233,7 @@ void main() {
       ..remove('completedRestorationOperations');
 
     final migrated = DatabaseRestoreJournal.fromJson(versionOne);
-    expect(migrated.formatVersion, 3);
+    expect(migrated.formatVersion, 4);
     expect(migrated.completedRestorationOperations, isEmpty);
   });
 
@@ -924,6 +924,362 @@ void main() {
       expectedTransactionDirectory: transactionDirectory.path.toUpperCase(),
     );
   }, skip: !Platform.isWindows);
+
+  Future<DatabaseRestoreJournal> completionReadyJournal() async {
+    var journal = await createInitial();
+    final safetyBackupPath = p.join(transactionDirectory.path, 'safety.sqlite');
+    final safetyPending = await service.recordPendingOperation(
+      journal,
+      DatabaseRestoreJournalPendingOperation(
+        operationId: 'safety-backup',
+        operation: DatabaseRestoreJournalOperation.createSafetyBackup,
+        mutationKind: DatabaseRestoreJournalMutationKind.create,
+        sourcePath: activeDatabasePath,
+        destinationPath: safetyBackupPath,
+      ),
+    );
+    journal = await service.recordSafetyBackupVerified(
+      safetyPending,
+      evidence: const DatabaseRestoreJournalOperationEvidence(
+        sourceExists: true,
+        destinationExists: true,
+        destinationManifestExists: true,
+        safetyBackupVerified: true,
+      ),
+    );
+    journal = await service.completePendingOperation(journal);
+    journal = await service.transitionPhase(
+      journal,
+      DatabaseRestoreJournalPhase.aborted,
+    );
+    final publishPending = await service.recordPendingOperation(
+      journal,
+      DatabaseRestoreJournalPendingOperation(
+        operationId: 'publish-session',
+        operation: DatabaseRestoreJournalOperation.publishRecoverySession,
+        mutationKind: DatabaseRestoreJournalMutationKind.publish,
+        sourcePath: activeDatabasePath,
+        destinationPath: activeDatabasePath,
+      ),
+    );
+    return service.completePendingOperation(publishPending);
+  }
+
+  test('rejects terminal transitions while an operation is pending', () async {
+    final ready = await completionReadyJournal();
+    final pending = ready.copyWith(
+      phase: DatabaseRestoreJournalPhase.aborted,
+      pendingOperation: DatabaseRestoreJournalPendingOperation(
+        operationId: 'pending-publish',
+        operation: DatabaseRestoreJournalOperation.publishRecoverySession,
+        mutationKind: DatabaseRestoreJournalMutationKind.publish,
+        sourcePath: activeDatabasePath,
+        destinationPath: activeDatabasePath,
+      ),
+    );
+
+    await expectJournalError(
+      service.transitionPhase(
+        pending,
+        DatabaseRestoreJournalPhase.sessionPublished,
+      ),
+      DatabaseRestoreJournalErrorCode.invalidPhaseTransition,
+    );
+  });
+
+  test('rejects terminal transitions with unresolved operations', () async {
+    final ready = await completionReadyJournal();
+    final unresolved = ready.copyWith(
+      phase: DatabaseRestoreJournalPhase.aborted,
+      unresolvedOperations: [
+        DatabaseRestoreJournalPendingOperation(
+          operationId: 'uncertain-publish',
+          operation: DatabaseRestoreJournalOperation.publishRecoverySession,
+          mutationKind: DatabaseRestoreJournalMutationKind.publish,
+          sourcePath: activeDatabasePath,
+          destinationPath: activeDatabasePath,
+        ),
+      ],
+    );
+
+    await expectJournalError(
+      service.transitionPhase(
+        unresolved,
+        DatabaseRestoreJournalPhase.sessionPublished,
+      ),
+      DatabaseRestoreJournalErrorCode.invalidPhaseTransition,
+    );
+  });
+
+  test(
+    'rejects terminal transitions without a verified safety backup',
+    () async {
+      final ready = await completionReadyJournal();
+      final journal = ready.copyWith(
+        phase: DatabaseRestoreJournalPhase.originalRestored,
+        safetyBackupPath: null,
+        safetyBackupVerified: false,
+        completedOperations: ready.completedOperations
+            .where(
+              (operation) =>
+                  operation.operation !=
+                  DatabaseRestoreJournalOperation.createSafetyBackup,
+            )
+            .toList(),
+      );
+
+      await expectJournalError(
+        service.transitionPhase(
+          journal,
+          DatabaseRestoreJournalPhase.sessionPublished,
+        ),
+        DatabaseRestoreJournalErrorCode.invalidPhaseTransition,
+      );
+    },
+  );
+
+  test(
+    'rejects terminal transitions with unreconciled candidate sidecars',
+    () async {
+      final journal = (await completionReadyJournal()).copyWith(
+        phase: DatabaseRestoreJournalPhase.originalRestored,
+        candidateSidecars: [
+          DatabaseRestoreJournalSidecar(
+            originalPath: '$activeDatabasePath-journal',
+            preservedPath: p.join(
+              transactionDirectory.path,
+              'unreconciled-candidate-journal',
+            ),
+          ),
+        ],
+      );
+
+      await expectJournalError(
+        service.transitionPhase(
+          journal,
+          DatabaseRestoreJournalPhase.sessionPublished,
+        ),
+        DatabaseRestoreJournalErrorCode.invalidPhaseTransition,
+      );
+    },
+  );
+
+  test(
+    'rejects terminal transitions with unreconciled original sidecars',
+    () async {
+      final journal = (await completionReadyJournal()).copyWith(
+        phase: DatabaseRestoreJournalPhase.originalRestored,
+        originalRollbackDatabasePath: p.join(
+          transactionDirectory.path,
+          'rollback.sqlite',
+        ),
+        originalSidecars: [
+          DatabaseRestoreJournalSidecar(
+            originalPath: '$activeDatabasePath-journal',
+            preservedPath: p.join(
+              transactionDirectory.path,
+              'unreconciled-original-journal',
+            ),
+          ),
+        ],
+        completedRestorationOperations: const [
+          DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+        ],
+      );
+
+      await expectJournalError(
+        service.transitionPhase(
+          journal,
+          DatabaseRestoreJournalPhase.sessionPublished,
+        ),
+        DatabaseRestoreJournalErrorCode.invalidPhaseTransition,
+      );
+    },
+  );
+
+  test(
+    'classifies evidence and persists uncertain operations for reconciliation',
+    () async {
+      const operationId = 'op-copy-evidence';
+      final operation = DatabaseRestoreJournalPendingOperation(
+        operationId: operationId,
+        operation: DatabaseRestoreJournalOperation.stageCandidateFile,
+        mutationKind: DatabaseRestoreJournalMutationKind.copy,
+        sourcePath: selectedBackupPath,
+        destinationPath: stagedCandidatePath,
+      );
+      const completedEvidence = DatabaseRestoreJournalOperationEvidence(
+        sourceExists: true,
+        destinationExists: true,
+        contentsMatch: true,
+      );
+      const notStartedEvidence = DatabaseRestoreJournalOperationEvidence(
+        sourceExists: true,
+        destinationExists: false,
+      );
+      const uncertainEvidence = DatabaseRestoreJournalOperationEvidence(
+        sourceExists: false,
+        destinationExists: true,
+      );
+
+      expect(
+        service.classifyOperationEvidence(operation, completedEvidence),
+        DatabaseRestoreJournalOperationResolution.completed,
+      );
+      expect(
+        service.classifyOperationEvidence(operation, notStartedEvidence),
+        DatabaseRestoreJournalOperationResolution.notStarted,
+      );
+      expect(
+        service.classifyOperationEvidence(operation, uncertainEvidence),
+        isNull,
+      );
+
+      final pending = await service.recordPendingOperation(
+        await createInitial(),
+        operation,
+      );
+      final retained = await service.inspectPendingOperation(
+        pending,
+        evidence: uncertainEvidence,
+      );
+      expect(retained.pendingOperation, isNull);
+      expect(retained.unresolvedOperations.single.operationId, operationId);
+      expect((await loadLatest())!.unresolvedOperations, hasLength(1));
+
+      await expectJournalError(
+        service.inspectPendingOperation(retained, evidence: completedEvidence),
+        DatabaseRestoreJournalErrorCode.invalidPhaseTransition,
+      );
+
+      final reconciled = await service.reconcileUnresolvedOperation(
+        retained,
+        operationId: operationId,
+        resolution: DatabaseRestoreJournalOperationResolution.completed,
+        evidence: completedEvidence,
+      );
+      expect(reconciled.unresolvedOperations, isEmpty);
+      expect(
+        reconciled.completedOperations.map((item) => item.operationId),
+        contains(operationId),
+      );
+      final persisted = (await loadLatest())!;
+      expect(persisted.unresolvedOperations, isEmpty);
+      expect(
+        persisted.completedOperations.map((item) => item.operationId),
+        contains(operationId),
+      );
+
+      await expectJournalError(
+        service.recordPendingOperation(
+          reconciled,
+          DatabaseRestoreJournalPendingOperation(
+            operationId: operationId,
+            operation: DatabaseRestoreJournalOperation.stageManifestFile,
+            mutationKind: DatabaseRestoreJournalMutationKind.copy,
+            sourcePath: selectedBackupPath,
+            destinationPath: stagedManifestPath,
+          ),
+        ),
+        DatabaseRestoreJournalErrorCode.invalidOperation,
+      );
+    },
+  );
+
+  test(
+    'reconciles proven non-started operations without completing them',
+    () async {
+      const operationId = 'op-not-started';
+      final operation = DatabaseRestoreJournalPendingOperation(
+        operationId: operationId,
+        operation: DatabaseRestoreJournalOperation.stageCandidateFile,
+        mutationKind: DatabaseRestoreJournalMutationKind.copy,
+        sourcePath: selectedBackupPath,
+        destinationPath: stagedCandidatePath,
+      );
+      const evidence = DatabaseRestoreJournalOperationEvidence(
+        sourceExists: true,
+        destinationExists: false,
+      );
+
+      final pending = await service.recordPendingOperation(
+        await createInitial(),
+        operation,
+      );
+      final reconciled = await service.inspectPendingOperation(
+        pending,
+        evidence: evidence,
+      );
+
+      expect(reconciled.unresolvedOperations, isEmpty);
+      expect(reconciled.completedOperations, isEmpty);
+      expect(
+        reconciled.reconciledOperations.single.resolution,
+        DatabaseRestoreJournalOperationResolution.notStarted,
+      );
+      final persisted = (await loadLatest())!;
+      expect(persisted.unresolvedOperations, isEmpty);
+      expect(
+        persisted.reconciledOperations.single.operation.operationId,
+        operationId,
+      );
+    },
+  );
+
+  test(
+    'records safety-backup verification only with complete evidence',
+    () async {
+      final safetyBackupPath = p.join(
+        transactionDirectory.path,
+        'safety.sqlite',
+      );
+      final pending = await service.recordPendingOperation(
+        await createInitial(),
+        DatabaseRestoreJournalPendingOperation(
+          operationId: 'safety-evidence',
+          operation: DatabaseRestoreJournalOperation.createSafetyBackup,
+          mutationKind: DatabaseRestoreJournalMutationKind.create,
+          sourcePath: activeDatabasePath,
+          destinationPath: safetyBackupPath,
+        ),
+      );
+
+      expect((await loadLatest())!.safetyBackupVerified, isFalse);
+
+      await expectJournalError(
+        service.recordSafetyBackupVerified(
+          pending,
+          evidence: const DatabaseRestoreJournalOperationEvidence(
+            sourceExists: true,
+            destinationExists: true,
+            destinationManifestExists: true,
+            partialBackupExists: true,
+            safetyBackupVerified: true,
+          ),
+        ),
+        DatabaseRestoreJournalErrorCode.invalidPhaseTransition,
+      );
+      expect((await loadLatest())!.safetyBackupVerified, isFalse);
+
+      final verified = await service.recordSafetyBackupVerified(
+        pending,
+        evidence: const DatabaseRestoreJournalOperationEvidence(
+          sourceExists: true,
+          destinationExists: true,
+          destinationManifestExists: true,
+          safetyBackupVerified: true,
+        ),
+      );
+      final persisted = (await loadLatest())!;
+      expect(verified.safetyBackupVerified, isTrue);
+      expect(persisted.safetyBackupPath, safetyBackupPath);
+      expect(persisted.safetyBackupVerified, isTrue);
+      expect(
+        persisted.pendingOperation?.operation,
+        DatabaseRestoreJournalOperation.createSafetyBackup,
+      );
+    },
+  );
 }
 
 class _FailingWriteOperations extends IoDatabaseRestoreJournalFileOperations {

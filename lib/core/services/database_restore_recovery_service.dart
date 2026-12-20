@@ -97,14 +97,14 @@ class DatabaseRestoreRecoveryService {
       } catch (error) {
         if (_sessionHost.state != DatabaseSessionState.recovering) rethrow;
         candidateFailure = error;
-        await journalTransaction.retainPendingOperationForInspection();
+        await _inspectPendingOperation(journalTransaction);
       }
     } else {
       candidateFailure = StateError(
         preparation.replacementFailureReason ??
             'The selected candidate could not be installed.',
       );
-      await journalTransaction.retainPendingOperationForInspection();
+      await _inspectPendingOperation(journalTransaction);
     }
 
     try {
@@ -122,7 +122,7 @@ class DatabaseRestoreRecoveryService {
     } catch (error) {
       if (_sessionHost.state != DatabaseSessionState.recovering) rethrow;
       originalRecoveryFailure = error;
-      await journalTransaction.retainPendingOperationForInspection();
+      await _inspectPendingOperation(journalTransaction);
     }
 
     try {
@@ -315,7 +315,7 @@ class DatabaseRestoreRecoveryService {
       await _validateBuildAndPublish(activePath, journalTransaction);
     } catch (_) {
       if (_sessionHost.state != DatabaseSessionState.recovering) rethrow;
-      await journalTransaction.retainPendingOperationForInspection();
+      await _inspectPendingOperation(journalTransaction);
       if (journalTransaction.journal.phase ==
           DatabaseRestoreJournalPhase.rollingBack) {
         await _quarantineActiveDatabase(
@@ -337,8 +337,24 @@ class DatabaseRestoreRecoveryService {
       if (!await _fileOperations.exists(preservedPath)) continue;
       final suffix = _sidecarSuffix(preservedPath);
       final destination = '${preparation.activeDatabasePath}$suffix';
-      if (onlyWhenDestinationMissing &&
-          await _fileOperations.exists(destination)) {
+      if (await _fileOperations.exists(destination)) {
+        if (onlyWhenDestinationMissing) continue;
+        if (await _fileOperations.filesMatch(preservedPath, destination)) {
+          await _reconcileRestoredSidecar(
+            journalTransaction,
+            preservedPath,
+            destination,
+          );
+        }
+        // An existing sidecar is never overwritten: it may already be the
+        // restored, valid copy from an interrupted earlier recovery pass.
+        continue;
+      }
+      if (_hasCompletedSidecarCopy(
+        journalTransaction.journal,
+        preservedPath,
+        destination,
+      )) {
         continue;
       }
       if (journalTransaction.journal.phase ==
@@ -415,6 +431,26 @@ class DatabaseRestoreRecoveryService {
       if (!await _fileOperations.exists(sidecar.preservedPath)) continue;
       final suffix = _sidecarSuffix(sidecar.originalPath);
       final destination = '${preparation.activeDatabasePath}$suffix';
+      if (await _fileOperations.exists(destination)) {
+        if (await _fileOperations.filesMatch(
+          sidecar.preservedPath,
+          destination,
+        )) {
+          await _reconcileRestoredSidecar(
+            journalTransaction,
+            sidecar.preservedPath,
+            destination,
+          );
+        }
+        continue;
+      }
+      if (_hasCompletedSidecarCopy(
+        journalTransaction.journal,
+        sidecar.preservedPath,
+        destination,
+      )) {
+        continue;
+      }
       final operation = switch (suffix) {
         '-journal' =>
           DatabaseRestoreJournalOperation.restoreCandidateJournalSidecar,
@@ -437,9 +473,7 @@ class DatabaseRestoreRecoveryService {
     DatabaseRestorePreparationResult preparation,
     DatabaseRestoreJournalTransaction journalTransaction,
   ) async {
-    if (journalTransaction.journal.pendingOperation != null) {
-      await journalTransaction.retainPendingOperationForInspection();
-    }
+    await _inspectPendingOperation(journalTransaction);
     if (journalTransaction.journal.phase !=
         DatabaseRestoreJournalPhase.safetyRecovery) {
       await journalTransaction.transition(
@@ -447,6 +481,23 @@ class DatabaseRestoreRecoveryService {
       );
     }
     final safetyBackup = File(preparation.safetyBackupPath);
+    if (!journalTransaction.journal.safetyBackupVerified ||
+        !_samePath(
+          journalTransaction.journal.safetyBackupPath ?? '',
+          safetyBackup.path,
+        ) ||
+        !await _fileOperations.exists(safetyBackup.path) ||
+        !await _fileOperations.exists(
+          FullDatabaseBackupService.manifestFileFor(safetyBackup).path,
+        ) ||
+        await _fileOperations.exists('${safetyBackup.path}.partial') ||
+        await _fileOperations.exists(
+          '${FullDatabaseBackupService.manifestFileFor(safetyBackup).path}.partial',
+        )) {
+      throw StateError(
+        'The safety backup is not verified and complete in the journal.',
+      );
+    }
     final safetyValidation = await _backupService.validateRestoreCandidate(
       safetyBackup,
     );
@@ -480,7 +531,7 @@ class DatabaseRestoreRecoveryService {
       );
     } catch (_) {
       if (_sessionHost.state != DatabaseSessionState.recovering) rethrow;
-      await journalTransaction.retainPendingOperationForInspection();
+      await _inspectPendingOperation(journalTransaction);
       await _quarantineActiveDatabase(
         preparation,
         journalTransaction: journalTransaction,
@@ -563,6 +614,85 @@ class DatabaseRestoreRecoveryService {
     throw FileSystemException(
       'Could not allocate a unique retained recovery artifact.',
       directoryPath,
+    );
+  }
+
+  bool _hasCompletedSidecarCopy(
+    DatabaseRestoreJournal journal,
+    String sourcePath,
+    String destinationPath,
+  ) => journal.completedOperations.any(
+    (operation) =>
+        _samePath(operation.sourcePath, sourcePath) &&
+        _samePath(operation.destinationPath, destinationPath),
+  );
+
+  Future<void> _reconcileRestoredSidecar(
+    DatabaseRestoreJournalTransaction journalTransaction,
+    String sourcePath,
+    String destinationPath,
+  ) async {
+    const evidence = DatabaseRestoreJournalOperationEvidence(
+      sourceExists: true,
+      destinationExists: true,
+      contentsMatch: true,
+    );
+    final pending = journalTransaction.journal.pendingOperation;
+    if (pending != null &&
+        _samePath(pending.sourcePath, sourcePath) &&
+        _samePath(pending.destinationPath, destinationPath)) {
+      await journalTransaction.inspectPendingOperationAfterInspection(
+        evidence: evidence,
+      );
+      return;
+    }
+    final unresolved = journalTransaction.journal.unresolvedOperations.where(
+      (operation) =>
+          _samePath(operation.sourcePath, sourcePath) &&
+          _samePath(operation.destinationPath, destinationPath),
+    );
+    for (final operation in unresolved) {
+      await journalTransaction.reconcileUnresolvedOperation(
+        operationId: operation.operationId,
+        resolution: DatabaseRestoreJournalOperationResolution.completed,
+        evidence: evidence,
+      );
+    }
+  }
+
+  Future<void> _inspectPendingOperation(
+    DatabaseRestoreJournalTransaction journalTransaction,
+  ) async {
+    final pending = journalTransaction.journal.pendingOperation;
+    if (pending == null) return;
+    final manifestPath = p.setExtension(pending.destinationPath, '.json');
+    final sourceExists = await _fileOperations.exists(pending.sourcePath);
+    final destinationExists = await _fileOperations.exists(
+      pending.destinationPath,
+    );
+    final publicationConfirmed =
+        _sessionHost.state == DatabaseSessionState.ready &&
+        _samePath(_sessionHost.databasePath, pending.destinationPath);
+    await journalTransaction.inspectPendingOperationAfterInspection(
+      evidence: DatabaseRestoreJournalOperationEvidence(
+        sourceExists: sourceExists,
+        destinationExists: destinationExists,
+        contentsMatch:
+            sourceExists &&
+            destinationExists &&
+            await _fileOperations.filesMatch(
+              pending.sourcePath,
+              pending.destinationPath,
+            ),
+        destinationManifestExists: await _fileOperations.exists(manifestPath),
+        partialBackupExists: await _fileOperations.exists(
+          '${pending.destinationPath}.partial',
+        ),
+        partialManifestExists: await _fileOperations.exists(
+          '$manifestPath.partial',
+        ),
+        publicationConfirmed: publicationConfirmed,
+      ),
     );
   }
 
