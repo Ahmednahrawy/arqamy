@@ -34,6 +34,7 @@ Invoice _invoice(String id, String name, {String? customerId}) {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late Directory temporaryDirectory;
   late AppDatabase database;
   late CustomerRegistry registry;
