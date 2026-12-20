@@ -3820,6 +3820,31 @@ class S {
     );
   }
 
+  /// `Units`
+  String get inventory_total_quantity {
+    return Intl.message(
+      'Units',
+      name: 'inventory_total_quantity',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Min`
+  String get inventory_minimum {
+    return Intl.message('Min', name: 'inventory_minimum', desc: '', args: []);
+  }
+
+  /// `Appearance`
+  String get appearance {
+    return Intl.message('Appearance', name: 'appearance', desc: '', args: []);
+  }
+
+  /// `System`
+  String get system_mode {
+    return Intl.message('System', name: 'system_mode', desc: '', args: []);
+  }
+
   /// `Company info shown on invoice`
   String get company_info_on_invoice {
     return Intl.message(
@@ -3953,31 +3978,6 @@ class S {
       desc: '',
       args: [],
     );
-  }
-
-  /// `Units`
-  String get inventory_total_quantity {
-    return Intl.message(
-      'Units',
-      name: 'inventory_total_quantity',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Min`
-  String get inventory_minimum {
-    return Intl.message('Min', name: 'inventory_minimum', desc: '', args: []);
-  }
-
-  /// `Appearance`
-  String get appearance {
-    return Intl.message('Appearance', name: 'appearance', desc: '', args: []);
-  }
-
-  /// `System`
-  String get system_mode {
-    return Intl.message('System', name: 'system_mode', desc: '', args: []);
   }
 
   /// `Invoices`
