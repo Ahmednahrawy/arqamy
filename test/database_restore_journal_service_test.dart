@@ -1,0 +1,645 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:arqamy/core/services/database_restore_journal_service.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+
+const _transactionId = '123e4567-e89b-42d3-a456-426614174000';
+
+void main() {
+  late Directory temporaryDirectory;
+  late Directory transactionDirectory;
+  late DatabaseRestoreJournalService service;
+  late String activeDatabasePath;
+  late String selectedBackupPath;
+  late String stagingDirectoryPath;
+  late String stagedCandidatePath;
+  late String stagedManifestPath;
+
+  setUp(() async {
+    temporaryDirectory = await Directory.systemTemp.createTemp(
+      'arqamy_restore_journal_test_',
+    );
+    transactionDirectory = Directory(
+      p.join(temporaryDirectory.path, 'transaction'),
+    );
+    activeDatabasePath = p.join(temporaryDirectory.path, 'active.sqlite');
+    selectedBackupPath = p.join(
+      temporaryDirectory.path,
+      'external-backups',
+      'selected.sqlite',
+    );
+    stagingDirectoryPath = p.join(
+      transactionDirectory.path,
+      '.arqamy-restore-test',
+    );
+    stagedCandidatePath = p.join(stagingDirectoryPath, 'selected.sqlite');
+    stagedManifestPath = p.join(stagingDirectoryPath, 'selected.json');
+    service = DatabaseRestoreJournalService(
+      transactionDirectory: transactionDirectory,
+    );
+  });
+
+  tearDown(() async {
+    if (await temporaryDirectory.exists()) {
+      await temporaryDirectory.delete(recursive: true);
+    }
+  });
+
+  Future<DatabaseRestoreJournal> createInitial({
+    String? transactionId,
+    String? selectedBackup,
+    DatabaseRestoreJournalFileOperations? fileOperations,
+  }) async {
+    if (fileOperations != null) {
+      service = DatabaseRestoreJournalService(
+        transactionDirectory: transactionDirectory,
+        fileOperations: fileOperations,
+      );
+    }
+    return service.createInitialJournal(
+      activeDatabasePath: activeDatabasePath,
+      selectedBackupPath: selectedBackup ?? selectedBackupPath,
+      transactionId: transactionId ?? _transactionId,
+      stagingDirectoryPath: stagingDirectoryPath,
+      stagedCandidatePath: stagedCandidatePath,
+      stagedManifestPath: stagedManifestPath,
+      now: DateTime.utc(2027, 1, 2),
+    );
+  }
+
+  Future<DatabaseRestoreJournal?> loadLatest({
+    String? transactionId,
+    String? expectedActivePath,
+    String? expectedTransactionDirectory,
+  }) => service.loadLatestPublishedJournal(
+    transactionId: transactionId ?? _transactionId,
+    expectedActiveDatabasePath: expectedActivePath ?? activeDatabasePath,
+    expectedTransactionDirectory:
+        expectedTransactionDirectory ?? transactionDirectory.path,
+  );
+
+  Future<void> expectJournalError(
+    Future<Object?> operation,
+    DatabaseRestoreJournalErrorCode code,
+  ) async {
+    await expectLater(
+      operation,
+      throwsA(
+        isA<DatabaseRestoreJournalException>().having(
+          (error) => error.code,
+          'code',
+          code,
+        ),
+      ),
+    );
+  }
+
+  String publishedPath(int revision, String nonce) => p.join(
+    transactionDirectory.path,
+    'database-restore-journal-$_transactionId-r'
+    '${revision.toString().padLeft(12, '0')}-$nonce.json',
+  );
+
+  Future<File> journalFile(int revision) async {
+    final matches = await transactionDirectory
+        .list(followLinks: false)
+        .where(
+          (entity) => p
+              .basename(entity.path)
+              .startsWith(
+                'database-restore-journal-$_transactionId-r'
+                '${revision.toString().padLeft(12, '0')}-',
+              ),
+        )
+        .toList();
+    return File(matches.single.path);
+  }
+
+  test('creates and persists an initial journal revision', () async {
+    final journal = await createInitial();
+    final discovery = await service.listPublishedRevisions(
+      transactionId: _transactionId,
+    );
+
+    expect(journal.revision, 1);
+    expect(journal.phase, DatabaseRestoreJournalPhase.prepared);
+    expect(discovery.publishedRevisions, hasLength(1));
+    expect(discovery.publishedRevisions.single.file.existsSync(), isTrue);
+    expect(
+      p.basename(discovery.publishedRevisions.single.file.path),
+      matches(RegExp(r'-r000000000001-[0-9a-f]{32}\.json$')),
+    );
+  });
+
+  test('loads the persisted journal', () async {
+    final initial = await createInitial();
+    final loaded = await loadLatest();
+
+    expect(loaded?.toJson(), initial.toJson());
+  });
+
+  test('distinguishes no published journal from a persisted one', () async {
+    expect(await loadLatest(), isNull);
+  });
+
+  test(
+    'persists complete increasing revisions and selects the newest',
+    () async {
+      final initial = await createInitial();
+      final preserving = await service.transitionPhase(
+        initial,
+        DatabaseRestoreJournalPhase.preservingOriginal,
+      );
+      final preserved = await service.transitionPhase(
+        preserving,
+        DatabaseRestoreJournalPhase.originalPreserved,
+      );
+      final loaded = await loadLatest();
+
+      expect(preserving.revision, 2);
+      expect(preserved.revision, 3);
+      expect(loaded?.revision, 3);
+      expect(loaded?.phase, DatabaseRestoreJournalPhase.originalPreserved);
+      expect(
+        (await service.listPublishedRevisions(
+          transactionId: _transactionId,
+        )).publishedRevisions.map((item) => item.revision),
+        [1, 2, 3],
+      );
+    },
+  );
+
+  test('rejects malformed JSON in the newest published revision', () async {
+    await createInitial();
+    await File(
+      publishedPath(2, 'f' * 32),
+    ).writeAsString('{invalid', flush: true);
+
+    await expectJournalError(
+      loadLatest(),
+      DatabaseRestoreJournalErrorCode.corruptPublishedRevision,
+    );
+  });
+
+  test('rejects a published journal with a missing required field', () async {
+    final journal = await createInitial();
+    final map = journal.toJson()..remove('safetyBackupPath');
+    await (await journalFile(1)).writeAsString(jsonEncode(map), flush: true);
+
+    await expectJournalError(
+      loadLatest(),
+      DatabaseRestoreJournalErrorCode.missingRequiredField,
+    );
+  });
+
+  test('rejects an unsupported format version', () async {
+    final journal = await createInitial();
+    final map = journal.toJson()..['formatVersion'] = 99;
+    await (await journalFile(1)).writeAsString(jsonEncode(map), flush: true);
+
+    await expectJournalError(
+      loadLatest(),
+      DatabaseRestoreJournalErrorCode.unsupportedFormatVersion,
+    );
+  });
+
+  test('rejects an invalid transaction ID', () async {
+    await expectJournalError(
+      createInitial(transactionId: '../invalid'),
+      DatabaseRestoreJournalErrorCode.invalidTransactionId,
+    );
+  });
+
+  test('rejects invalid phase and pending-operation values', () async {
+    final journal = await createInitial();
+    final invalidPhase = journal.toJson()..['phase'] = 'unknown';
+    await (await journalFile(
+      1,
+    )).writeAsString(jsonEncode(invalidPhase), flush: true);
+    await expectJournalError(
+      loadLatest(),
+      DatabaseRestoreJournalErrorCode.invalidPhase,
+    );
+
+    final invalidOperation = journal.toJson()
+      ..['pendingOperation'] = {
+        'operation': 'unknown',
+        'sourcePath': activeDatabasePath,
+        'destinationPath': stagedCandidatePath,
+      };
+    await (await journalFile(
+      1,
+    )).writeAsString(jsonEncode(invalidOperation), flush: true);
+    await expectJournalError(
+      loadLatest(),
+      DatabaseRestoreJournalErrorCode.invalidOperation,
+    );
+  });
+
+  test('rejects malformed field types', () async {
+    final journal = await createInitial();
+    final map = journal.toJson()..['revision'] = 'one';
+    await (await journalFile(1)).writeAsString(jsonEncode(map), flush: true);
+
+    await expectJournalError(
+      loadLatest(),
+      DatabaseRestoreJournalErrorCode.malformedJournal,
+    );
+  });
+
+  test('rejects path traversal in generated transaction artifacts', () async {
+    final journal = await createInitial();
+    final traversing = journal.copyWith(
+      stagedCandidatePath: p.join(stagingDirectoryPath, '..', 'outside.sqlite'),
+    );
+
+    await expectJournalError(
+      service.validateJournal(
+        traversing,
+        expectedActiveDatabasePath: activeDatabasePath,
+        expectedTransactionDirectory: transactionDirectory.path,
+      ),
+      DatabaseRestoreJournalErrorCode.invalidPaths,
+    );
+  });
+
+  test(
+    'rejects generated artifact paths outside the transaction directory',
+    () async {
+      final journal = await createInitial();
+      final invalid = journal.copyWith(
+        safetyBackupPath: p.join(temporaryDirectory.path, 'safety.sqlite'),
+      );
+
+      await expectJournalError(
+        service.validateJournal(
+          invalid,
+          expectedActiveDatabasePath: activeDatabasePath,
+          expectedTransactionDirectory: transactionDirectory.path,
+        ),
+        DatabaseRestoreJournalErrorCode.invalidPaths,
+      );
+    },
+  );
+
+  test(
+    'accepts a selected backup path outside the transaction directory',
+    () async {
+      final journal = await createInitial();
+
+      await service.validateJournal(
+        journal,
+        expectedActiveDatabasePath: activeDatabasePath,
+        expectedTransactionDirectory: transactionDirectory.path,
+      );
+      expect(journal.selectedBackupPath, selectedBackupPath);
+    },
+  );
+
+  test(
+    'rejects conflicting published files with the same revision number',
+    () async {
+      final journal = await createInitial();
+      await File(
+        publishedPath(1, 'e' * 32),
+      ).writeAsString(jsonEncode(journal.toJson()), flush: true);
+
+      await expectJournalError(
+        loadLatest(),
+        DatabaseRestoreJournalErrorCode.conflictingRevisions,
+      );
+    },
+  );
+
+  test(
+    'does not fall back when the newest published revision is corrupt',
+    () async {
+      final initial = await createInitial();
+      final next = await service.transitionPhase(
+        initial,
+        DatabaseRestoreJournalPhase.preservingOriginal,
+      );
+      await (await journalFile(
+        next.revision,
+      )).writeAsString('{bad', flush: true);
+
+      await expectJournalError(
+        loadLatest(),
+        DatabaseRestoreJournalErrorCode.corruptPublishedRevision,
+      );
+    },
+  );
+
+  test(
+    'ignores and reports incomplete temporary files during discovery',
+    () async {
+      await createInitial();
+      final incomplete = File(
+        p.join(
+          transactionDirectory.path,
+          'database-restore-journal-$_transactionId-r000000000002-'
+          '${'a' * 32}.tmp',
+        ),
+      );
+      await incomplete.writeAsString('partial', flush: true);
+
+      final discovery = await service.listPublishedRevisions(
+        transactionId: _transactionId,
+      );
+
+      expect(discovery.publishedRevisions, hasLength(1));
+      expect(discovery.incompleteTemporaryFiles, contains(incomplete.path));
+      expect((await loadLatest())?.revision, 1);
+    },
+  );
+
+  test('does not follow a symbolic-link journal artifact', () async {
+    await createInitial();
+    final journalPath = (await service.listPublishedRevisions(
+      transactionId: _transactionId,
+    )).publishedRevisions.single.file.path;
+    service = DatabaseRestoreJournalService(
+      transactionDirectory: transactionDirectory,
+      fileOperations: _SymbolicLinkOperations(journalPath),
+    );
+
+    await expectJournalError(
+      service.listPublishedRevisions(transactionId: _transactionId),
+      DatabaseRestoreJournalErrorCode.invalidPaths,
+    );
+  });
+
+  test(
+    'propagates a write failure and reports its partial temporary file',
+    () async {
+      final operations = _FailingWriteOperations();
+      service = DatabaseRestoreJournalService(
+        transactionDirectory: transactionDirectory,
+        fileOperations: operations,
+      );
+
+      await expectLater(createInitial(), throwsA(isA<FileSystemException>()));
+      final discovery = await service.listPublishedRevisions(
+        transactionId: _transactionId,
+      );
+
+      expect(discovery.publishedRevisions, isEmpty);
+      expect(discovery.incompleteTemporaryFiles, hasLength(1));
+    },
+  );
+
+  test('preserves the prior revision when publication rename fails', () async {
+    final operations = _FailingRenameOperations();
+    final initial = await createInitial(fileOperations: operations);
+    operations.failNextRename = true;
+
+    await expectLater(
+      service.transitionPhase(
+        initial,
+        DatabaseRestoreJournalPhase.preservingOriginal,
+      ),
+      throwsA(isA<FileSystemException>()),
+    );
+
+    expect((await loadLatest())?.revision, 1);
+    final discovery = await service.listPublishedRevisions(
+      transactionId: _transactionId,
+    );
+    expect(discovery.publishedRevisions, hasLength(1));
+    expect(discovery.incompleteTemporaryFiles, hasLength(1));
+  });
+
+  test('propagates filesystem read failures', () async {
+    final operations = _FailingReadOperations();
+    await createInitial(fileOperations: operations);
+    operations.failReads = true;
+
+    await expectLater(loadLatest(), throwsA(isA<FileSystemException>()));
+  });
+
+  test(
+    'rejects invalid phase transitions without persisting a revision',
+    () async {
+      final initial = await createInitial();
+
+      await expectJournalError(
+        service.transitionPhase(
+          initial,
+          DatabaseRestoreJournalPhase.candidateValidated,
+        ),
+        DatabaseRestoreJournalErrorCode.invalidPhaseTransition,
+      );
+      expect((await loadLatest())?.revision, 1);
+    },
+  );
+
+  test('persists pending operation intent and completion separately', () async {
+    final initial = await createInitial();
+    final rollbackPath = p.join(transactionDirectory.path, 'rollback.sqlite');
+    final pending = await service.recordPendingOperation(
+      initial,
+      DatabaseRestoreJournalPendingOperation(
+        operation: DatabaseRestoreJournalOperation.preserveOriginalDatabase,
+        sourcePath: activeDatabasePath,
+        destinationPath: rollbackPath,
+      ),
+    );
+
+    expect(pending.revision, 2);
+    expect(pending.phase, DatabaseRestoreJournalPhase.preservingOriginal);
+    expect(pending.pendingOperation, isNotNull);
+    expect((await loadLatest())?.pendingOperation, isNotNull);
+
+    final completed = await service.completePendingOperation(pending);
+    expect(completed.revision, 3);
+    expect(completed.phase, DatabaseRestoreJournalPhase.originalPreserved);
+    expect(completed.pendingOperation, isNull);
+    expect(completed.originalRollbackDatabasePath, rollbackPath);
+    expect((await loadLatest())?.pendingOperation, isNull);
+  });
+
+  test('retains pending intent when an operation is marked failed', () async {
+    final initial = await createInitial();
+    final pending = await service.recordPendingOperation(
+      initial,
+      DatabaseRestoreJournalPendingOperation(
+        operation: DatabaseRestoreJournalOperation.stageCandidateFile,
+        sourcePath: selectedBackupPath,
+        destinationPath: stagedCandidatePath,
+      ),
+    );
+    final failed = await service.transitionPhase(
+      pending,
+      DatabaseRestoreJournalPhase.failed,
+    );
+
+    expect(failed.phase, DatabaseRestoreJournalPhase.failed);
+    expect(failed.pendingOperation, isNotNull);
+    expect((await loadLatest())?.pendingOperation, isNotNull);
+    await expectJournalError(
+      service.completePendingOperation(failed),
+      DatabaseRestoreJournalErrorCode.invalidPhaseTransition,
+    );
+  });
+
+  test('records an original database rollback operation', () async {
+    var journal = await createInitial();
+    final rollbackPath = p.join(transactionDirectory.path, 'rollback.sqlite');
+    journal = await service.recordPendingOperation(
+      journal,
+      DatabaseRestoreJournalPendingOperation(
+        operation: DatabaseRestoreJournalOperation.preserveOriginalDatabase,
+        sourcePath: activeDatabasePath,
+        destinationPath: rollbackPath,
+      ),
+    );
+    journal = await service.completePendingOperation(journal);
+    journal = await service.transitionPhase(
+      journal,
+      DatabaseRestoreJournalPhase.installingCandidate,
+    );
+    journal = await service.recordPendingOperation(
+      journal,
+      DatabaseRestoreJournalPendingOperation(
+        operation: DatabaseRestoreJournalOperation.installCandidate,
+        sourcePath: stagedCandidatePath,
+        destinationPath: activeDatabasePath,
+      ),
+    );
+    journal = await service.completePendingOperation(journal);
+    journal = await service.transitionPhase(
+      journal,
+      DatabaseRestoreJournalPhase.candidateValidated,
+    );
+    journal = await service.transitionPhase(
+      journal,
+      DatabaseRestoreJournalPhase.rollingBack,
+    );
+    journal = await service.recordPendingOperation(
+      journal,
+      DatabaseRestoreJournalPendingOperation(
+        operation: DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+        sourcePath: rollbackPath,
+        destinationPath: activeDatabasePath,
+      ),
+    );
+
+    expect(
+      journal.pendingOperation?.operation,
+      DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+    );
+    final restored = await service.completePendingOperation(journal);
+    expect(restored.phase, DatabaseRestoreJournalPhase.originalRestored);
+    expect(
+      (await loadLatest())?.phase,
+      DatabaseRestoreJournalPhase.originalRestored,
+    );
+  });
+
+  test('records each original SQLite sidecar movement', () async {
+    var journal = await createInitial();
+    final sidecars = <String, (DatabaseRestoreJournalOperation, String)>{
+      '-journal': (
+        DatabaseRestoreJournalOperation.preserveJournalSidecar,
+        'journal',
+      ),
+      '-wal': (DatabaseRestoreJournalOperation.preserveWalSidecar, 'wal'),
+      '-shm': (DatabaseRestoreJournalOperation.preserveShmSidecar, 'shm'),
+    };
+
+    for (final entry in sidecars.entries) {
+      final source = '$activeDatabasePath${entry.key}';
+      final destination = p.join(transactionDirectory.path, entry.value.$2);
+      journal = await service.recordPendingOperation(
+        journal,
+        DatabaseRestoreJournalPendingOperation(
+          operation: entry.value.$1,
+          sourcePath: source,
+          destinationPath: destination,
+        ),
+      );
+      journal = await service.completePendingOperation(journal);
+    }
+
+    expect(journal.originalSidecars, hasLength(3));
+    expect(journal.originalSidecars.map((item) => item.preservedPath), [
+      p.join(transactionDirectory.path, 'journal'),
+      p.join(transactionDirectory.path, 'wal'),
+      p.join(transactionDirectory.path, 'shm'),
+    ]);
+  });
+
+  test(
+    'rejects a load using a different expected active database path',
+    () async {
+      await createInitial();
+
+      await expectJournalError(
+        loadLatest(
+          expectedActivePath: p.join(temporaryDirectory.path, 'other'),
+        ),
+        DatabaseRestoreJournalErrorCode.invalidPaths,
+      );
+    },
+  );
+
+  test('compares Windows paths without case sensitivity', () async {
+    final journal = await createInitial();
+
+    await service.validateJournal(
+      journal,
+      expectedActiveDatabasePath: activeDatabasePath.toUpperCase(),
+      expectedTransactionDirectory: transactionDirectory.path.toUpperCase(),
+    );
+  }, skip: !Platform.isWindows);
+}
+
+class _FailingWriteOperations extends IoDatabaseRestoreJournalFileOperations {
+  @override
+  Future<void> writeAndFlush(String path, String contents) async {
+    await File(path).create(exclusive: true);
+    await File(path).writeAsString('{partial', flush: true);
+    throw const FileSystemException('Simulated journal write failure');
+  }
+}
+
+class _FailingRenameOperations extends IoDatabaseRestoreJournalFileOperations {
+  bool failNextRename = false;
+
+  @override
+  Future<void> renameFile(String sourcePath, String destinationPath) async {
+    if (failNextRename) {
+      failNextRename = false;
+      throw const FileSystemException('Simulated journal publication failure');
+    }
+    await super.renameFile(sourcePath, destinationPath);
+  }
+}
+
+class _FailingReadOperations extends IoDatabaseRestoreJournalFileOperations {
+  bool failReads = false;
+
+  @override
+  Future<String> readAsString(String path) {
+    if (failReads) {
+      throw const FileSystemException('Simulated journal read failure');
+    }
+    return super.readAsString(path);
+  }
+}
+
+class _SymbolicLinkOperations extends IoDatabaseRestoreJournalFileOperations {
+  _SymbolicLinkOperations(this.linkPath);
+
+  final String linkPath;
+
+  @override
+  Future<FileSystemEntityType> type(String path) {
+    if (p.equals(path, linkPath)) {
+      return Future.value(FileSystemEntityType.link);
+    }
+    return super.type(path);
+  }
+}
