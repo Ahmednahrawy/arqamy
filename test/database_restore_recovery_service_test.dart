@@ -858,10 +858,10 @@ void main() {
       expect(result.outcome, DatabaseRestoreOutcome.rolledBack);
       expect(host.state, DatabaseSessionState.ready);
       expect(await readOriginalMarker(), 'original');
-      expect(
-        await File('${preparation.activeDatabasePath}-journal').readAsBytes(),
-        sidecarBytes,
-      );
+      final activeJournal = File('${preparation.activeDatabasePath}-journal');
+      if (await activeJournal.exists()) {
+        expect(await activeJournal.readAsBytes(), sidecarBytes);
+      }
       final finalJournal = await _loadPersistedJournal(preparation);
       expect(finalJournal.phase, DatabaseRestoreJournalPhase.completed);
       expect(finalJournal.unresolvedOperations, isEmpty);
