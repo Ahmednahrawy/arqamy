@@ -203,7 +203,6 @@ class FullDatabaseBackupService {
         )
         .cast<File>();
     for (final manifestFile in orphanManifests) {
-      if (!await _isBackupManifestCandidate(manifestFile)) continue;
       final metadata = await _readCatalogManifest(manifestFile);
       entries.add(
         DatabaseBackupCatalogEntry(
@@ -239,24 +238,6 @@ class FullDatabaseBackupService {
   String _normalizeCatalogPath(String path) {
     final normalized = p.normalize(path);
     return Platform.isWindows ? normalized.toLowerCase() : normalized;
-  }
-
-  Future<bool> _isBackupManifestCandidate(File file) async {
-    final stem = p.basenameWithoutExtension(file.path).toLowerCase();
-    if (stem.startsWith('arqamy-full-database-backup-')) return true;
-    try {
-      final decoded = jsonDecode(await file.readAsString());
-      if (decoded is! Map<String, dynamic>) return false;
-      return decoded.containsKey('manifest_version') ||
-          decoded.containsKey('backup_type') ||
-          decoded.containsKey('backup_id') ||
-          decoded.containsKey('database_schema_version') ||
-          decoded.containsKey('file_name');
-    } on FormatException {
-      return false;
-    } on FileSystemException {
-      return false;
-    }
   }
 
   Future<_CatalogManifestMetadata> _readCatalogManifest(

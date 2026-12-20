@@ -340,17 +340,27 @@ void main() {
       await File(
         '${backupDirectory.path}${Platform.pathSeparator}notes.json',
       ).writeAsString('{}');
+      final malformedOrphan = File(
+        '${backupDirectory.path}${Platform.pathSeparator}broken.json',
+      );
+      await malformedOrphan.writeAsString('{invalid');
 
       final entries = await service.listBackups(
         sourceDirectory: backupDirectory,
       );
 
-      expect(entries, hasLength(2));
+      expect(entries, hasLength(4));
       final pairedEntry = entries.singleWhere(
         (entry) => entry.backupFile != null,
       );
       final orphanEntry = entries.singleWhere(
-        (entry) => entry.backupFile == null,
+        (entry) => entry.manifestFile.path == orphanManifest.path,
+      );
+      final emptyOrphanEntry = entries.singleWhere(
+        (entry) => entry.manifestFile.path.endsWith('notes.json'),
+      );
+      final malformedOrphanEntry = entries.singleWhere(
+        (entry) => entry.manifestFile.path == malformedOrphan.path,
       );
       expect(pairedEntry.isVerified, isTrue);
       expect(orphanEntry.isOrphanedManifest, isTrue);
@@ -361,6 +371,22 @@ void main() {
       expect(orphanEntry.isVerified, isFalse);
       expect(
         orphanEntry.verification.failureReason,
+        contains('corresponding SQLite backup file is missing'),
+      );
+      expect(emptyOrphanEntry.isOrphanedManifest, isTrue);
+      expect(emptyOrphanEntry.createdAt, isNull);
+      expect(emptyOrphanEntry.databaseSchemaVersion, isNull);
+      expect(emptyOrphanEntry.fileSizeBytes, isNull);
+      expect(
+        emptyOrphanEntry.verification.failureReason,
+        contains('corresponding SQLite backup file is missing'),
+      );
+      expect(malformedOrphanEntry.isOrphanedManifest, isTrue);
+      expect(malformedOrphanEntry.createdAt, isNull);
+      expect(malformedOrphanEntry.databaseSchemaVersion, isNull);
+      expect(malformedOrphanEntry.fileSizeBytes, isNull);
+      expect(
+        malformedOrphanEntry.verification.failureReason,
         contains('corresponding SQLite backup file is missing'),
       );
     },
