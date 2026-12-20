@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:arqamy/core/database/database_operation_coordinator.dart';
 import 'package:arqamy/core/database/database_session_host.dart';
+import 'package:arqamy/core/services/database_restore_journal_service.dart';
 import 'package:arqamy/core/services/database_restore_preflight_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
@@ -20,6 +21,7 @@ class DatabaseRestorePreparationResult {
     required this.rollbackDatabasePath,
     required this.stagingDirectoryPath,
     required this.stagedManifestPath,
+    required this.journal,
     required this.preservedSidecarPaths,
     this.candidateInstalled = true,
     this.replacementFailureReason,
@@ -31,6 +33,7 @@ class DatabaseRestorePreparationResult {
   final String rollbackDatabasePath;
   final String stagingDirectoryPath;
   final String stagedManifestPath;
+  final DatabaseRestoreJournal journal;
   final List<String> preservedSidecarPaths;
   final bool candidateInstalled;
   final String? replacementFailureReason;
@@ -65,11 +68,15 @@ class DatabaseRestoreFileReplacementService {
     required DatabaseSessionHost sessionHost,
     DatabaseRestoreFileOperations fileOperations =
         const IoDatabaseRestoreFileOperations(),
+    DatabaseRestoreJournalFileOperations journalFileOperations =
+        const IoDatabaseRestoreJournalFileOperations(),
   }) : _sessionHost = sessionHost,
-       _fileOperations = fileOperations;
+       _fileOperations = fileOperations,
+       _journalFileOperations = journalFileOperations;
 
   final DatabaseSessionHost _sessionHost;
   final DatabaseRestoreFileOperations _fileOperations;
+  final DatabaseRestoreJournalFileOperations _journalFileOperations;
 
   Future<DatabaseRestorePreparationResult> prepareAndReplace({
     required File candidate,
@@ -102,6 +109,7 @@ class DatabaseRestoreFileReplacementService {
     Directory? stagingDirectory;
     String? stagedManifestPath;
     String? rollbackPath;
+    DatabaseRestoreJournalTransaction? journalTransaction;
 
     try {
       final session = await _sessionHost.beginRestoreRecovery();
@@ -113,22 +121,6 @@ class DatabaseRestoreFileReplacementService {
         );
       }
 
-      // No application writes can occur after recovery starts. The live
-      // database connection remains open while VACUUM INTO creates this copy.
-      safetyBackup = await session.backupService.createBackup(
-        destinationDirectory: safetyBackupDirectory,
-        now: now,
-      );
-      final safetyVerification = await session.backupService.verifyBackup(
-        safetyBackup,
-      );
-      if (!safetyVerification.isValid) {
-        throw DatabaseRestorePreparationException(
-          'The safety backup could not be verified: '
-          '${safetyVerification.failureReason ?? 'unknown verification error'}',
-        );
-      }
-
       final activePath = initialDatabasePath;
       final activeDirectory = p.dirname(activePath);
       stagingDirectory = await _createStagingDirectory(
@@ -136,19 +128,73 @@ class DatabaseRestoreFileReplacementService {
         now ?? DateTime.now(),
       );
 
+      final canonicalCandidatePath = inspection.canonicalCandidatePath!;
       final stagedCandidatePath = p.join(
         stagingDirectory.path,
-        p.basename(inspection.canonicalCandidatePath!),
+        p.basename(canonicalCandidatePath),
       );
       stagedManifestPath = p.setExtension(stagedCandidatePath, '.json');
-
-      await _fileOperations.copyFile(
-        inspection.canonicalCandidatePath!,
-        stagedCandidatePath,
+      final journalService = DatabaseRestoreJournalService(
+        transactionDirectory: stagingDirectory,
+        fileOperations: _journalFileOperations,
       );
-      await _fileOperations.copyFile(
-        p.setExtension(inspection.canonicalCandidatePath!, '.json'),
-        stagedManifestPath,
+      final initialJournal = await journalService.createInitialJournal(
+        activeDatabasePath: activePath,
+        selectedBackupPath: canonicalCandidatePath,
+        stagingDirectoryPath: stagingDirectory.path,
+        stagedCandidatePath: stagedCandidatePath,
+        stagedManifestPath: stagedManifestPath,
+        now: now,
+      );
+      journalTransaction = DatabaseRestoreJournalTransaction(
+        service: journalService,
+        journal: initialJournal,
+      );
+
+      final safetyBackupPath = p.join(
+        stagingDirectory.path,
+        'safety-backup-${initialJournal.transactionId}.sqlite',
+      );
+      await journalTransaction.runOperation(
+        operation: DatabaseRestoreJournalOperation.createSafetyBackup,
+        sourcePath: activePath,
+        destinationPath: safetyBackupPath,
+        action: () async {
+          // The destination is declared before VACUUM INTO creates the backup.
+          safetyBackup = await session.backupService.createBackup(
+            destinationDirectory: stagingDirectory,
+            destinationFile: File(safetyBackupPath),
+            now: now,
+          );
+          final safetyVerification = await session.backupService.verifyBackup(
+            safetyBackup!,
+          );
+          if (!safetyVerification.isValid) {
+            throw DatabaseRestorePreparationException(
+              'The safety backup could not be verified: '
+              '${safetyVerification.failureReason ?? 'unknown verification error'}',
+            );
+          }
+        },
+      );
+
+      await journalTransaction.runOperation(
+        operation: DatabaseRestoreJournalOperation.stageCandidateFile,
+        sourcePath: canonicalCandidatePath,
+        destinationPath: stagedCandidatePath,
+        action: () => _fileOperations.copyFile(
+          canonicalCandidatePath,
+          stagedCandidatePath,
+        ),
+      );
+      await journalTransaction.runOperation(
+        operation: DatabaseRestoreJournalOperation.stageManifestFile,
+        sourcePath: p.setExtension(canonicalCandidatePath, '.json'),
+        destinationPath: stagedManifestPath,
+        action: () => _fileOperations.copyFile(
+          p.setExtension(canonicalCandidatePath, '.json'),
+          stagedManifestPath!,
+        ),
       );
 
       final stagedValidation = await session.backupService
@@ -160,7 +206,11 @@ class DatabaseRestoreFileReplacementService {
         );
       }
 
-      rollbackPath = await _allocateRollbackPath(activePath, now);
+      rollbackPath = await _allocateRollbackPath(
+        stagingDirectory.path,
+        activePath,
+        now,
+      );
       await _sessionHost.closeSessionForRestore();
       sessionClosed = true;
 
@@ -168,16 +218,18 @@ class DatabaseRestoreFileReplacementService {
         activePath: activePath,
         stagedCandidatePath: stagedCandidatePath,
         rollbackPath: rollbackPath,
+        journalTransaction: journalTransaction,
       );
 
       return DatabaseRestorePreparationResult(
-        candidatePath: inspection.canonicalCandidatePath!,
+        candidatePath: canonicalCandidatePath,
         activeDatabasePath: activePath,
-        safetyBackupPath: safetyBackup.path,
+        safetyBackupPath: safetyBackup!.path,
         rollbackDatabasePath: rollbackPath,
         stagingDirectoryPath: stagingDirectory.path,
         stagedManifestPath: stagedManifestPath,
         preservedSidecarPaths: List.unmodifiable(preservedSidecars),
+        journal: journalTransaction.journal,
       );
     } catch (error) {
       // Once the old session is closed, a file-swap failure is handed to the
@@ -189,7 +241,8 @@ class DatabaseRestoreFileReplacementService {
           safetyBackup != null &&
           stagingDirectory != null &&
           stagedManifestPath != null &&
-          rollbackPath != null) {
+          rollbackPath != null &&
+          journalTransaction != null) {
         const sidecarSuffixes = ['-journal', '-wal', '-shm'];
         final preservedSidecars = <String>[];
         for (final suffix in sidecarSuffixes) {
@@ -201,11 +254,12 @@ class DatabaseRestoreFileReplacementService {
         return DatabaseRestorePreparationResult(
           candidatePath: inspection.canonicalCandidatePath!,
           activeDatabasePath: initialDatabasePath,
-          safetyBackupPath: safetyBackup.path,
+          safetyBackupPath: safetyBackup!.path,
           rollbackDatabasePath: rollbackPath,
           stagingDirectoryPath: stagingDirectory.path,
           stagedManifestPath: stagedManifestPath,
           preservedSidecarPaths: List.unmodifiable(preservedSidecars),
+          journal: journalTransaction.journal,
           candidateInstalled: false,
           replacementFailureReason: error.toString(),
         );
@@ -227,6 +281,7 @@ class DatabaseRestoreFileReplacementService {
     required String activePath,
     required String stagedCandidatePath,
     required String rollbackPath,
+    required DatabaseRestoreJournalTransaction journalTransaction,
   }) async {
     const sidecarSuffixes = ['-journal', '-wal', '-shm'];
     final movedSidecars = <(String original, String preserved)>[];
@@ -238,21 +293,49 @@ class DatabaseRestoreFileReplacementService {
         final original = '$activePath$suffix';
         if (!await _fileOperations.exists(original)) continue;
         final preserved = '$rollbackPath$suffix';
-        await _fileOperations.renameFile(original, preserved);
+        final operation = switch (suffix) {
+          '-journal' => DatabaseRestoreJournalOperation.preserveJournalSidecar,
+          '-wal' => DatabaseRestoreJournalOperation.preserveWalSidecar,
+          '-shm' => DatabaseRestoreJournalOperation.preserveShmSidecar,
+          _ => throw StateError('Unsupported SQLite sidecar: $suffix'),
+        };
+        await journalTransaction.runOperation(
+          operation: operation,
+          sourcePath: original,
+          destinationPath: preserved,
+          action: () => _fileOperations.renameFile(original, preserved),
+        );
         movedSidecars.add((original, preserved));
       }
 
-      await _fileOperations.renameFile(activePath, rollbackPath);
+      await journalTransaction.runOperation(
+        operation: DatabaseRestoreJournalOperation.preserveOriginalDatabase,
+        sourcePath: activePath,
+        destinationPath: rollbackPath,
+        action: () => _fileOperations.renameFile(activePath, rollbackPath),
+      );
 
       try {
-        await _fileOperations.renameFile(stagedCandidatePath, activePath);
+        await journalTransaction.runOperation(
+          operation: DatabaseRestoreJournalOperation.installCandidate,
+          sourcePath: stagedCandidatePath,
+          destinationPath: activePath,
+          action: () =>
+              _fileOperations.renameFile(stagedCandidatePath, activePath),
+        );
       } catch (replacementError) {
         Object? rollbackError;
         try {
-          await _fileOperations.renameFile(rollbackPath, activePath);
-          for (final sidecar in movedSidecars.reversed) {
-            await _fileOperations.renameFile(sidecar.$2, sidecar.$1);
-          }
+          await journalTransaction.retainPendingOperationForInspection();
+          await journalTransaction.transition(
+            DatabaseRestoreJournalPhase.rollingBack,
+          );
+          await _restoreOriginalFiles(
+            activePath: activePath,
+            rollbackPath: rollbackPath,
+            movedSidecars: movedSidecars,
+            journalTransaction: journalTransaction,
+          );
         } catch (error) {
           rollbackError = error;
         }
@@ -265,18 +348,117 @@ class DatabaseRestoreFileReplacementService {
 
       return movedSidecars.map((entry) => entry.$2).toList(growable: false);
     } catch (error) {
-      // If the active file was not moved, return any sidecars already moved.
-      // If the active file was moved, the inner replacement handler restores it.
-      if (await _fileOperations.exists(activePath)) {
-        for (final sidecar in movedSidecars.reversed) {
-          if (await _fileOperations.exists(sidecar.$2) &&
-              !await _fileOperations.exists(sidecar.$1)) {
-            await _fileOperations.renameFile(sidecar.$2, sidecar.$1);
-          }
-        }
+      if (journalTransaction.journal.phase ==
+          DatabaseRestoreJournalPhase.preservingOriginal) {
+        await _compensateOriginalPreservation(
+          activePath: activePath,
+          rollbackPath: rollbackPath,
+          journalTransaction: journalTransaction,
+        );
       }
       rethrow;
     }
+  }
+
+  Future<void> _restoreOriginalFiles({
+    required String activePath,
+    required String rollbackPath,
+    required List<(String original, String preserved)> movedSidecars,
+    required DatabaseRestoreJournalTransaction journalTransaction,
+  }) async {
+    await journalTransaction.runOperation(
+      operation: DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+      sourcePath: rollbackPath,
+      destinationPath: activePath,
+      action: () => _fileOperations.renameFile(rollbackPath, activePath),
+    );
+    for (final sidecar in movedSidecars.reversed) {
+      if (!await _fileOperations.exists(sidecar.$2)) continue;
+      final operation = switch (_sidecarSuffix(sidecar.$1, activePath)) {
+        '-journal' => DatabaseRestoreJournalOperation.restoreJournalSidecar,
+        '-wal' => DatabaseRestoreJournalOperation.restoreWalSidecar,
+        '-shm' => DatabaseRestoreJournalOperation.restoreShmSidecar,
+        _ => throw StateError('Unrecognized original SQLite sidecar.'),
+      };
+      await journalTransaction.runOperation(
+        operation: operation,
+        sourcePath: sidecar.$2,
+        destinationPath: sidecar.$1,
+        action: () => _fileOperations.renameFile(sidecar.$2, sidecar.$1),
+      );
+    }
+    await journalTransaction.transition(
+      DatabaseRestoreJournalPhase.originalRestored,
+    );
+  }
+
+  Future<void> _compensateOriginalPreservation({
+    required String activePath,
+    required String rollbackPath,
+    required DatabaseRestoreJournalTransaction journalTransaction,
+  }) async {
+    final pending = journalTransaction.journal.pendingOperation;
+    if (pending != null) {
+      final sourceExists = await _fileOperations.exists(pending.sourcePath);
+      final destinationExists = await _fileOperations.exists(
+        pending.destinationPath,
+      );
+      if (!sourceExists && destinationExists) {
+        await journalTransaction.completePendingOperationAfterInspection();
+      } else {
+        await journalTransaction.retainPendingOperationForInspection();
+      }
+    }
+
+    final activeExists = await _fileOperations.exists(activePath);
+    final rollbackExists = await _fileOperations.exists(rollbackPath);
+    if (!activeExists && rollbackExists) {
+      await journalTransaction.transition(
+        DatabaseRestoreJournalPhase.rollingBack,
+      );
+      final sidecars = <(String original, String preserved)>[];
+      for (final suffix in const ['-journal', '-wal', '-shm']) {
+        final original = '$activePath$suffix';
+        final preserved = '$rollbackPath$suffix';
+        if (await _fileOperations.exists(preserved)) {
+          sidecars.add((original, preserved));
+        }
+      }
+      await _restoreOriginalFiles(
+        activePath: activePath,
+        rollbackPath: rollbackPath,
+        movedSidecars: sidecars,
+        journalTransaction: journalTransaction,
+      );
+      return;
+    }
+
+    for (final suffix in const ['-journal', '-wal', '-shm']) {
+      final original = '$activePath$suffix';
+      final preserved = '$rollbackPath$suffix';
+      if (!await _fileOperations.exists(preserved) ||
+          await _fileOperations.exists(original)) {
+        continue;
+      }
+      await journalTransaction.runOperation(
+        operation:
+            DatabaseRestoreJournalOperation.undoOriginalSidecarPreservation,
+        sourcePath: preserved,
+        destinationPath: original,
+        action: () => _fileOperations.renameFile(preserved, original),
+      );
+    }
+    if (journalTransaction.journal.phase ==
+        DatabaseRestoreJournalPhase.preservingOriginal) {
+      await journalTransaction.transition(DatabaseRestoreJournalPhase.aborted);
+    }
+  }
+
+  String _sidecarSuffix(String path, String activePath) {
+    for (final suffix in const ['-journal', '-wal', '-shm']) {
+      if (p.equals(path, '$activePath$suffix')) return suffix;
+    }
+    throw StateError('Unrecognized SQLite sidecar path: $path');
   }
 
   Future<Directory> _createStagingDirectory(
@@ -301,9 +483,16 @@ class DatabaseRestoreFileReplacementService {
     );
   }
 
-  Future<String> _allocateRollbackPath(String activePath, DateTime? now) async {
+  Future<String> _allocateRollbackPath(
+    String transactionDirectoryPath,
+    String activePath,
+    DateTime? now,
+  ) async {
     final timestamp = (now ?? DateTime.now()).microsecondsSinceEpoch;
-    final stem = '$activePath.rollback-$timestamp';
+    final stem = p.join(
+      transactionDirectoryPath,
+      '${p.basename(activePath)}.rollback-$timestamp',
+    );
     for (var suffix = 0; suffix < 1000; suffix++) {
       final candidate = suffix == 0 ? stem : '$stem-$suffix';
       final paths = [

@@ -1,9 +1,9 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:arqamy/core/database/database_operation_coordinator.dart';
 import 'package:arqamy/core/database/database_session_host.dart';
 import 'package:arqamy/core/services/database_restore_file_replacement_service.dart';
+import 'package:arqamy/core/services/database_restore_journal_service.dart';
 import 'package:arqamy/core/services/database_restore_preflight_service.dart';
 import 'package:arqamy/core/services/full_database_backup_service.dart';
 import 'package:path/path.dart' as p;
@@ -17,13 +17,17 @@ class DatabaseRestoreRecoveryService {
     required FullDatabaseBackupService backupService,
     DatabaseRestoreFileOperations fileOperations =
         const IoDatabaseRestoreFileOperations(),
+    DatabaseRestoreJournalFileOperations journalFileOperations =
+        const IoDatabaseRestoreJournalFileOperations(),
   }) : _sessionHost = sessionHost,
        _backupService = backupService,
-       _fileOperations = fileOperations;
+       _fileOperations = fileOperations,
+       _journalFileOperations = journalFileOperations;
 
   final DatabaseSessionHost _sessionHost;
   final FullDatabaseBackupService _backupService;
   final DatabaseRestoreFileOperations _fileOperations;
+  final DatabaseRestoreJournalFileOperations _journalFileOperations;
 
   Future<DatabaseRestoreResult> completeRestore(
     DatabaseRestorePreparationResult preparation,
@@ -34,10 +38,41 @@ class DatabaseRestoreRecoveryService {
       );
     }
 
+    final journalService = DatabaseRestoreJournalService(
+      transactionDirectory: Directory(preparation.stagingDirectoryPath),
+      fileOperations: _journalFileOperations,
+    );
+    final persistedJournal = await journalService.loadLatestPublishedJournal(
+      transactionId: preparation.journal.transactionId,
+      expectedActiveDatabasePath: preparation.activeDatabasePath,
+      expectedTransactionDirectory: preparation.stagingDirectoryPath,
+    );
+    if (persistedJournal == null ||
+        !_samePath(
+          persistedJournal.selectedBackupPath,
+          preparation.candidatePath,
+        ) ||
+        !_samePath(
+          persistedJournal.originalRollbackDatabasePath ??
+              preparation.rollbackDatabasePath,
+          preparation.rollbackDatabasePath,
+        ) ||
+        !_samePath(
+          persistedJournal.safetyBackupPath ?? preparation.safetyBackupPath,
+          preparation.safetyBackupPath,
+        )) {
+      throw StateError(
+        'The persisted restore journal does not match the preparation.',
+      );
+    }
+    final journalTransaction = DatabaseRestoreJournalTransaction(
+      service: journalService,
+      journal: persistedJournal,
+    );
+
     Object? candidateFailure;
     Object? originalRecoveryFailure;
     Object? safetyBackupFailure;
-    final stagedCandidateSidecars = <String, String>{};
 
     if (preparation.candidateInstalled) {
       try {
@@ -46,10 +81,13 @@ class DatabaseRestoreRecoveryService {
         // still be quarantined with its original sidecars.
         await _preserveActiveSidecarsBeforeValidation(
           preparation,
-          stagedCandidateSidecars,
+          journalTransaction,
         );
-        await _validateBuildAndPublish(preparation.activeDatabasePath);
-        await _discardStagedSidecars(stagedCandidateSidecars);
+        await _validateBuildAndPublish(
+          preparation.activeDatabasePath,
+          journalTransaction,
+          validateCandidate: true,
+        );
         return DatabaseRestoreResult(
           outcome: DatabaseRestoreOutcome.restored,
           candidatePath: preparation.candidatePath,
@@ -57,19 +95,22 @@ class DatabaseRestoreRecoveryService {
           rollbackDatabasePath: preparation.rollbackDatabasePath,
         );
       } catch (error) {
+        if (_sessionHost.state != DatabaseSessionState.recovering) rethrow;
         candidateFailure = error;
+        await journalTransaction.retainPendingOperationForInspection();
       }
     } else {
       candidateFailure = StateError(
         preparation.replacementFailureReason ??
             'The selected candidate could not be installed.',
       );
+      await journalTransaction.retainPendingOperationForInspection();
     }
 
     try {
       await _recoverOriginalDatabase(
         preparation,
-        stagedSidecars: stagedCandidateSidecars,
+        journalTransaction: journalTransaction,
       );
       return DatabaseRestoreResult(
         outcome: DatabaseRestoreOutcome.rolledBack,
@@ -79,11 +120,13 @@ class DatabaseRestoreRecoveryService {
         failureReason: candidateFailure.toString(),
       );
     } catch (error) {
+      if (_sessionHost.state != DatabaseSessionState.recovering) rethrow;
       originalRecoveryFailure = error;
+      await journalTransaction.retainPendingOperationForInspection();
     }
 
     try {
-      await _recoverSafetyBackup(preparation);
+      await _recoverSafetyBackup(preparation, journalTransaction);
       return DatabaseRestoreResult(
         outcome: DatabaseRestoreOutcome.recoveredFromSafetyBackup,
         candidatePath: preparation.candidatePath,
@@ -93,6 +136,7 @@ class DatabaseRestoreRecoveryService {
         rollbackFailureReason: originalRecoveryFailure.toString(),
       );
     } catch (error) {
+      if (_sessionHost.state != DatabaseSessionState.recovering) rethrow;
       safetyBackupFailure = error;
     }
 
@@ -111,7 +155,11 @@ class DatabaseRestoreRecoveryService {
     );
   }
 
-  Future<void> _validateBuildAndPublish(String databasePath) async {
+  Future<void> _validateBuildAndPublish(
+    String databasePath,
+    DatabaseRestoreJournalTransaction journalTransaction, {
+    bool validateCandidate = false,
+  }) async {
     final validation = await _backupService.validateDatabaseFile(
       File(databasePath),
     );
@@ -121,59 +169,115 @@ class DatabaseRestoreRecoveryService {
       );
     }
 
-    DatabaseSession? unpublishedSession;
-    try {
-      unpublishedSession = await _sessionHost.buildRecoverySession(
-        databasePath: databasePath,
+    if (validateCandidate &&
+        journalTransaction.journal.phase ==
+            DatabaseRestoreJournalPhase.candidateInstalled) {
+      await journalTransaction.transition(
+        DatabaseRestoreJournalPhase.candidateValidated,
       );
-      _sessionHost.publishRecoverySession(
-        unpublishedSession,
-        databasePath: databasePath,
-      );
-      unpublishedSession = null;
-    } catch (_) {
-      if (unpublishedSession != null) {
-        try {
-          await _sessionHost.discardRecoverySession(unpublishedSession);
-        } catch (_) {
-          // Preserve the original validation, initialization, or publication
-          // failure. The host remains recovering and the next fallback can run.
-        }
-      }
-      rethrow;
     }
+
+    DatabaseSession? unpublishedSession;
+    await journalTransaction.runOperation(
+      operation: DatabaseRestoreJournalOperation.publishRecoverySession,
+      sourcePath: databasePath,
+      destinationPath: databasePath,
+      action: () async {
+        try {
+          final session = await _sessionHost.buildRecoverySession(
+            databasePath: databasePath,
+          );
+          unpublishedSession = session;
+          _sessionHost.publishRecoverySession(
+            session,
+            databasePath: databasePath,
+          );
+          unpublishedSession = null;
+        } catch (_) {
+          if (unpublishedSession != null) {
+            try {
+              await _sessionHost.discardRecoverySession(unpublishedSession!);
+            } catch (_) {
+              // Preserve the original publication or initialization failure.
+            }
+          }
+          rethrow;
+        }
+      },
+    );
+    await journalTransaction.transition(DatabaseRestoreJournalPhase.completed);
   }
 
   Future<void> _recoverOriginalDatabase(
     DatabaseRestorePreparationResult preparation, {
-    Map<String, String> stagedSidecars = const <String, String>{},
+    required DatabaseRestoreJournalTransaction journalTransaction,
   }) async {
     final activePath = preparation.activeDatabasePath;
 
-    // A failed file swap may already have put the original file back at the
-    // active path. Prefer validating and opening it in place before using the
-    // retained rollback copy.
     if (!preparation.candidateInstalled &&
+        journalTransaction.journal.phase ==
+            DatabaseRestoreJournalPhase.prepared &&
+        await _fileOperations.exists(activePath)) {
+      await journalTransaction.transition(DatabaseRestoreJournalPhase.aborted);
+    }
+
+    if (!preparation.candidateInstalled &&
+        (journalTransaction.journal.phase ==
+                DatabaseRestoreJournalPhase.originalRestored ||
+            journalTransaction.journal.phase ==
+                DatabaseRestoreJournalPhase.aborted) &&
         await _fileOperations.exists(activePath)) {
       try {
         await _copyPreservedSidecars(
           preparation,
+          journalTransaction: journalTransaction,
           onlyWhenDestinationMissing: true,
         );
-        await _validateBuildAndPublish(activePath);
+        await _validateBuildAndPublish(activePath, journalTransaction);
         return;
       } catch (activeOriginalFailure) {
-        await _quarantineActiveDatabase(
-          preparation,
-          label: 'failed-original-active',
-        );
-        if (!await _fileOperations.exists(preparation.rollbackDatabasePath)) {
-          Error.throwWithStackTrace(activeOriginalFailure, StackTrace.current);
-        }
+        if (_sessionHost.state != DatabaseSessionState.recovering) rethrow;
+        Error.throwWithStackTrace(activeOriginalFailure, StackTrace.current);
       }
+    } else if (!preparation.candidateInstalled &&
+        journalTransaction.journal.phase ==
+            DatabaseRestoreJournalPhase.rollingBack &&
+        journalTransaction.journal.completedRestorationOperations.contains(
+          DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+        ) &&
+        await _fileOperations.exists(activePath)) {
+      await _copyPreservedSidecars(
+        preparation,
+        journalTransaction: journalTransaction,
+      );
+      await journalTransaction.transition(
+        DatabaseRestoreJournalPhase.originalRestored,
+      );
+      await _validateBuildAndPublish(activePath, journalTransaction);
+      return;
     } else {
-      await _restoreStagedSidecars(preparation, stagedSidecars);
-      await _quarantineActiveDatabase(preparation, label: 'failed-candidate');
+      if ((journalTransaction.journal.phase ==
+                  DatabaseRestoreJournalPhase.aborted ||
+              journalTransaction.journal.phase ==
+                  DatabaseRestoreJournalPhase.originalRestored) &&
+          !await _fileOperations.exists(activePath)) {
+        throw FileSystemException(
+          'The original database is unavailable in its restored state.',
+          activePath,
+        );
+      }
+      if (journalTransaction.journal.phase !=
+          DatabaseRestoreJournalPhase.rollingBack) {
+        await journalTransaction.transition(
+          DatabaseRestoreJournalPhase.rollingBack,
+        );
+      }
+      await _restoreStagedSidecars(preparation, journalTransaction);
+      await _quarantineActiveDatabase(
+        preparation,
+        journalTransaction: journalTransaction,
+        label: 'failed-candidate',
+      );
     }
 
     try {
@@ -183,23 +287,48 @@ class DatabaseRestoreRecoveryService {
           preparation.rollbackDatabasePath,
         );
       }
-      await _fileOperations.copyFile(
-        preparation.rollbackDatabasePath,
-        activePath,
-      );
-      await _copyPreservedSidecars(preparation);
-      await _validateBuildAndPublish(activePath);
-    } catch (_) {
-      await _quarantineActiveDatabase(
+      if (!journalTransaction.journal.completedRestorationOperations.contains(
+        DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+      )) {
+        await journalTransaction.runOperation(
+          operation: DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+          sourcePath: preparation.rollbackDatabasePath,
+          destinationPath: activePath,
+          action: () => _fileOperations.copyFile(
+            preparation.rollbackDatabasePath,
+            activePath,
+          ),
+        );
+      }
+      await _copyPreservedSidecars(
         preparation,
-        label: 'failed-original-recovery',
+        journalTransaction: journalTransaction,
       );
+      if (journalTransaction.journal.phase ==
+          DatabaseRestoreJournalPhase.rollingBack) {
+        await journalTransaction.transition(
+          DatabaseRestoreJournalPhase.originalRestored,
+        );
+      }
+      await _validateBuildAndPublish(activePath, journalTransaction);
+    } catch (_) {
+      if (_sessionHost.state != DatabaseSessionState.recovering) rethrow;
+      await journalTransaction.retainPendingOperationForInspection();
+      if (journalTransaction.journal.phase ==
+          DatabaseRestoreJournalPhase.rollingBack) {
+        await _quarantineActiveDatabase(
+          preparation,
+          journalTransaction: journalTransaction,
+          label: 'failed-original-recovery',
+        );
+      }
       rethrow;
     }
   }
 
   Future<void> _copyPreservedSidecars(
     DatabaseRestorePreparationResult preparation, {
+    required DatabaseRestoreJournalTransaction journalTransaction,
     bool onlyWhenDestinationMissing = false,
   }) async {
     for (final preservedPath in preparation.preservedSidecarPaths) {
@@ -210,72 +339,107 @@ class DatabaseRestoreRecoveryService {
           await _fileOperations.exists(destination)) {
         continue;
       }
-      await _fileOperations.copyFile(preservedPath, destination);
+      if (journalTransaction.journal.phase ==
+              DatabaseRestoreJournalPhase.originalRestored ||
+          journalTransaction.journal.phase ==
+              DatabaseRestoreJournalPhase.aborted) {
+        await journalTransaction.runOperation(
+          operation:
+              DatabaseRestoreJournalOperation.undoOriginalSidecarPreservation,
+          sourcePath: preservedPath,
+          destinationPath: destination,
+          action: () => _fileOperations.copyFile(preservedPath, destination),
+        );
+        continue;
+      }
+      final operation = switch (suffix) {
+        '-journal' => DatabaseRestoreJournalOperation.restoreJournalSidecar,
+        '-wal' => DatabaseRestoreJournalOperation.restoreWalSidecar,
+        '-shm' => DatabaseRestoreJournalOperation.restoreShmSidecar,
+        _ => throw StateError('Unrecognized original SQLite sidecar.'),
+      };
+      await journalTransaction.runOperation(
+        operation: operation,
+        sourcePath: preservedPath,
+        destinationPath: destination,
+        action: () => _fileOperations.copyFile(preservedPath, destination),
+      );
     }
   }
 
-  /// Copies sidecars next to the installed candidate before validation.
-  /// Validation can otherwise consume or delete stale journal/WAL files,
-  /// losing artifacts that must be retained if the candidate fails.
   Future<void> _preserveActiveSidecarsBeforeValidation(
     DatabaseRestorePreparationResult preparation,
-    Map<String, String> stagedSidecars,
+    DatabaseRestoreJournalTransaction journalTransaction,
   ) async {
-    final activeSidecars = <String, String>{};
+    String? stagingBase;
     for (final suffix in const ['-journal', '-wal', '-shm']) {
       final source = '${preparation.activeDatabasePath}$suffix';
-      if (await _fileOperations.exists(source)) {
-        activeSidecars[suffix] = source;
-      }
-    }
-    if (activeSidecars.isEmpty) return;
+      if (!await _fileOperations.exists(source)) continue;
+      final existing = journalTransaction.journal.candidateSidecars.where(
+        (sidecar) => _samePath(sidecar.originalPath, source),
+      );
+      if (existing.isNotEmpty) continue;
 
-    final stagingBase = await _allocateStagingFilePath(
-      preparation.stagingDirectoryPath,
-      'candidate-sidecars-before-validation',
-      '.sqlite',
-    );
-    for (final entry in activeSidecars.entries) {
-      final target = '$stagingBase${entry.key}';
-      await _fileOperations.copyFile(entry.value, target);
-      stagedSidecars[entry.key] = target;
-    }
-  }
-
-  /// Best-effort cleanup of temporary sidecar copies after a successful
-  /// publish. Retained copies are harmless if cleanup itself fails.
-  Future<void> _discardStagedSidecars(
-    Map<String, String> stagedSidecars,
-  ) async {
-    for (final path in stagedSidecars.values) {
-      try {
-        if (await _fileOperations.exists(path)) {
-          await _fileOperations.deleteFile(path);
-        }
-      } catch (_) {
-        // Keep the published restore successful even if cleanup fails.
-      }
+      stagingBase ??= await _allocateStagingFilePath(
+        preparation.stagingDirectoryPath,
+        'candidate-sidecars-before-validation',
+        '.sqlite',
+      );
+      final target = '$stagingBase$suffix';
+      final operation = switch (suffix) {
+        '-journal' =>
+          DatabaseRestoreJournalOperation.snapshotCandidateJournalSidecar,
+        '-wal' => DatabaseRestoreJournalOperation.snapshotCandidateWalSidecar,
+        '-shm' => DatabaseRestoreJournalOperation.snapshotCandidateShmSidecar,
+        _ => throw StateError('Unsupported SQLite sidecar: $suffix'),
+      };
+      await journalTransaction.runOperation(
+        operation: operation,
+        sourcePath: source,
+        destinationPath: target,
+        action: () => _fileOperations.copyFile(source, target),
+      );
     }
   }
 
-  /// Restores the pre-validation sidecar bytes beside the failed candidate so
-  /// the quarantine step retains exactly what was present before validation.
   Future<void> _restoreStagedSidecars(
     DatabaseRestorePreparationResult preparation,
-    Map<String, String> stagedSidecars,
+    DatabaseRestoreJournalTransaction journalTransaction,
   ) async {
-    for (final entry in stagedSidecars.entries) {
-      if (!await _fileOperations.exists(entry.value)) continue;
-      await _fileOperations.copyFile(
-        entry.value,
-        '${preparation.activeDatabasePath}${entry.key}',
+    for (final sidecar in journalTransaction.journal.candidateSidecars) {
+      if (!await _fileOperations.exists(sidecar.preservedPath)) continue;
+      final suffix = _sidecarSuffix(sidecar.originalPath);
+      final destination = '${preparation.activeDatabasePath}$suffix';
+      final operation = switch (suffix) {
+        '-journal' =>
+          DatabaseRestoreJournalOperation.restoreCandidateJournalSidecar,
+        '-wal' => DatabaseRestoreJournalOperation.restoreCandidateWalSidecar,
+        '-shm' => DatabaseRestoreJournalOperation.restoreCandidateShmSidecar,
+        _ => throw StateError('Unsupported SQLite sidecar: $suffix'),
+      };
+      await journalTransaction.runOperation(
+        operation: operation,
+        sourcePath: sidecar.preservedPath,
+        destinationPath: destination,
+        action: () =>
+            _fileOperations.copyFile(sidecar.preservedPath, destination),
       );
     }
   }
 
   Future<void> _recoverSafetyBackup(
     DatabaseRestorePreparationResult preparation,
+    DatabaseRestoreJournalTransaction journalTransaction,
   ) async {
+    if (journalTransaction.journal.pendingOperation != null) {
+      await journalTransaction.retainPendingOperationForInspection();
+    }
+    if (journalTransaction.journal.phase !=
+        DatabaseRestoreJournalPhase.safetyRecovery) {
+      await journalTransaction.transition(
+        DatabaseRestoreJournalPhase.safetyRecovery,
+      );
+    }
     final safetyBackup = File(preparation.safetyBackupPath);
     final safetyValidation = await _backupService.validateRestoreCandidate(
       safetyBackup,
@@ -287,55 +451,32 @@ class DatabaseRestoreRecoveryService {
       );
     }
 
-    final stagedSafetyPath = await _allocateStagingFilePath(
-      preparation.stagingDirectoryPath,
-      'safety-recovery',
-      '.sqlite',
-    );
-    final stagedManifestPath = p.setExtension(stagedSafetyPath, '.json');
-
-    await _fileOperations.copyFile(safetyBackup.path, stagedSafetyPath);
-    await _fileOperations.copyFile(
-      FullDatabaseBackupService.manifestFileFor(safetyBackup).path,
-      stagedManifestPath,
-    );
-
-    // The backup validator binds the manifest to the adjacent file name.
-    // Update only the staged manifest; the retained safety backup remains
-    // byte-for-byte unchanged.
-    final stagedManifest = File(stagedManifestPath);
-    final manifestData =
-        jsonDecode(await stagedManifest.readAsString()) as Map<String, dynamic>;
-    manifestData['file_name'] = p.basename(stagedSafetyPath);
-    await stagedManifest.writeAsString(
-      const JsonEncoder.withIndent('  ').convert(manifestData),
-      flush: true,
-    );
-
-    final stagedValidation = await _backupService.validateRestoreCandidate(
-      File(stagedSafetyPath),
-    );
-    if (!stagedValidation.isValid) {
-      throw StateError(
-        stagedValidation.failureReason ??
-            'The staged safety backup failed validation.',
-      );
-    }
-
     await _quarantineActiveDatabase(
       preparation,
+      journalTransaction: journalTransaction,
       label: 'failed-original-recovery',
     );
 
     try {
-      await _fileOperations.renameFile(
-        stagedSafetyPath,
-        preparation.activeDatabasePath,
+      await journalTransaction.runOperation(
+        operation: DatabaseRestoreJournalOperation.restoreSafetyBackup,
+        sourcePath: safetyBackup.path,
+        destinationPath: preparation.activeDatabasePath,
+        action: () => _fileOperations.copyFile(
+          safetyBackup.path,
+          preparation.activeDatabasePath,
+        ),
       );
-      await _validateBuildAndPublish(preparation.activeDatabasePath);
+      await _validateBuildAndPublish(
+        preparation.activeDatabasePath,
+        journalTransaction,
+      );
     } catch (_) {
+      if (_sessionHost.state != DatabaseSessionState.recovering) rethrow;
+      await journalTransaction.retainPendingOperationForInspection();
       await _quarantineActiveDatabase(
         preparation,
+        journalTransaction: journalTransaction,
         label: 'failed-safety-recovery',
       );
       rethrow;
@@ -346,6 +487,7 @@ class DatabaseRestoreRecoveryService {
   /// staging directory. Nothing is deleted during recovery.
   Future<void> _quarantineActiveDatabase(
     DatabaseRestorePreparationResult preparation, {
+    required DatabaseRestoreJournalTransaction journalTransaction,
     required String label,
   }) async {
     const suffixes = ['-journal', '-wal', '-shm'];
@@ -357,13 +499,30 @@ class DatabaseRestoreRecoveryService {
     );
 
     if (await _fileOperations.exists(activePath)) {
-      await _fileOperations.renameFile(activePath, targetBase);
+      await journalTransaction.runOperation(
+        operation: DatabaseRestoreJournalOperation.quarantineActiveDatabase,
+        sourcePath: activePath,
+        destinationPath: targetBase,
+        action: () => _fileOperations.renameFile(activePath, targetBase),
+      );
     }
 
     for (final suffix in suffixes) {
       final activeSidecar = '$activePath$suffix';
       if (!await _fileOperations.exists(activeSidecar)) continue;
-      await _fileOperations.renameFile(activeSidecar, '$targetBase$suffix');
+      final operation = switch (suffix) {
+        '-journal' => DatabaseRestoreJournalOperation.quarantineJournalSidecar,
+        '-wal' => DatabaseRestoreJournalOperation.quarantineWalSidecar,
+        '-shm' => DatabaseRestoreJournalOperation.quarantineShmSidecar,
+        _ => throw StateError('Unsupported SQLite sidecar: $suffix'),
+      };
+      await journalTransaction.runOperation(
+        operation: operation,
+        sourcePath: activeSidecar,
+        destinationPath: '$targetBase$suffix',
+        action: () =>
+            _fileOperations.renameFile(activeSidecar, '$targetBase$suffix'),
+      );
     }
   }
 
@@ -404,4 +563,12 @@ class DatabaseRestoreRecoveryService {
     }
     throw StateError('Unrecognized SQLite sidecar path: $path');
   }
+}
+
+bool _samePath(String left, String right) {
+  final normalizedLeft = p.normalize(p.absolute(left));
+  final normalizedRight = p.normalize(p.absolute(right));
+  return Platform.isWindows
+      ? normalizedLeft.toLowerCase() == normalizedRight.toLowerCase()
+      : normalizedLeft == normalizedRight;
 }

@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:arqamy/core/database/app_database.dart';
 import 'package:arqamy/core/database/database_operation_coordinator.dart';
 import 'package:arqamy/core/database/database_session_host.dart';
 import 'package:arqamy/core/services/database_restore_file_replacement_service.dart';
+import 'package:arqamy/core/services/database_restore_journal_service.dart';
 import 'package:arqamy/core/services/database_restore_preflight_service.dart';
 import 'package:arqamy/core/services/database_restore_recovery_service.dart';
 import 'package:arqamy/core/services/full_database_backup_service.dart';
@@ -106,6 +108,29 @@ void main() {
       ).completeRestore(preparation);
 
       expect(result.outcome, DatabaseRestoreOutcome.restored);
+      final journal = await _loadPersistedJournal(preparation);
+      expect(journal.phase, DatabaseRestoreJournalPhase.completed);
+      final history = await _readJournalHistory(preparation);
+      expect(
+        history.any(
+          (revision) =>
+              revision['phase'] ==
+              DatabaseRestoreJournalPhase.candidateValidated.name,
+        ),
+        isTrue,
+      );
+      expect(
+        history.any(
+          (revision) =>
+              revision['phase'] ==
+              DatabaseRestoreJournalPhase.sessionPublished.name,
+        ),
+        isTrue,
+      );
+      _expectOperationIntentAndCompletion(
+        history,
+        DatabaseRestoreJournalOperation.publishRecoverySession,
+      );
       expect(host.state, DatabaseSessionState.ready);
       expect(host.generation, previousGeneration + 1);
       expect(host.session.database, isNotNull);
@@ -147,6 +172,12 @@ void main() {
       contains('Candidate database cannot be opened'),
     );
     expect(host.state, DatabaseSessionState.ready);
+    final journal = await _loadPersistedJournal(preparation);
+    expect(journal.phase, DatabaseRestoreJournalPhase.completed);
+    _expectOperationIntentAndCompletion(
+      await _readJournalHistory(preparation),
+      DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+    );
     expect(host.generation, 1);
     expect(await readOriginalMarker(), 'original');
     expect(await File(preparation.rollbackDatabasePath).exists(), isTrue);
@@ -221,6 +252,14 @@ void main() {
         contains('Simulated open failure 3'),
       );
       expect(host.state, DatabaseSessionState.ready);
+      _expectOperationIntentAndCompletion(
+        await _readJournalHistory(preparation),
+        DatabaseRestoreJournalOperation.restoreSafetyBackup,
+      );
+      expect(
+        (await _loadPersistedJournal(preparation)).phase,
+        DatabaseRestoreJournalPhase.completed,
+      );
       expect(host.generation, 1);
       expect(await readOriginalMarker(), 'original');
       expect(await File(preparation.rollbackDatabasePath).exists(), isTrue);
@@ -262,6 +301,10 @@ void main() {
         contains('permanent open failure'),
       );
       expect(host.state, DatabaseSessionState.failed);
+      expect(
+        (await _loadPersistedJournal(preparation)).phase,
+        isNot(DatabaseRestoreJournalPhase.completed),
+      );
       expect(() => host.session, throwsStateError);
       expect(await File(preparation.candidatePath).exists(), isTrue);
       expect(await File(preparation.rollbackDatabasePath).exists(), isTrue);
@@ -375,6 +418,7 @@ void main() {
         '${preparation.stagingDirectoryPath}/failed-candidate.sqlite',
       );
       expect(await quarantinedBase.exists(), isTrue);
+      final journalHistory = await _readJournalHistory(preparation);
       for (final entry in candidateSidecars.entries) {
         final quarantinedSidecar = File('${quarantinedBase.path}${entry.key}');
         expect(await quarantinedSidecar.exists(), isTrue);
@@ -383,6 +427,22 @@ void main() {
           await File('${preparation.activeDatabasePath}${entry.key}').exists(),
           isFalse,
         );
+        final snapshotOperation = switch (entry.key) {
+          '-journal' =>
+            DatabaseRestoreJournalOperation.snapshotCandidateJournalSidecar,
+          '-wal' => DatabaseRestoreJournalOperation.snapshotCandidateWalSidecar,
+          '-shm' => DatabaseRestoreJournalOperation.snapshotCandidateShmSidecar,
+          _ => throw StateError('Unexpected sidecar suffix'),
+        };
+        final restoreOperation = switch (entry.key) {
+          '-journal' =>
+            DatabaseRestoreJournalOperation.restoreCandidateJournalSidecar,
+          '-wal' => DatabaseRestoreJournalOperation.restoreCandidateWalSidecar,
+          '-shm' => DatabaseRestoreJournalOperation.restoreCandidateShmSidecar,
+          _ => throw StateError('Unexpected sidecar suffix'),
+        };
+        _expectOperationIntentAndCompletion(journalHistory, snapshotOperation);
+        _expectOperationIntentAndCompletion(journalHistory, restoreOperation);
       }
     },
   );
@@ -399,6 +459,28 @@ void main() {
         candidate,
       ).path,
       preservedSidecarPaths: const [],
+      journal: DatabaseRestoreJournal(
+        formatVersion: 3,
+        transactionId: '00000000-0000-4000-8000-000000000001',
+        activeDatabasePath: activeDatabasePath,
+        selectedBackupPath: candidate.path,
+        safetyBackupPath: candidate.path,
+        originalRollbackDatabasePath: '$activeDatabasePath.rollback',
+        transactionDirectoryPath: temporaryDirectory.path,
+        stagingDirectoryPath: temporaryDirectory.path,
+        stagedCandidatePath: candidate.path,
+        stagedManifestPath: FullDatabaseBackupService.manifestFileFor(
+          candidate,
+        ).path,
+        originalSidecars: const [],
+        phase: DatabaseRestoreJournalPhase.candidateInstalled,
+        pendingOperation: null,
+        completedRestorationOperations: const [],
+        candidateSidecars: const [],
+        unresolvedOperations: const [],
+        revision: 1,
+        updatedAt: DateTime.utc(2026),
+      ),
     );
 
     await expectLater(
@@ -410,4 +492,53 @@ void main() {
     );
     expect(host.state, DatabaseSessionState.ready);
   });
+}
+
+Future<DatabaseRestoreJournal> _loadPersistedJournal(
+  DatabaseRestorePreparationResult preparation,
+) async {
+  final service = DatabaseRestoreJournalService(
+    transactionDirectory: Directory(preparation.stagingDirectoryPath),
+  );
+  final journal = await service.loadLatestPublishedJournal(
+    transactionId: preparation.journal.transactionId,
+    expectedActiveDatabasePath: preparation.activeDatabasePath,
+    expectedTransactionDirectory: preparation.stagingDirectoryPath,
+  );
+  return journal!;
+}
+
+Future<List<Map<String, dynamic>>> _readJournalHistory(
+  DatabaseRestorePreparationResult preparation,
+) async {
+  final service = DatabaseRestoreJournalService(
+    transactionDirectory: Directory(preparation.stagingDirectoryPath),
+  );
+  final discovery = await service.listPublishedRevisions(
+    transactionId: preparation.journal.transactionId,
+  );
+  final history = <Map<String, dynamic>>[];
+  for (final revision in discovery.publishedRevisions) {
+    history.add(
+      jsonDecode(await revision.file.readAsString()) as Map<String, dynamic>,
+    );
+  }
+  return history;
+}
+
+void _expectOperationIntentAndCompletion(
+  List<Map<String, dynamic>> history,
+  DatabaseRestoreJournalOperation operation,
+) {
+  final intentIndex = history.lastIndexWhere((revision) {
+    final pending = revision['pendingOperation'];
+    return pending is Map<String, dynamic> &&
+        pending['operation'] == operation.name;
+  });
+  expect(intentIndex, greaterThanOrEqualTo(0), reason: operation.name);
+  expect(intentIndex + 1, lessThan(history.length), reason: operation.name);
+  final intent = history[intentIndex];
+  final completion = history[intentIndex + 1];
+  expect(completion['revision'], (intent['revision'] as int) + 1);
+  expect(completion['pendingOperation'], isNull);
 }

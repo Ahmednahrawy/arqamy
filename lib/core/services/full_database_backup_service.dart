@@ -66,6 +66,7 @@ class FullDatabaseBackupService {
   /// fails, the already-published SQLite file is removed.
   Future<File> createBackup({
     Directory? destinationDirectory,
+    File? destinationFile,
     DateTime? now,
   }) async {
     final sourceFile = File(_sourceDatabasePath);
@@ -99,7 +100,11 @@ class FullDatabaseBackupService {
     await folder.create(recursive: true);
 
     final timestamp = now ?? DateTime.now();
-    final paths = await _allocateBackupPaths(folder, timestamp);
+    final paths = await _allocateBackupPaths(
+      folder,
+      timestamp,
+      destinationFile: destinationFile,
+    );
     final temporaryFile = paths.temporaryFile;
     final finalFile = paths.finalFile;
     final temporaryManifest = paths.temporaryManifest;
@@ -675,8 +680,46 @@ class FullDatabaseBackupService {
 
   Future<_BackupPaths> _allocateBackupPaths(
     Directory folder,
-    DateTime timestamp,
-  ) async {
+    DateTime timestamp, {
+    File? destinationFile,
+  }) async {
+    if (destinationFile != null) {
+      final folderPath = p.normalize(p.absolute(folder.path));
+      final destinationPath = p.normalize(p.absolute(destinationFile.path));
+      final destinationDirectoryPath = p.dirname(destinationPath);
+      final sameDirectory = Platform.isWindows
+          ? folderPath.toLowerCase() == destinationDirectoryPath.toLowerCase()
+          : folderPath == destinationDirectoryPath;
+      if (!sameDirectory ||
+          p.extension(destinationPath).toLowerCase() != '.sqlite') {
+        throw ArgumentError.value(
+          destinationFile.path,
+          'destinationFile',
+          'Must be a .sqlite file directly inside destinationDirectory.',
+        );
+      }
+
+      final finalFile = File(destinationPath);
+      final finalManifest = manifestFileFor(finalFile);
+      final temporaryFile = File('${finalFile.path}.partial');
+      final temporaryManifest = File('${finalManifest.path}.partial');
+      if (await finalFile.exists() ||
+          await finalManifest.exists() ||
+          await temporaryManifest.exists()) {
+        throw FileSystemException(
+          'The requested SQLite backup destination is already in use.',
+          finalFile.path,
+        );
+      }
+      await temporaryFile.create(exclusive: true);
+      return _BackupPaths(
+        temporaryFile: temporaryFile,
+        finalFile: finalFile,
+        temporaryManifest: temporaryManifest,
+        finalManifest: finalManifest,
+      );
+    }
+
     String two(int value) => value.toString().padLeft(2, '0');
     final stem =
         'arqamy-full-database-backup-${timestamp.year}${two(timestamp.month)}${two(timestamp.day)}-${two(timestamp.hour)}${two(timestamp.minute)}${two(timestamp.second)}';

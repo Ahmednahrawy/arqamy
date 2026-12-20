@@ -229,7 +229,7 @@ void main() {
       ..remove('completedRestorationOperations');
 
     final migrated = DatabaseRestoreJournal.fromJson(versionOne);
-    expect(migrated.formatVersion, 2);
+    expect(migrated.formatVersion, 3);
     expect(migrated.completedRestorationOperations, isEmpty);
   });
 

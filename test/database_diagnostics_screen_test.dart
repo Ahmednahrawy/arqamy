@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:arqamy/core/database/database_operation_coordinator.dart';
 import 'package:arqamy/core/database/database_session_host.dart';
 import 'package:arqamy/core/services/database_restore_file_replacement_service.dart';
+import 'package:arqamy/core/services/database_restore_journal_service.dart';
 import 'package:arqamy/core/services/database_restore_preflight_service.dart';
 import 'package:arqamy/core/services/database_restore_recovery_service.dart';
 import 'package:arqamy/core/services/full_database_backup_service.dart';
@@ -69,6 +70,7 @@ class _FakeFullDatabaseBackupService extends FullDatabaseBackupService {
   @override
   Future<File> createBackup({
     Directory? destinationDirectory,
+    File? destinationFile,
     DateTime? now,
   }) async {
     createCalls++;
@@ -1107,6 +1109,26 @@ DatabaseRestorePreparationResult _preparationFor(
   stagingDirectoryPath: '${host.databasePath}.restore-stage',
   stagedManifestPath: '${host.databasePath}.restore-stage\\candidate.json',
   preservedSidecarPaths: const [],
+  journal: DatabaseRestoreJournal(
+    formatVersion: 3,
+    transactionId: '00000000-0000-4000-8000-000000000001',
+    activeDatabasePath: host.databasePath,
+    selectedBackupPath: backup.path,
+    safetyBackupPath: '${host.databasePath}.safety.sqlite',
+    originalRollbackDatabasePath: '${host.databasePath}.rollback.sqlite',
+    transactionDirectoryPath: '${host.databasePath}.restore-stage',
+    stagingDirectoryPath: '${host.databasePath}.restore-stage',
+    stagedCandidatePath: '${host.databasePath}.restore-stage\\candidate.sqlite',
+    stagedManifestPath: '${host.databasePath}.restore-stage\\candidate.json',
+    originalSidecars: const [],
+    phase: DatabaseRestoreJournalPhase.candidateInstalled,
+    pendingOperation: null,
+    completedRestorationOperations: const [],
+    candidateSidecars: const [],
+    unresolvedOperations: const [],
+    revision: 1,
+    updatedAt: DateTime.utc(2026),
+  ),
 );
 
 class _FakeRestoreReplacementService
