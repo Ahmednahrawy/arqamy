@@ -16,6 +16,7 @@ void main() {
   late String stagingDirectoryPath;
   late String stagedCandidatePath;
   late String stagedManifestPath;
+  const journalPrefix = 'database-restore-journal-$_transactionId-';
 
   setUp(() async {
     temporaryDirectory = await Directory.systemTemp.createTemp(
@@ -117,6 +118,87 @@ void main() {
     return File(matches.single.path);
   }
 
+  Future<DatabaseRestoreJournal> journalInRollback({
+    List<String> recordedSidecars = const [],
+  }) async {
+    var journal = await createInitial();
+    for (final suffix in recordedSidecars) {
+      final pending = await service.recordPendingOperation(
+        journal,
+        DatabaseRestoreJournalPendingOperation(
+          operation: switch (suffix) {
+            '-journal' =>
+              DatabaseRestoreJournalOperation.preserveJournalSidecar,
+            '-wal' => DatabaseRestoreJournalOperation.preserveWalSidecar,
+            '-shm' => DatabaseRestoreJournalOperation.preserveShmSidecar,
+            _ => throw ArgumentError.value(suffix, 'suffix'),
+          },
+          sourcePath: '$activeDatabasePath$suffix',
+          destinationPath: p.join(
+            transactionDirectory.path,
+            'preserved${suffix.replaceAll('-', '_')}',
+          ),
+        ),
+      );
+      journal = await service.completePendingOperation(pending);
+    }
+
+    final rollbackPath = p.join(transactionDirectory.path, 'rollback.sqlite');
+    final pendingDatabasePreservation = await service.recordPendingOperation(
+      journal,
+      DatabaseRestoreJournalPendingOperation(
+        operation: DatabaseRestoreJournalOperation.preserveOriginalDatabase,
+        sourcePath: activeDatabasePath,
+        destinationPath: rollbackPath,
+      ),
+    );
+    journal = await service.completePendingOperation(
+      pendingDatabasePreservation,
+    );
+    return service.transitionPhase(
+      journal,
+      DatabaseRestoreJournalPhase.rollingBack,
+    );
+  }
+
+  Future<DatabaseRestoreJournal> restoreOriginalDatabase(
+    DatabaseRestoreJournal journal,
+  ) async {
+    final pending = await service.recordPendingOperation(
+      journal,
+      DatabaseRestoreJournalPendingOperation(
+        operation: DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+        sourcePath: journal.originalRollbackDatabasePath!,
+        destinationPath: activeDatabasePath,
+      ),
+    );
+    return service.completePendingOperation(pending);
+  }
+
+  Future<DatabaseRestoreJournal> restoreSidecar(
+    DatabaseRestoreJournal journal,
+    String suffix,
+  ) async {
+    final sidecar = journal.originalSidecars.singleWhere(
+      (item) => item.originalPath == '$activeDatabasePath$suffix',
+    );
+    final operation = switch (suffix) {
+      '-journal' => DatabaseRestoreJournalOperation.restoreJournalSidecar,
+      '-wal' => DatabaseRestoreJournalOperation.restoreWalSidecar,
+      '-shm' => DatabaseRestoreJournalOperation.restoreShmSidecar,
+      _ => throw ArgumentError.value(suffix, 'suffix'),
+    };
+    final pending = await service.recordPendingOperation(
+      journal,
+      DatabaseRestoreJournalPendingOperation(
+        operation: operation,
+        sourcePath: sidecar.preservedPath,
+        destinationPath: sidecar.originalPath,
+      ),
+    );
+    return service.completePendingOperation(pending);
+  }
+
   test('creates and persists an initial journal revision', () async {
     final journal = await createInitial();
     final discovery = await service.listPublishedRevisions(
@@ -140,8 +222,26 @@ void main() {
     expect(loaded?.toJson(), initial.toJson());
   });
 
+  test('migrates version-one journals without restoration history', () async {
+    final initial = await createInitial();
+    final versionOne = initial.toJson()
+      ..['formatVersion'] = 1
+      ..remove('completedRestorationOperations');
+
+    final migrated = DatabaseRestoreJournal.fromJson(versionOne);
+    expect(migrated.formatVersion, 2);
+    expect(migrated.completedRestorationOperations, isEmpty);
+  });
+
   test('distinguishes no published journal from a persisted one', () async {
     expect(await loadLatest(), isNull);
+    final discovery = await service.listPublishedRevisions(
+      transactionId: _transactionId,
+    );
+    expect(discovery.publishedRevisions, isEmpty);
+    expect(discovery.incompleteTemporaryFiles, isEmpty);
+    expect(discovery.claimFiles, isEmpty);
+    expect(discovery.suspiciousArtifacts, isEmpty);
   });
 
   test(
@@ -313,6 +413,90 @@ void main() {
     },
   );
 
+  test('classifies a malformed revision number as suspicious', () async {
+    await createInitial();
+    final artifact = File(
+      p.join(
+        transactionDirectory.path,
+        '${journalPrefix}r00000000000x-${'a' * 32}.json',
+      ),
+    );
+    await artifact.writeAsString('damaged', flush: true);
+
+    final discovery = await service.listPublishedRevisions(
+      transactionId: _transactionId,
+    );
+    expect(discovery.suspiciousArtifacts, contains(artifact.path));
+    await expectJournalError(
+      loadLatest(),
+      DatabaseRestoreJournalErrorCode.suspiciousArtifacts,
+    );
+  });
+
+  test('classifies a malformed nonce as suspicious', () async {
+    await createInitial();
+    final artifact = File(
+      p.join(
+        transactionDirectory.path,
+        '${journalPrefix}r000000000002-not-a-nonce.json',
+      ),
+    );
+    await artifact.writeAsString('damaged', flush: true);
+
+    final discovery = await service.listPublishedRevisions(
+      transactionId: _transactionId,
+    );
+    expect(discovery.suspiciousArtifacts, contains(artifact.path));
+    await expectJournalError(
+      loadLatest(),
+      DatabaseRestoreJournalErrorCode.suspiciousArtifacts,
+    );
+  });
+
+  test('classifies an unexpected journal extension as suspicious', () async {
+    await createInitial();
+    final artifact = File(
+      p.join(
+        transactionDirectory.path,
+        '${journalPrefix}r000000000002-${'b' * 32}.bak',
+      ),
+    );
+    await artifact.writeAsString('damaged', flush: true);
+
+    final discovery = await service.listPublishedRevisions(
+      transactionId: _transactionId,
+    );
+    expect(discovery.suspiciousArtifacts, contains(artifact.path));
+    await expectJournalError(
+      loadLatest(),
+      DatabaseRestoreJournalErrorCode.suspiciousArtifacts,
+    );
+  });
+
+  test(
+    'does not fall back past malformed published-looking artifacts',
+    () async {
+      await createInitial();
+      final malformed = File(
+        p.join(
+          transactionDirectory.path,
+          '${journalPrefix}r000000000002-${'c' * 31}.json',
+        ),
+      );
+      await malformed.writeAsString('damaged', flush: true);
+
+      await expectJournalError(
+        loadLatest(),
+        DatabaseRestoreJournalErrorCode.suspiciousArtifacts,
+      );
+      final discovery = await service.listPublishedRevisions(
+        transactionId: _transactionId,
+      );
+      expect(discovery.publishedRevisions, hasLength(1));
+      expect(discovery.suspiciousArtifacts, contains(malformed.path));
+    },
+  );
+
   test(
     'does not fall back when the newest published revision is corrupt',
     () async {
@@ -355,6 +539,33 @@ void main() {
     },
   );
 
+  test('classifies valid temporary and claim files separately', () async {
+    await transactionDirectory.create(recursive: true);
+    final temporary = File(
+      p.join(
+        transactionDirectory.path,
+        '${journalPrefix}r000000000001-${'d' * 32}.tmp',
+      ),
+    );
+    final claim = File(
+      p.join(transactionDirectory.path, '${journalPrefix}r000000000002.claim'),
+    );
+    await temporary.writeAsString('partial', flush: true);
+    await claim.create(exclusive: true);
+
+    final discovery = await service.listPublishedRevisions(
+      transactionId: _transactionId,
+    );
+    expect(discovery.publishedRevisions, isEmpty);
+    expect(discovery.incompleteTemporaryFiles, [temporary.path]);
+    expect(discovery.claimFiles, [claim.path]);
+    expect(discovery.suspiciousArtifacts, isEmpty);
+    await expectJournalError(
+      loadLatest(),
+      DatabaseRestoreJournalErrorCode.incompletePublication,
+    );
+  });
+
   test('does not follow a symbolic-link journal artifact', () async {
     await createInitial();
     final journalPath = (await service.listPublishedRevisions(
@@ -365,9 +576,13 @@ void main() {
       fileOperations: _SymbolicLinkOperations(journalPath),
     );
 
+    final discovery = await service.listPublishedRevisions(
+      transactionId: _transactionId,
+    );
+    expect(discovery.suspiciousArtifacts, [journalPath]);
     await expectJournalError(
-      service.listPublishedRevisions(transactionId: _transactionId),
-      DatabaseRestoreJournalErrorCode.invalidPaths,
+      loadLatest(),
+      DatabaseRestoreJournalErrorCode.suspiciousArtifacts,
     );
   });
 
@@ -484,59 +699,150 @@ void main() {
     );
   });
 
-  test('records an original database rollback operation', () async {
-    var journal = await createInitial();
-    final rollbackPath = p.join(transactionDirectory.path, 'rollback.sqlite');
-    journal = await service.recordPendingOperation(
-      journal,
-      DatabaseRestoreJournalPendingOperation(
-        operation: DatabaseRestoreJournalOperation.preserveOriginalDatabase,
-        sourcePath: activeDatabasePath,
-        destinationPath: rollbackPath,
-      ),
-    );
-    journal = await service.completePendingOperation(journal);
-    journal = await service.transitionPhase(
-      journal,
-      DatabaseRestoreJournalPhase.installingCandidate,
-    );
-    journal = await service.recordPendingOperation(
-      journal,
-      DatabaseRestoreJournalPendingOperation(
-        operation: DatabaseRestoreJournalOperation.installCandidate,
-        sourcePath: stagedCandidatePath,
-        destinationPath: activeDatabasePath,
-      ),
-    );
-    journal = await service.completePendingOperation(journal);
-    journal = await service.transitionPhase(
-      journal,
-      DatabaseRestoreJournalPhase.candidateValidated,
-    );
-    journal = await service.transitionPhase(
-      journal,
-      DatabaseRestoreJournalPhase.rollingBack,
-    );
-    journal = await service.recordPendingOperation(
-      journal,
-      DatabaseRestoreJournalPendingOperation(
-        operation: DatabaseRestoreJournalOperation.restoreOriginalDatabase,
-        sourcePath: rollbackPath,
-        destinationPath: activeDatabasePath,
-      ),
-    );
+  test(
+    'restores the original database before transitioning out of rollback',
+    () async {
+      final journal = await journalInRollback();
+      final pendingRevision = await service.recordPendingOperation(
+        journal,
+        DatabaseRestoreJournalPendingOperation(
+          operation: DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+          sourcePath: journal.originalRollbackDatabasePath!,
+          destinationPath: activeDatabasePath,
+        ),
+      );
+      expect(pendingRevision.revision, journal.revision + 1);
+      expect(pendingRevision.phase, DatabaseRestoreJournalPhase.rollingBack);
+      expect(
+        pendingRevision.pendingOperation?.operation,
+        DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+      );
 
-    expect(
-      journal.pendingOperation?.operation,
+      final completedRevision = await service.completePendingOperation(
+        pendingRevision,
+      );
+      expect(completedRevision.revision, pendingRevision.revision + 1);
+      expect(completedRevision.phase, DatabaseRestoreJournalPhase.rollingBack);
+      expect(completedRevision.pendingOperation, isNull);
+      expect(completedRevision.completedRestorationOperations, [
+        DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+      ]);
+
+      final restored = await service.transitionPhase(
+        completedRevision,
+        DatabaseRestoreJournalPhase.originalRestored,
+      );
+      expect(restored.phase, DatabaseRestoreJournalPhase.originalRestored);
+      expect(
+        (await loadLatest())?.phase,
+        DatabaseRestoreJournalPhase.originalRestored,
+      );
+    },
+  );
+
+  test(
+    'records intent and completion revisions for database and all sidecars',
+    () async {
+      var journal = await journalInRollback(
+        recordedSidecars: ['-journal', '-wal', '-shm'],
+      );
+      final operations = <String, DatabaseRestoreJournalOperation>{
+        '-journal': DatabaseRestoreJournalOperation.restoreJournalSidecar,
+        '-wal': DatabaseRestoreJournalOperation.restoreWalSidecar,
+        '-shm': DatabaseRestoreJournalOperation.restoreShmSidecar,
+      };
+
+      Future<DatabaseRestoreJournal> checkIntentAndCompletion(
+        DatabaseRestoreJournal current,
+        DatabaseRestoreJournalOperation operation,
+        String sourcePath,
+        String destinationPath,
+      ) async {
+        final pending = await service.recordPendingOperation(
+          current,
+          DatabaseRestoreJournalPendingOperation(
+            operation: operation,
+            sourcePath: sourcePath,
+            destinationPath: destinationPath,
+          ),
+        );
+        expect(pending.revision, current.revision + 1);
+        expect(pending.pendingOperation?.operation, operation);
+        expect(pending.phase, DatabaseRestoreJournalPhase.rollingBack);
+
+        final completed = await service.completePendingOperation(pending);
+        expect(completed.revision, pending.revision + 1);
+        expect(completed.pendingOperation, isNull);
+        expect(completed.phase, DatabaseRestoreJournalPhase.rollingBack);
+        expect(completed.completedRestorationOperations, contains(operation));
+        return completed;
+      }
+
+      journal = await checkIntentAndCompletion(
+        journal,
+        DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+        journal.originalRollbackDatabasePath!,
+        activeDatabasePath,
+      );
+      for (final suffix in ['-journal', '-wal', '-shm']) {
+        final sidecar = journal.originalSidecars.singleWhere(
+          (item) => item.originalPath == '$activeDatabasePath$suffix',
+        );
+        journal = await checkIntentAndCompletion(
+          journal,
+          operations[suffix]!,
+          sidecar.preservedPath,
+          sidecar.originalPath,
+        );
+      }
+
+      final finalRevision = await service.transitionPhase(
+        journal,
+        DatabaseRestoreJournalPhase.originalRestored,
+      );
+      expect(finalRevision.revision, journal.revision + 1);
+      expect(finalRevision.phase, DatabaseRestoreJournalPhase.originalRestored);
+    },
+  );
+
+  test('only requires sidecars recorded in the journal', () async {
+    var journal = await journalInRollback(recordedSidecars: ['-wal']);
+    journal = await restoreOriginalDatabase(journal);
+    journal = await restoreSidecar(journal, '-wal');
+
+    expect(journal.completedRestorationOperations, [
       DatabaseRestoreJournalOperation.restoreOriginalDatabase,
-    );
-    final restored = await service.completePendingOperation(journal);
-    expect(restored.phase, DatabaseRestoreJournalPhase.originalRestored);
-    expect(
-      (await loadLatest())?.phase,
+      DatabaseRestoreJournalOperation.restoreWalSidecar,
+    ]);
+    final restored = await service.transitionPhase(
+      journal,
       DatabaseRestoreJournalPhase.originalRestored,
     );
+    expect(restored.phase, DatabaseRestoreJournalPhase.originalRestored);
   });
+
+  test(
+    'rejects originalRestored while database or recorded sidecars remain',
+    () async {
+      var journal = await journalInRollback(recordedSidecars: ['-journal']);
+      await expectJournalError(
+        service.transitionPhase(
+          journal,
+          DatabaseRestoreJournalPhase.originalRestored,
+        ),
+        DatabaseRestoreJournalErrorCode.invalidPhaseTransition,
+      );
+
+      journal = await restoreOriginalDatabase(journal);
+      await expectJournalError(
+        service.transitionPhase(
+          journal,
+          DatabaseRestoreJournalPhase.originalRestored,
+        ),
+        DatabaseRestoreJournalErrorCode.invalidPhaseTransition,
+      );
+    },
+  );
 
   test('records each original SQLite sidecar movement', () async {
     var journal = await createInitial();

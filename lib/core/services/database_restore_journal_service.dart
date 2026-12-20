@@ -5,7 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
-const int _currentFormatVersion = 1;
+const int _currentFormatVersion = 2;
+const int _previousFormatVersion = 1;
 const Object _notProvided = Object();
 
 enum DatabaseRestoreJournalPhase {
@@ -49,6 +50,8 @@ enum DatabaseRestoreJournalErrorCode {
   invalidPaths,
   corruptPublishedRevision,
   conflictingRevisions,
+  incompletePublication,
+  suspiciousArtifacts,
   invalidPhaseTransition,
   staleRevision,
   publicationInProgress,
@@ -133,9 +136,14 @@ class DatabaseRestoreJournal {
     required List<DatabaseRestoreJournalSidecar> originalSidecars,
     required this.phase,
     required this.pendingOperation,
+    required List<DatabaseRestoreJournalOperation>
+    completedRestorationOperations,
     required this.revision,
     required this.updatedAt,
-  }) : originalSidecars = List.unmodifiable(originalSidecars);
+  }) : originalSidecars = List.unmodifiable(originalSidecars),
+       completedRestorationOperations = List.unmodifiable(
+         completedRestorationOperations,
+       );
 
   final int formatVersion;
   final String transactionId;
@@ -150,6 +158,7 @@ class DatabaseRestoreJournal {
   final List<DatabaseRestoreJournalSidecar> originalSidecars;
   final DatabaseRestoreJournalPhase phase;
   final DatabaseRestoreJournalPendingOperation? pendingOperation;
+  final List<DatabaseRestoreJournalOperation> completedRestorationOperations;
   final int revision;
   final DateTime updatedAt;
 
@@ -167,6 +176,9 @@ class DatabaseRestoreJournal {
     'originalSidecars': originalSidecars.map((item) => item.toJson()).toList(),
     'phase': phase.name,
     'pendingOperation': pendingOperation?.toJson(),
+    'completedRestorationOperations': completedRestorationOperations
+        .map((operation) => operation.name)
+        .toList(),
     'revision': revision,
     'updatedAt': updatedAt.toUtc().toIso8601String(),
   };
@@ -174,7 +186,7 @@ class DatabaseRestoreJournal {
   factory DatabaseRestoreJournal.fromJson(Object? value) {
     final map = _requiredMap(value, 'journal');
     final version = _requiredInt(map, 'formatVersion');
-    if (version != _currentFormatVersion) {
+    if (version != _currentFormatVersion && version != _previousFormatVersion) {
       throw DatabaseRestoreJournalException(
         DatabaseRestoreJournalErrorCode.unsupportedFormatVersion,
         'Unsupported restore journal format version: $version.',
@@ -192,6 +204,11 @@ class DatabaseRestoreJournal {
     final phaseName = _requiredString(map, 'phase');
     final sidecarsValue = _requiredList(map, 'originalSidecars');
     final pendingValue = _requiredNullableValue(map, 'pendingOperation');
+    final completedRestorationOperations = version == _previousFormatVersion
+        ? const <DatabaseRestoreJournalOperation>[]
+        : _parseCompletedRestorationOperations(
+            _requiredList(map, 'completedRestorationOperations'),
+          );
     final revision = _requiredInt(map, 'revision');
     if (revision < 1) {
       throw const DatabaseRestoreJournalException(
@@ -210,7 +227,7 @@ class DatabaseRestoreJournal {
     }
 
     return DatabaseRestoreJournal(
-      formatVersion: version,
+      formatVersion: _currentFormatVersion,
       transactionId: transactionId,
       activeDatabasePath: _requiredString(map, 'activeDatabasePath'),
       selectedBackupPath: _requiredString(map, 'selectedBackupPath'),
@@ -233,6 +250,7 @@ class DatabaseRestoreJournal {
       pendingOperation: pendingValue == null
           ? null
           : DatabaseRestoreJournalPendingOperation.fromJson(pendingValue),
+      completedRestorationOperations: completedRestorationOperations,
       revision: revision,
       updatedAt: updatedAt,
     );
@@ -252,6 +270,7 @@ class DatabaseRestoreJournal {
     List<DatabaseRestoreJournalSidecar>? originalSidecars,
     DatabaseRestoreJournalPhase? phase,
     Object? pendingOperation = _notProvided,
+    List<DatabaseRestoreJournalOperation>? completedRestorationOperations,
     int? revision,
     DateTime? updatedAt,
   }) => DatabaseRestoreJournal(
@@ -278,6 +297,8 @@ class DatabaseRestoreJournal {
     pendingOperation: identical(pendingOperation, _notProvided)
         ? this.pendingOperation
         : pendingOperation as DatabaseRestoreJournalPendingOperation?,
+    completedRestorationOperations:
+        completedRestorationOperations ?? this.completedRestorationOperations,
     revision: revision ?? this.revision,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -301,11 +322,17 @@ class DatabaseRestoreJournalDiscovery {
   DatabaseRestoreJournalDiscovery({
     required List<DatabaseRestoreJournalRevision> publishedRevisions,
     required List<String> incompleteTemporaryFiles,
+    required List<String> claimFiles,
+    required List<String> suspiciousArtifacts,
   }) : publishedRevisions = List.unmodifiable(publishedRevisions),
-       incompleteTemporaryFiles = List.unmodifiable(incompleteTemporaryFiles);
+       incompleteTemporaryFiles = List.unmodifiable(incompleteTemporaryFiles),
+       claimFiles = List.unmodifiable(claimFiles),
+       suspiciousArtifacts = List.unmodifiable(suspiciousArtifacts);
 
   final List<DatabaseRestoreJournalRevision> publishedRevisions;
   final List<String> incompleteTemporaryFiles;
+  final List<String> claimFiles;
+  final List<String> suspiciousArtifacts;
 }
 
 abstract interface class DatabaseRestoreJournalFileOperations {
@@ -429,6 +456,7 @@ class DatabaseRestoreJournalService {
       originalSidecars: const [],
       phase: DatabaseRestoreJournalPhase.prepared,
       pendingOperation: null,
+      completedRestorationOperations: const [],
       revision: 1,
       updatedAt: (now ?? _clock()).toUtc(),
     );
@@ -454,7 +482,24 @@ class DatabaseRestoreJournalService {
     }
     _ensureExpectedDirectory(expectedTransactionDirectory);
     final discovery = await _discover(transactionId);
-    if (discovery.publishedRevisions.isEmpty) return null;
+    if (discovery.suspiciousArtifacts.isNotEmpty) {
+      throw DatabaseRestoreJournalException(
+        DatabaseRestoreJournalErrorCode.suspiciousArtifacts,
+        'Suspicious restore journal artifacts were found: '
+        '${discovery.suspiciousArtifacts.join(', ')}.',
+      );
+    }
+    if (discovery.publishedRevisions.isEmpty) {
+      if (discovery.incompleteTemporaryFiles.isNotEmpty ||
+          discovery.claimFiles.isNotEmpty) {
+        throw const DatabaseRestoreJournalException(
+          DatabaseRestoreJournalErrorCode.incompletePublication,
+          'An incomplete restore journal publication exists without a '
+          'published revision.',
+        );
+      }
+      return null;
+    }
 
     final revisions = discovery.publishedRevisions;
     _throwOnConflictingRevisions(revisions);
@@ -565,6 +610,14 @@ class DatabaseRestoreJournalService {
         'The requested restore journal phase transition is not valid.',
       );
     }
+    if (nextPhase == DatabaseRestoreJournalPhase.originalRestored &&
+        !_hasCompletedOriginalRestoration(journal)) {
+      throw const DatabaseRestoreJournalException(
+        DatabaseRestoreJournalErrorCode.invalidPhaseTransition,
+        'The original database and every recorded sidecar must be restored '
+        'before leaving the rollback phase.',
+      );
+    }
     final updated = journal.copyWith(
       phase: nextPhase,
       revision: journal.revision + 1,
@@ -616,6 +669,7 @@ class DatabaseRestoreJournalService {
     }
 
     var sidecars = journal.originalSidecars;
+    var completedRestorations = journal.completedRestorationOperations;
     if (_isPreserveSidecar(operation.operation)) {
       if (sidecars.any((item) => item.originalPath == operation.sourcePath)) {
         throw const DatabaseRestoreJournalException(
@@ -631,6 +685,15 @@ class DatabaseRestoreJournalService {
         ),
       ];
     }
+    if (_isOriginalRestoreOperation(operation.operation)) {
+      if (completedRestorations.contains(operation.operation)) {
+        throw const DatabaseRestoreJournalException(
+          DatabaseRestoreJournalErrorCode.invalidPhaseTransition,
+          'This original restoration operation is already complete.',
+        );
+      }
+      completedRestorations = [...completedRestorations, operation.operation];
+    }
 
     final nextPhase = switch (operation.operation) {
       DatabaseRestoreJournalOperation.preserveOriginalDatabase =>
@@ -643,7 +706,7 @@ class DatabaseRestoreJournalService {
       DatabaseRestoreJournalOperation.installCandidate =>
         DatabaseRestoreJournalPhase.candidateInstalled,
       DatabaseRestoreJournalOperation.restoreOriginalDatabase =>
-        DatabaseRestoreJournalPhase.originalRestored,
+        DatabaseRestoreJournalPhase.rollingBack,
       DatabaseRestoreJournalOperation.restoreJournalSidecar ||
       DatabaseRestoreJournalOperation.restoreWalSidecar ||
       DatabaseRestoreJournalOperation.restoreShmSidecar => journal.phase,
@@ -655,6 +718,7 @@ class DatabaseRestoreJournalService {
       phase: nextPhase,
       pendingOperation: null,
       originalSidecars: sidecars,
+      completedRestorationOperations: completedRestorations,
       revision: journal.revision + 1,
       updatedAt: (now ?? _clock()).toUtc(),
     );
@@ -705,6 +769,13 @@ class DatabaseRestoreJournalService {
 
     try {
       final discovery = await _discover(journal.transactionId);
+      if (discovery.suspiciousArtifacts.isNotEmpty) {
+        throw DatabaseRestoreJournalException(
+          DatabaseRestoreJournalErrorCode.suspiciousArtifacts,
+          'Suspicious restore journal artifacts were found: '
+          '${discovery.suspiciousArtifacts.join(', ')}.',
+        );
+      }
       _throwOnConflictingRevisions(discovery.publishedRevisions);
       final revisions = discovery.publishedRevisions;
       if (expectedPreviousJournal == null) {
@@ -787,6 +858,8 @@ class DatabaseRestoreJournalService {
       return DatabaseRestoreJournalDiscovery(
         publishedRevisions: const [],
         incompleteTemporaryFiles: const [],
+        claimFiles: const [],
+        suspiciousArtifacts: const [],
       );
     }
     if (directoryType != FileSystemEntityType.directory) {
@@ -797,55 +870,72 @@ class DatabaseRestoreJournalService {
     }
     final prefix = 'database-restore-journal-$transactionId-';
     final publishedPattern = RegExp(
-      '^${RegExp.escape(prefix)}r([0-9]+)-([0-9a-f]{32})\\.json\$',
+      '^${RegExp.escape(prefix)}r([0-9]{12,})-([0-9a-f]{32})\\.json\$',
     );
     final temporaryPattern = RegExp(
-      '^${RegExp.escape(prefix)}r([0-9]+)-([0-9a-f]{32})\\.tmp\$',
+      '^${RegExp.escape(prefix)}r([0-9]{12,})-([0-9a-f]{32})\\.tmp\$',
     );
-    final claimPattern = RegExp('^${RegExp.escape(prefix)}r([0-9]+)\\.claim\$');
+    final claimPattern = RegExp(
+      '^${RegExp.escape(prefix)}r([0-9]{12,})\\.claim\$',
+    );
     final published = <DatabaseRestoreJournalRevision>[];
     final incomplete = <String>[];
+    final claims = <String>[];
+    final suspicious = <String>[];
 
     for (final entity in await _fileOperations.list(_transactionDirectory)) {
       final name = p.basename(entity.path);
+      if (!_hasTransactionPrefix(name, prefix)) continue;
       final publishedMatch = publishedPattern.firstMatch(name);
       final temporaryMatch = temporaryPattern.firstMatch(name);
-      final isClaim = claimPattern.hasMatch(name);
-      if (publishedMatch == null && temporaryMatch == null && !isClaim) {
-        continue;
-      }
+      final claimMatch = claimPattern.firstMatch(name);
       final type = await _fileOperations.type(entity.path);
       if (publishedMatch != null) {
-        if (type == FileSystemEntityType.link ||
-            type != FileSystemEntityType.file) {
-          throw DatabaseRestoreJournalException(
-            DatabaseRestoreJournalErrorCode.invalidPaths,
-            'Published journal path is not a regular file: ${entity.path}.',
-          );
-        }
         final revision = int.tryParse(publishedMatch.group(1)!);
-        if (revision == null || revision < 1) {
-          throw const DatabaseRestoreJournalException(
-            DatabaseRestoreJournalErrorCode.corruptPublishedRevision,
-            'A published journal filename contains an invalid revision.',
+        if (revision == null ||
+            revision < 1 ||
+            type != FileSystemEntityType.file) {
+          suspicious.add(entity.path);
+        } else {
+          published.add(
+            DatabaseRestoreJournalRevision(
+              revision: revision,
+              nonce: publishedMatch.group(2)!,
+              file: File(entity.path),
+            ),
           );
         }
-        published.add(
-          DatabaseRestoreJournalRevision(
-            revision: revision,
-            nonce: publishedMatch.group(2)!,
-            file: File(entity.path),
-          ),
-        );
+      } else if (temporaryMatch != null) {
+        final revision = int.tryParse(temporaryMatch.group(1)!);
+        if (revision == null ||
+            revision < 1 ||
+            type != FileSystemEntityType.file) {
+          suspicious.add(entity.path);
+        } else {
+          incomplete.add(entity.path);
+        }
+      } else if (claimMatch != null) {
+        final revision = int.tryParse(claimMatch.group(1)!);
+        if (revision == null ||
+            revision < 1 ||
+            type != FileSystemEntityType.file) {
+          suspicious.add(entity.path);
+        } else {
+          claims.add(entity.path);
+        }
       } else {
-        incomplete.add(entity.path);
+        suspicious.add(entity.path);
       }
     }
     published.sort((left, right) => left.revision.compareTo(right.revision));
     incomplete.sort();
+    claims.sort();
+    suspicious.sort();
     return DatabaseRestoreJournalDiscovery(
       publishedRevisions: published,
       incompleteTemporaryFiles: incomplete,
+      claimFiles: claims,
+      suspiciousArtifacts: suspicious,
     );
   }
 
@@ -902,6 +992,54 @@ class DatabaseRestoreJournalService {
       throw const DatabaseRestoreJournalException(
         DatabaseRestoreJournalErrorCode.malformedJournal,
         'The journal revision must be a positive integer.',
+      );
+    }
+    if (journal.completedRestorationOperations.toSet().length !=
+            journal.completedRestorationOperations.length ||
+        journal.completedRestorationOperations.any(
+          (operation) => !_isOriginalRestoreOperation(operation),
+        )) {
+      throw const DatabaseRestoreJournalException(
+        DatabaseRestoreJournalErrorCode.malformedJournal,
+        'Completed restoration operations must be unique restore operations.',
+      );
+    }
+    if (journal.completedRestorationOperations.contains(
+          DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+        ) &&
+        journal.originalRollbackDatabasePath == null) {
+      throw const DatabaseRestoreJournalException(
+        DatabaseRestoreJournalErrorCode.invalidPaths,
+        'The original database restoration has no rollback artifact path.',
+      );
+    }
+    if (journal.completedRestorationOperations.any(_isRestoreSidecar) &&
+        !journal.completedRestorationOperations.contains(
+          DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+        )) {
+      throw const DatabaseRestoreJournalException(
+        DatabaseRestoreJournalErrorCode.malformedJournal,
+        'SQLite sidecars cannot be restored before the original database.',
+      );
+    }
+    for (final operation in journal.completedRestorationOperations.where(
+      _isRestoreSidecar,
+    )) {
+      if (!journal.originalSidecars.any(
+        (sidecar) => _sidecarRestoreMatches(operation, sidecar),
+      )) {
+        throw const DatabaseRestoreJournalException(
+          DatabaseRestoreJournalErrorCode.invalidPaths,
+          'A completed sidecar restoration is not recorded in the journal.',
+        );
+      }
+    }
+    if (journal.phase == DatabaseRestoreJournalPhase.originalRestored &&
+        !_hasCompletedOriginalRestoration(journal)) {
+      throw const DatabaseRestoreJournalException(
+        DatabaseRestoreJournalErrorCode.malformedJournal,
+        'The original-restored phase is missing completed restoration '
+        'operations.',
       );
     }
 
@@ -1069,6 +1207,7 @@ class DatabaseRestoreJournalService {
               journal.phase,
               DatabaseRestoreJournalPhase.rollingBack,
             ) &&
+            !journal.completedRestorationOperations.contains(operation) &&
             journal.originalRollbackDatabasePath != null &&
             _samePath(
               pending.sourcePath,
@@ -1078,9 +1217,14 @@ class DatabaseRestoreJournalService {
       DatabaseRestoreJournalOperation.restoreJournalSidecar ||
       DatabaseRestoreJournalOperation.restoreWalSidecar ||
       DatabaseRestoreJournalOperation.restoreShmSidecar =>
-        (journal.phase == DatabaseRestoreJournalPhase.rollingBack ||
-                journal.phase == DatabaseRestoreJournalPhase.originalRestored ||
-                journal.phase == DatabaseRestoreJournalPhase.failed) &&
+        _isOperationPhase(
+              journal.phase,
+              DatabaseRestoreJournalPhase.rollingBack,
+            ) &&
+            journal.completedRestorationOperations.contains(
+              DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+            ) &&
+            !journal.completedRestorationOperations.contains(operation) &&
             _isSidecarRestoreValid(journal, operation, pending),
       DatabaseRestoreJournalOperation.restoreSafetyBackup =>
         _isOperationPhase(
@@ -1289,6 +1433,28 @@ List<Object?> _requiredList(Map<String, Object?> map, String key) {
   );
 }
 
+List<DatabaseRestoreJournalOperation> _parseCompletedRestorationOperations(
+  List<Object?> values,
+) {
+  return values.map((value) {
+    if (value is! String) {
+      throw const DatabaseRestoreJournalException(
+        DatabaseRestoreJournalErrorCode.malformedJournal,
+        'Completed restoration operations must be strings.',
+      );
+    }
+    final operation = _parseOperation(value);
+    if (!_isOriginalRestoreOperation(operation)) {
+      throw DatabaseRestoreJournalException(
+        DatabaseRestoreJournalErrorCode.invalidOperation,
+        'The "$value" operation cannot be recorded as a completed '
+        'restoration.',
+      );
+    }
+    return operation;
+  }).toList();
+}
+
 DatabaseRestoreJournalPhase _parsePhase(String value) {
   for (final phase in DatabaseRestoreJournalPhase.values) {
     if (phase.name == value) return phase;
@@ -1312,6 +1478,10 @@ DatabaseRestoreJournalOperation _parseOperation(String value) {
 bool _isValidTransactionId(String value) => RegExp(
   r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
 ).hasMatch(value);
+
+bool _hasTransactionPrefix(String name, String prefix) => Platform.isWindows
+    ? name.toLowerCase().startsWith(prefix.toLowerCase())
+    : name.startsWith(prefix);
 
 String _claimFileName(String transactionId, int revision) =>
     'database-restore-journal-$transactionId-r'
@@ -1405,6 +1575,39 @@ bool _isRestoreSidecar(DatabaseRestoreJournalOperation operation) =>
     operation == DatabaseRestoreJournalOperation.restoreWalSidecar ||
     operation == DatabaseRestoreJournalOperation.restoreShmSidecar;
 
+bool _isOriginalRestoreOperation(DatabaseRestoreJournalOperation operation) =>
+    operation == DatabaseRestoreJournalOperation.restoreOriginalDatabase ||
+    _isRestoreSidecar(operation);
+
+bool _hasCompletedOriginalRestoration(DatabaseRestoreJournal journal) {
+  if (journal.originalRollbackDatabasePath == null ||
+      !journal.completedRestorationOperations.contains(
+        DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+      )) {
+    return false;
+  }
+  return journal.originalSidecars.every((sidecar) {
+    final operation = _restoreOperationForSidecar(sidecar.originalPath);
+    return operation != null &&
+        journal.completedRestorationOperations.contains(operation);
+  });
+}
+
+DatabaseRestoreJournalOperation? _restoreOperationForSidecar(
+  String originalPath,
+) {
+  if (originalPath.endsWith('-journal')) {
+    return DatabaseRestoreJournalOperation.restoreJournalSidecar;
+  }
+  if (originalPath.endsWith('-wal')) {
+    return DatabaseRestoreJournalOperation.restoreWalSidecar;
+  }
+  if (originalPath.endsWith('-shm')) {
+    return DatabaseRestoreJournalOperation.restoreShmSidecar;
+  }
+  return null;
+}
+
 bool _isGeneratedDestination(DatabaseRestoreJournalOperation operation) =>
     operation != DatabaseRestoreJournalOperation.stageCandidateFile &&
     operation != DatabaseRestoreJournalOperation.stageManifestFile &&
@@ -1454,9 +1657,15 @@ bool _isSidecarRestoreValid(
   return journal.originalSidecars.any(
     (sidecar) =>
         _samePath(sidecar.originalPath, pending.destinationPath) &&
-        _samePath(sidecar.preservedPath, pending.sourcePath),
+        _samePath(sidecar.preservedPath, pending.sourcePath) &&
+        _sidecarRestoreMatches(operation, sidecar),
   );
 }
+
+bool _sidecarRestoreMatches(
+  DatabaseRestoreJournalOperation operation,
+  DatabaseRestoreJournalSidecar sidecar,
+) => _restoreOperationForSidecar(sidecar.originalPath) == operation;
 
 bool _isOperationPhase(
   DatabaseRestoreJournalPhase actual,
