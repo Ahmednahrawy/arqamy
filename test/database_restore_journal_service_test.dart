@@ -1280,6 +1280,162 @@ void main() {
       );
     },
   );
+
+  test('rejects direct originalRestored to completed transition', () async {
+    final ready = await completionReadyJournal();
+    final originalRestored = ready.copyWith(
+      phase: DatabaseRestoreJournalPhase.originalRestored,
+      originalRollbackDatabasePath: p.join(
+        transactionDirectory.path,
+        'rollback.sqlite',
+      ),
+      completedRestorationOperations: const [
+        DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+      ],
+    );
+
+    await expectJournalError(
+      service.transitionPhase(
+        originalRestored,
+        DatabaseRestoreJournalPhase.completed,
+      ),
+      DatabaseRestoreJournalErrorCode.invalidPhaseTransition,
+    );
+  });
+
+  test(
+    'rejects sessionPublished journal with unresolved operations on validate',
+    () async {
+      final ready = await completionReadyJournal();
+      final corrupted = ready.copyWith(
+        phase: DatabaseRestoreJournalPhase.sessionPublished,
+        unresolvedOperations: [
+          DatabaseRestoreJournalPendingOperation(
+            operationId: 'dangling-op',
+            operation: DatabaseRestoreJournalOperation.stageCandidateFile,
+            mutationKind: DatabaseRestoreJournalMutationKind.copy,
+            sourcePath: selectedBackupPath,
+            destinationPath: stagedCandidatePath,
+          ),
+        ],
+      );
+
+      await expectJournalError(
+        service.validateJournal(
+          corrupted,
+          expectedActiveDatabasePath: activeDatabasePath,
+          expectedTransactionDirectory: transactionDirectory.path,
+        ),
+        DatabaseRestoreJournalErrorCode.malformedJournal,
+      );
+    },
+  );
+
+  test(
+    'rejects completing aborted transaction with unreconciled original sidecars',
+    () async {
+      final ready = await completionReadyJournal();
+      final journal = ready.copyWith(
+        phase: DatabaseRestoreJournalPhase.aborted,
+        originalSidecars: [
+          DatabaseRestoreJournalSidecar(
+            originalPath: '$activeDatabasePath-wal',
+            preservedPath: p.join(transactionDirectory.path, 'preserved_wal'),
+          ),
+        ],
+      );
+
+      await expectJournalError(
+        service.transitionPhase(
+          journal,
+          DatabaseRestoreJournalPhase.sessionPublished,
+        ),
+        DatabaseRestoreJournalErrorCode.invalidPhaseTransition,
+      );
+    },
+  );
+
+  test(
+    'rejects reconciling an operation that is already reconciled',
+    () async {
+      const operationId = 'op-already-reconciled';
+      final pending = await service.recordPendingOperation(
+        await createInitial(),
+        DatabaseRestoreJournalPendingOperation(
+          operationId: operationId,
+          operation: DatabaseRestoreJournalOperation.stageCandidateFile,
+          mutationKind: DatabaseRestoreJournalMutationKind.copy,
+          sourcePath: selectedBackupPath,
+          destinationPath: stagedCandidatePath,
+        ),
+      );
+      const evidence = DatabaseRestoreJournalOperationEvidence(
+        sourceExists: true,
+        destinationExists: false,
+      );
+      final reconciled = await service.inspectPendingOperation(
+        pending,
+        evidence: evidence,
+      );
+
+      await expectJournalError(
+        service.reconcileUnresolvedOperation(
+          reconciled,
+          operationId: operationId,
+          resolution: DatabaseRestoreJournalOperationResolution.notStarted,
+          evidence: evidence,
+        ),
+        DatabaseRestoreJournalErrorCode.invalidPhaseTransition,
+      );
+    },
+  );
+
+  test(
+    'rejects safety-backup verification when manifest is missing or partial',
+    () async {
+      final safetyBackupPath = p.join(
+        transactionDirectory.path,
+        'safety.sqlite',
+      );
+      final pending = await service.recordPendingOperation(
+        await createInitial(),
+        DatabaseRestoreJournalPendingOperation(
+          operationId: 'safety-missing-manifest',
+          operation: DatabaseRestoreJournalOperation.createSafetyBackup,
+          mutationKind: DatabaseRestoreJournalMutationKind.create,
+          sourcePath: activeDatabasePath,
+          destinationPath: safetyBackupPath,
+        ),
+      );
+
+      await expectJournalError(
+        service.recordSafetyBackupVerified(
+          pending,
+          evidence: const DatabaseRestoreJournalOperationEvidence(
+            sourceExists: true,
+            destinationExists: true,
+            destinationManifestExists: false,
+            safetyBackupVerified: true,
+          ),
+        ),
+        DatabaseRestoreJournalErrorCode.invalidPhaseTransition,
+      );
+
+      await expectJournalError(
+        service.recordSafetyBackupVerified(
+          pending,
+          evidence: const DatabaseRestoreJournalOperationEvidence(
+            sourceExists: true,
+            destinationExists: true,
+            destinationManifestExists: true,
+            partialManifestExists: true,
+            safetyBackupVerified: true,
+          ),
+        ),
+        DatabaseRestoreJournalErrorCode.invalidPhaseTransition,
+      );
+    },
+  );
 }
 
 class _FailingWriteOperations extends IoDatabaseRestoreJournalFileOperations {

@@ -179,11 +179,17 @@ class DatabaseRestoreFileReplacementService {
           final manifestPath = p.setExtension(safetyBackupPath, '.json');
           await journalTransaction!.recordSafetyBackupVerified(
             evidence: DatabaseRestoreJournalOperationEvidence(
-              sourceExists: true,
+              sourceExists: await _fileOperations.exists(activePath),
               destinationExists: await _fileOperations.exists(safetyBackupPath),
               contentsMatch: true,
               destinationManifestExists: await _fileOperations.exists(
                 manifestPath,
+              ),
+              partialBackupExists: await _fileOperations.exists(
+                '$safetyBackupPath.partial',
+              ),
+              partialManifestExists: await _fileOperations.exists(
+                '$manifestPath.partial',
               ),
               safetyBackupVerified: true,
             ),
@@ -350,6 +356,15 @@ class DatabaseRestoreFileReplacementService {
               evidence: await _buildOperationEvidence(pending),
             );
           }
+          if (journalTransaction.journal.unresolvedOperations.isNotEmpty ||
+              journalTransaction.journal.phase ==
+                  DatabaseRestoreJournalPhase.candidateInstalled) {
+            throw DatabaseRestorePreparationException(
+              'The candidate installation outcome requires quarantine before '
+              'rollback.',
+              cause: replacementError,
+            );
+          }
           await journalTransaction.transition(
             DatabaseRestoreJournalPhase.rollingBack,
           );
@@ -398,6 +413,15 @@ class DatabaseRestoreFileReplacementService {
     );
     for (final sidecar in movedSidecars.reversed) {
       if (!await _fileOperations.exists(sidecar.$2)) continue;
+      if (await _fileOperations.exists(sidecar.$1)) {
+        if (await _fileOperations.filesMatch(sidecar.$2, sidecar.$1)) {
+          continue;
+        }
+        throw FileSystemException(
+          'Refusing to overwrite an existing SQLite sidecar during rollback.',
+          sidecar.$1,
+        );
+      }
       final operation = switch (_sidecarSuffix(sidecar.$1, activePath)) {
         '-journal' => DatabaseRestoreJournalOperation.restoreJournalSidecar,
         '-wal' => DatabaseRestoreJournalOperation.restoreWalSidecar,

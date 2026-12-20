@@ -444,6 +444,71 @@ void main() {
       expect(host.state, DatabaseSessionState.ready);
     },
   );
+
+  test(
+    'defers rollback to recovery when candidate install completion write fails',
+    () async {
+      final journalOperations = _FailJournalCompletionWrite(
+        DatabaseRestoreJournalOperation.installCandidate,
+      );
+      final preparation =
+          await DatabaseRestoreFileReplacementService(
+            sessionHost: host,
+            journalFileOperations: journalOperations,
+          ).prepareAndReplace(
+            candidate: candidate,
+            now: DateTime(2026, 12, 15, 20),
+          );
+
+      expect(journalOperations.failed, isTrue);
+      expect(preparation.candidateInstalled, isFalse);
+      expect(
+        preparation.journal.phase,
+        DatabaseRestoreJournalPhase.candidateInstalled,
+      );
+      expect(
+        preparation.replacementFailureReason,
+        contains('quarantine before rollback'),
+      );
+      expect(await File(activeDatabasePath).exists(), isTrue);
+      expect(await File(preparation.rollbackDatabasePath).exists(), isTrue);
+      expect(host.state, DatabaseSessionState.recovering);
+    },
+  );
+
+  test(
+    'refuses to overwrite a mismatched active sidecar during rollback',
+    () async {
+      final sidecarBytes = <String, List<int>>{'-journal': [1, 2, 3]};
+      final operations = _FailInstallAndCreateConflictingSidecarOperations(
+        host: host,
+        activeDatabasePath: activeDatabasePath,
+        sidecarBytes: sidecarBytes,
+      );
+      final preparation =
+          await DatabaseRestoreFileReplacementService(
+            sessionHost: host,
+            fileOperations: operations,
+          ).prepareAndReplace(
+            candidate: candidate,
+            now: DateTime(2026, 12, 15, 21),
+          );
+
+      expect(preparation.candidateInstalled, isFalse);
+      expect(
+        await File('$activeDatabasePath-journal').readAsBytes(),
+        [99, 98, 97],
+      );
+      expect(
+        await File('${preparation.rollbackDatabasePath}-journal').readAsBytes(),
+        [1, 2, 3],
+      );
+      expect(
+        preparation.replacementFailureReason,
+        contains('Rollback also failed'),
+      );
+    },
+  );
 }
 
 Future<DatabaseRestoreJournal> _loadPersistedJournal(
@@ -664,6 +729,32 @@ class _FailCandidateAndShmRestoreOperations extends _InjectSidecarsOperations {
         destinationPath == '$activeDatabasePath-shm') {
       _shmRestoreFailed = true;
       throw const FileSystemException('Simulated shm restoration failure');
+    }
+    await super.renameFile(sourcePath, destinationPath);
+  }
+}
+
+class _FailInstallAndCreateConflictingSidecarOperations
+    extends _InjectSidecarsOperations {
+  _FailInstallAndCreateConflictingSidecarOperations({
+    required super.host,
+    required super.activeDatabasePath,
+    required super.sidecarBytes,
+  });
+
+  bool _installFailed = false;
+
+  @override
+  Future<void> renameFile(String sourcePath, String destinationPath) async {
+    if (!_installFailed &&
+        destinationPath == activeDatabasePath &&
+        sourcePath.contains('.arqamy-restore-') &&
+        !sourcePath.contains('.rollback-')) {
+      _installFailed = true;
+      await File(
+        '$activeDatabasePath-journal',
+      ).writeAsBytes([99, 98, 97], flush: true);
+      throw const FileSystemException('Simulated candidate install failure');
     }
     await super.renameFile(sourcePath, destinationPath);
   }

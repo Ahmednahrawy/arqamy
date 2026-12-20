@@ -1516,7 +1516,8 @@ class DatabaseRestoreJournalService {
       );
     }
     _validateOperationHistory(journal, expectedTransactionDirectory);
-    if (journal.phase == DatabaseRestoreJournalPhase.completed) {
+    if (journal.phase == DatabaseRestoreJournalPhase.sessionPublished ||
+        journal.phase == DatabaseRestoreJournalPhase.completed) {
       _validateCompletionInvariant(
         journal,
         DatabaseRestoreJournalErrorCode.malformedJournal,
@@ -1774,7 +1775,10 @@ class DatabaseRestoreJournalService {
       (operation) =>
           operation.operation ==
               DatabaseRestoreJournalOperation.publishRecoverySession &&
-          operation.mutationKind == DatabaseRestoreJournalMutationKind.publish,
+          operation.mutationKind ==
+              DatabaseRestoreJournalMutationKind.publish &&
+          _samePath(operation.sourcePath, journal.activeDatabasePath) &&
+          _samePath(operation.destinationPath, journal.activeDatabasePath),
     );
     final safetyRecoveryCompleted = journal.completedOperations.any(
       (operation) =>
@@ -1786,11 +1790,18 @@ class DatabaseRestoreJournalService {
     final originalSidecarsReconciled = journal.originalSidecars.every(
       (sidecar) => journal.completedOperations.any(
         (operation) =>
-            _isOriginalRestoreOperation(operation.operation) &&
+            (_isRestoreSidecar(operation.operation) ||
+                operation.operation ==
+                    DatabaseRestoreJournalOperation
+                        .undoOriginalSidecarPreservation) &&
             _samePath(operation.sourcePath, sidecar.preservedPath) &&
             _samePath(operation.destinationPath, sidecar.originalPath),
       ),
     );
+    final abortedWithOriginalSidecars =
+        !safetyRecoveryCompleted &&
+        journal.phase == DatabaseRestoreJournalPhase.aborted &&
+        journal.originalSidecars.isNotEmpty;
     final candidateSidecarsReconciled = journal.candidateSidecars.every(
       (sidecar) => journal.completedOperations.any(
         (operation) =>
@@ -1811,6 +1822,7 @@ class DatabaseRestoreJournalService {
             !safetyRecoveryCompleted &&
             (!_hasCompletedOriginalRestoration(journal) ||
                 !originalSidecarsReconciled)) ||
+        (abortedWithOriginalSidecars && !originalSidecarsReconciled) ||
         !candidateSidecarsReconciled) {
       throw DatabaseRestoreJournalException(
         errorCode,
@@ -2655,7 +2667,6 @@ bool _isValidPhaseTransition(
     DatabaseRestoreJournalPhase.originalRestored => {
       DatabaseRestoreJournalPhase.sessionPublished,
       DatabaseRestoreJournalPhase.safetyRecovery,
-      DatabaseRestoreJournalPhase.completed,
       DatabaseRestoreJournalPhase.failed,
     },
     DatabaseRestoreJournalPhase.safetyRecovery => {

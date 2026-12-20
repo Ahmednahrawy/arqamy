@@ -765,8 +765,117 @@ void main() {
       ).completeRestore(preparation),
       throwsStateError,
     );
-    expect(host.state, DatabaseSessionState.ready);
+      expect(host.state, DatabaseSessionState.ready);
   });
+
+  test(
+    'keeps pending publish intent and does not roll back when completion write fails after host publish',
+    () async {
+      final backupService = host.session.backupService;
+      final preparation = await prepareRestore();
+
+      final journalOperations = _FailJournalPredicateOperations(
+        (decoded) =>
+            decoded['pendingOperation'] == null &&
+            decoded['phase'] ==
+                DatabaseRestoreJournalPhase.sessionPublished.name,
+      );
+      await expectLater(
+        DatabaseRestoreRecoveryService(
+          sessionHost: host,
+          backupService: backupService,
+          journalFileOperations: journalOperations,
+        ).completeRestore(preparation),
+        throwsA(isA<FileSystemException>()),
+      );
+
+      expect(journalOperations.failed, isTrue);
+      expect(host.state, DatabaseSessionState.ready);
+      final persisted = await _loadPersistedJournal(preparation);
+      expect(
+        persisted.pendingOperation?.operation,
+        DatabaseRestoreJournalOperation.publishRecoverySession,
+      );
+      expect(persisted.phase, isNot(DatabaseRestoreJournalPhase.completed));
+    },
+  );
+
+  test(
+    'reconciles an unresolved not-started sidecar copy and completes retry idempotently',
+    () async {
+      await addOriginalMarker();
+      final backupService = host.session.backupService;
+      final preparation = await prepareRestore();
+      final preservedSidecar = '${preparation.rollbackDatabasePath}-journal';
+      final sidecarBytes = Uint8List.fromList(
+        utf8.encode('retry-journal-sidecar'),
+      );
+      await File(preservedSidecar).writeAsBytes(sidecarBytes, flush: true);
+      await File(preparation.activeDatabasePath).writeAsBytes(
+        await File(preparation.rollbackDatabasePath).readAsBytes(),
+        flush: true,
+      );
+
+      final journal = await _loadPersistedJournal(preparation);
+      final unresolvedSidecar = DatabaseRestoreJournalPendingOperation(
+        operationId: 'uncertain-sidecar-copy',
+        operation: DatabaseRestoreJournalOperation.restoreJournalSidecar,
+        mutationKind: DatabaseRestoreJournalMutationKind.copy,
+        sourcePath: preservedSidecar,
+        destinationPath: '${preparation.activeDatabasePath}-journal',
+      );
+      final resumed = journal.copyWith(
+        phase: DatabaseRestoreJournalPhase.rollingBack,
+        completedRestorationOperations: const [
+          DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+        ],
+        originalSidecars: [
+          DatabaseRestoreJournalSidecar(
+            originalPath: '${preparation.activeDatabasePath}-journal',
+            preservedPath: preservedSidecar,
+          ),
+        ],
+        unresolvedOperations: [unresolvedSidecar],
+      );
+      await _writePersistedJournal(preparation, resumed);
+      final resumedPreparation = DatabaseRestorePreparationResult(
+        candidatePath: preparation.candidatePath,
+        activeDatabasePath: preparation.activeDatabasePath,
+        safetyBackupPath: preparation.safetyBackupPath,
+        rollbackDatabasePath: preparation.rollbackDatabasePath,
+        stagingDirectoryPath: preparation.stagingDirectoryPath,
+        stagedManifestPath: preparation.stagedManifestPath,
+        journal: resumed,
+        preservedSidecarPaths: [preservedSidecar],
+        candidateInstalled: false,
+      );
+
+      final result = await DatabaseRestoreRecoveryService(
+        sessionHost: host,
+        backupService: backupService,
+      ).completeRestore(resumedPreparation);
+
+      expect(result.outcome, DatabaseRestoreOutcome.rolledBack);
+      expect(host.state, DatabaseSessionState.ready);
+      expect(await readOriginalMarker(), 'original');
+      expect(
+        await File('${preparation.activeDatabasePath}-journal').readAsBytes(),
+        sidecarBytes,
+      );
+      final finalJournal = await _loadPersistedJournal(preparation);
+      expect(finalJournal.phase, DatabaseRestoreJournalPhase.completed);
+      expect(finalJournal.unresolvedOperations, isEmpty);
+      expect(
+        finalJournal.reconciledOperations.any(
+          (item) =>
+              item.operation.operationId == 'uncertain-sidecar-copy' &&
+              item.resolution ==
+                  DatabaseRestoreJournalOperationResolution.notStarted,
+        ),
+        isTrue,
+      );
+    },
+  );
 }
 
 Future<DatabaseRestoreJournal> _loadPersistedJournal(

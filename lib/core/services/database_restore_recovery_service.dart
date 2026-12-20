@@ -357,6 +357,11 @@ class DatabaseRestoreRecoveryService {
       )) {
         continue;
       }
+      await _reconcileNotStartedSidecar(
+        journalTransaction,
+        preservedPath,
+        destination,
+      );
       if (journalTransaction.journal.phase ==
               DatabaseRestoreJournalPhase.originalRestored ||
           journalTransaction.journal.phase ==
@@ -451,6 +456,11 @@ class DatabaseRestoreRecoveryService {
       )) {
         continue;
       }
+      await _reconcileNotStartedSidecar(
+        journalTransaction,
+        sidecar.preservedPath,
+        destination,
+      );
       final operation = switch (suffix) {
         '-journal' =>
           DatabaseRestoreJournalOperation.restoreCandidateJournalSidecar,
@@ -474,6 +484,15 @@ class DatabaseRestoreRecoveryService {
     DatabaseRestoreJournalTransaction journalTransaction,
   ) async {
     await _inspectPendingOperation(journalTransaction);
+    if (journalTransaction.journal.phase ==
+            DatabaseRestoreJournalPhase.safetyRestored &&
+        await _fileOperations.exists(preparation.activeDatabasePath)) {
+      await _validateBuildAndPublish(
+        preparation.activeDatabasePath,
+        journalTransaction,
+      );
+      return;
+    }
     if (journalTransaction.journal.phase !=
         DatabaseRestoreJournalPhase.safetyRecovery) {
       await journalTransaction.transition(
@@ -639,6 +658,7 @@ class DatabaseRestoreRecoveryService {
     );
     final pending = journalTransaction.journal.pendingOperation;
     if (pending != null &&
+        pending.mutationKind == DatabaseRestoreJournalMutationKind.copy &&
         _samePath(pending.sourcePath, sourcePath) &&
         _samePath(pending.destinationPath, destinationPath)) {
       await journalTransaction.inspectPendingOperationAfterInspection(
@@ -646,15 +666,47 @@ class DatabaseRestoreRecoveryService {
       );
       return;
     }
-    final unresolved = journalTransaction.journal.unresolvedOperations.where(
-      (operation) =>
-          _samePath(operation.sourcePath, sourcePath) &&
-          _samePath(operation.destinationPath, destinationPath),
-    );
+    final unresolved = journalTransaction.journal.unresolvedOperations
+        .where(
+          (operation) =>
+              operation.mutationKind ==
+                  DatabaseRestoreJournalMutationKind.copy &&
+              _samePath(operation.sourcePath, sourcePath) &&
+              _samePath(operation.destinationPath, destinationPath),
+        )
+        .toList();
     for (final operation in unresolved) {
       await journalTransaction.reconcileUnresolvedOperation(
         operationId: operation.operationId,
         resolution: DatabaseRestoreJournalOperationResolution.completed,
+        evidence: evidence,
+      );
+    }
+  }
+
+  Future<void> _reconcileNotStartedSidecar(
+    DatabaseRestoreJournalTransaction journalTransaction,
+    String sourcePath,
+    String destinationPath,
+  ) async {
+    final unresolved = journalTransaction.journal.unresolvedOperations
+        .where(
+          (operation) =>
+              operation.mutationKind ==
+                  DatabaseRestoreJournalMutationKind.copy &&
+              _samePath(operation.sourcePath, sourcePath) &&
+              _samePath(operation.destinationPath, destinationPath),
+        )
+        .toList();
+    if (unresolved.isEmpty) return;
+    const evidence = DatabaseRestoreJournalOperationEvidence(
+      sourceExists: true,
+      destinationExists: false,
+    );
+    for (final operation in unresolved) {
+      await journalTransaction.reconcileUnresolvedOperation(
+        operationId: operation.operationId,
+        resolution: DatabaseRestoreJournalOperationResolution.notStarted,
         evidence: evidence,
       );
     }
