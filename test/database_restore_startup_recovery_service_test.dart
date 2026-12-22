@@ -1,4 +1,4 @@
-import 'dart:convert';
+﻿import 'dart:convert';
 import 'dart:io';
 
 import 'package:arqamy/core/database/app_database.dart';
@@ -1200,6 +1200,298 @@ void main() {
   );
 
   test(
+    'fails closed when aborted history contains inconsistent completed-operation evidence',
+    () async {
+      final fixture = await createFixture();
+      final staged = p.join(fixture.directory.path, 'selected.sqlite');
+      await fixture.transaction.runOperation(
+        operation: DatabaseRestoreJournalOperation.stageCandidateFile,
+        mutationKind: DatabaseRestoreJournalMutationKind.copy,
+        sourcePath: candidateBackup.path,
+        destinationPath: staged,
+        action: () async {
+          await candidateBackup.copy(staged);
+        },
+      );
+      await fixture.transaction.transition(DatabaseRestoreJournalPhase.aborted);
+      // Tamper after terminalization: recorded completed evidence is now inconsistent.
+      await File(staged).delete();
+      final revisionsBefore = publishedRevisionCount(fixture.directory);
+      final activeBytesBefore = await File(activeDatabasePath).readAsBytes();
+
+      await expectLater(createService().recover(), throwsA(isA<StateError>()));
+
+      expect(await File(activeDatabasePath).readAsBytes(), activeBytesBefore);
+      expect(publishedRevisionCount(fixture.directory), revisionsBefore);
+      final journal = await fixture.service.loadLatestPublishedJournal(
+        transactionId: _transactionId,
+        expectedActiveDatabasePath: activeDatabasePath,
+        expectedTransactionDirectory: fixture.directory.path,
+      );
+      expect(journal, isNotNull);
+      expect(journal!.phase, DatabaseRestoreJournalPhase.aborted);
+      expect(journal.revision, greaterThanOrEqualTo(2));
+      expect(
+        journal.completedOperations.any(
+          (op) =>
+              op.operation ==
+              DatabaseRestoreJournalOperation.stageCandidateFile,
+        ),
+        isTrue,
+      );
+    },
+  );
+
+  test('original database with WAL is not marked restored before the complete '
+      'bundle validates', () async {
+    final sourceDb = File(p.join(temporaryDirectory.path, 'wal-source.sqlite'));
+    await _createDatabase(sourceDb, marker: 'original-wal');
+    final walDb = await AppDatabase.open(path: sourceDb.path);
+    await walDb.customStatement('PRAGMA journal_mode=WAL');
+    await walDb.customStatement(
+      "INSERT INTO restore_marker (value) VALUES ('wal-frame')",
+    );
+    await walDb.customSelect('SELECT count(*) AS c FROM restore_marker').get();
+    await walDb.close();
+    final walBytes = await File('${sourceDb.path}-wal').exists()
+        ? await File('${sourceDb.path}-wal').readAsBytes()
+        : const <int>[1, 2, 3];
+    final sourceBytes = await sourceDb.readAsBytes();
+
+    final fixture = await createFixture();
+    await stageCandidate(fixture);
+    final rollbackPath = p.join(
+      fixture.directory.path,
+      'active.sqlite.rollback-123',
+    );
+    final preservedWal = '$rollbackPath-wal';
+
+    // Preserve WAL sidecar while still in prepared/preservingOriginal-valid phase.
+    await File('$activeDatabasePath-wal').writeAsBytes(walBytes, flush: true);
+    await fixture.transaction.runOperation(
+      operation: DatabaseRestoreJournalOperation.preserveWalSidecar,
+      mutationKind: DatabaseRestoreJournalMutationKind.rename,
+      sourcePath: '$activeDatabasePath-wal',
+      destinationPath: preservedWal,
+      action: () async {
+        await File('$activeDatabasePath-wal').rename(preservedWal);
+      },
+    );
+
+    // Preserve original main DB bytes.
+    await File(activeDatabasePath).writeAsBytes(sourceBytes, flush: true);
+    await fixture.transaction.runOperation(
+      operation: DatabaseRestoreJournalOperation.preserveOriginalDatabase,
+      mutationKind: DatabaseRestoreJournalMutationKind.rename,
+      sourcePath: activeDatabasePath,
+      destinationPath: rollbackPath,
+      action: () async {
+        await File(activeDatabasePath).rename(rollbackPath);
+      },
+    );
+
+    await File(
+      activeDatabasePath,
+    ).writeAsString('corrupt-candidate', flush: true);
+    await leavePendingInstall(fixture);
+
+    // Corrupt preserved WAL so the restored bundle fails validation.
+    const badWalBytes = <int>[9, 9, 9, 9, 9];
+    await File(preservedWal).writeAsBytes(badWalBytes, flush: true);
+    final revisionsBefore = publishedRevisionCount(fixture.directory);
+
+    await expectLater(createService().recover(), throwsA(isA<Object>()));
+
+    final journal = await fixture.service.loadLatestPublishedJournal(
+      transactionId: _transactionId,
+      expectedActiveDatabasePath: activeDatabasePath,
+      expectedTransactionDirectory: fixture.directory.path,
+    );
+    expect(journal, isNotNull);
+    expect(
+      journal!.completedRestorationOperations,
+      isNot(contains(DatabaseRestoreJournalOperation.restoreOriginalDatabase)),
+      reason: 'main DB must not be marked restored before bundle validates',
+    );
+    expect(
+      journal.completedOperations.any(
+        (op) =>
+            op.operation ==
+            DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+      ),
+      isFalse,
+    );
+    expect(
+      journal.completedOperations.any(
+        (op) =>
+            op.operation == DatabaseRestoreJournalOperation.restoreWalSidecar,
+      ),
+      isFalse,
+    );
+    expect(await File(preservedWal).readAsBytes(), badWalBytes);
+    expect(await File(rollbackPath).readAsBytes(), sourceBytes);
+    expect(
+      publishedRevisionCount(fixture.directory),
+      greaterThanOrEqualTo(revisionsBefore),
+    );
+  });
+
+  test(
+    'interrupted main/sidecar restoration can be retried safely and idempotently',
+    () async {
+      final sourceDb = File(
+        p.join(temporaryDirectory.path, 'wal-interrupt-source.sqlite'),
+      );
+      await _createDatabase(sourceDb, marker: 'original-wal');
+      final walDb = await AppDatabase.open(path: sourceDb.path);
+      await walDb.customStatement('PRAGMA journal_mode=WAL');
+      await walDb.customStatement('PRAGMA wal_autocheckpoint=0');
+      await walDb.customStatement(
+        'CREATE TABLE IF NOT EXISTS wal_marker (value TEXT NOT NULL)',
+      );
+      await walDb.customStatement(
+        "INSERT INTO wal_marker (value) VALUES ('wal-frame')",
+      );
+      await walDb.customSelect('SELECT count(*) AS c FROM wal_marker').get();
+      final walFile = File('${sourceDb.path}-wal');
+      final walBytes = await walFile.exists()
+          ? await walFile.readAsBytes()
+          : const <int>[];
+      await walDb.close();
+      final sourceBytes = await sourceDb.readAsBytes();
+      expect(walBytes, isNotEmpty, reason: 'test requires real WAL bytes');
+
+      final fixture = await createFixture();
+      await stageCandidate(fixture);
+      final rollbackPath = p.join(
+        fixture.directory.path,
+        'active.sqlite.rollback-123',
+      );
+      final preservedWal = '$rollbackPath-wal';
+
+      // Preserve WAL sidecar while still in prepared/preservingOriginal-valid phase.
+      await File('$activeDatabasePath-wal').writeAsBytes(walBytes, flush: true);
+      await fixture.transaction.runOperation(
+        operation: DatabaseRestoreJournalOperation.preserveWalSidecar,
+        mutationKind: DatabaseRestoreJournalMutationKind.rename,
+        sourcePath: '$activeDatabasePath-wal',
+        destinationPath: preservedWal,
+        action: () async {
+          await File('$activeDatabasePath-wal').rename(preservedWal);
+        },
+      );
+
+      // Preserve original main DB bytes.
+      await File(activeDatabasePath).writeAsBytes(sourceBytes, flush: true);
+      await fixture.transaction.runOperation(
+        operation: DatabaseRestoreJournalOperation.preserveOriginalDatabase,
+        mutationKind: DatabaseRestoreJournalMutationKind.rename,
+        sourcePath: activeDatabasePath,
+        destinationPath: rollbackPath,
+        action: () async {
+          await File(activeDatabasePath).rename(rollbackPath);
+        },
+      );
+
+      await leavePendingInstall(fixture);
+
+      final failingService = DatabaseRestoreStartupRecoveryService(
+        activeDatabasePath: activeDatabasePath,
+        backupService: backupService,
+        fileOperations: _FailOnCopyToActiveOperations(activeDatabasePath),
+      );
+      await expectLater(
+        failingService.recover(),
+        throwsA(isA<FileSystemException>()),
+      );
+
+      final midJournal = await fixture.service.loadLatestPublishedJournal(
+        transactionId: _transactionId,
+        expectedActiveDatabasePath: activeDatabasePath,
+        expectedTransactionDirectory: fixture.directory.path,
+      );
+      expect(midJournal, isNotNull);
+      expect(
+        midJournal!.completedRestorationOperations,
+        isNot(
+          contains(DatabaseRestoreJournalOperation.restoreOriginalDatabase),
+        ),
+      );
+      expect(
+        midJournal.completedRestorationOperations,
+        isNot(contains(DatabaseRestoreJournalOperation.restoreWalSidecar)),
+      );
+      // Main DB must not have been finalized as restored by the interrupted run.
+      expect(await File(activeDatabasePath).exists(), isFalse);
+      // Preserved original artifacts remain intact for retry.
+      expect(await File(rollbackPath).readAsBytes(), sourceBytes);
+      expect(await File(preservedWal).readAsBytes(), walBytes);
+
+      final result = await createService().recover();
+      expect(
+        result.transactions.single.outcome,
+        DatabaseRestoreStartupRecoveryOutcome.restoredOriginalDatabase,
+      );
+      final journalAfterRecovery = await fixture.service
+          .loadLatestPublishedJournal(
+            transactionId: _transactionId,
+            expectedActiveDatabasePath: activeDatabasePath,
+            expectedTransactionDirectory: fixture.directory.path,
+          );
+      expect(journalAfterRecovery, isNotNull);
+      expect(
+        journalAfterRecovery!.completedRestorationOperations,
+        contains(DatabaseRestoreJournalOperation.restoreOriginalDatabase),
+      );
+      expect(
+        journalAfterRecovery.completedRestorationOperations,
+        contains(DatabaseRestoreJournalOperation.restoreWalSidecar),
+      );
+      expect(await File(activeDatabasePath).readAsBytes(), sourceBytes);
+      final restoredWalPath = '$activeDatabasePath-wal';
+      if (await File(restoredWalPath).exists()) {
+        expect(await File(restoredWalPath).readAsBytes(), walBytes);
+      }
+      final restoredDb = await AppDatabase.open(path: activeDatabasePath);
+      try {
+        final markers = await restoredDb
+            .customSelect('SELECT value FROM restore_marker')
+            .get();
+        expect(
+          markers.map((row) => row.read<String>('value')),
+          contains('original-wal'),
+        );
+      } finally {
+        await restoredDb.close();
+      }
+
+      final revisionsAfterRecovery = publishedRevisionCount(fixture.directory);
+      final bytesAfterRecovery = await File(activeDatabasePath).readAsBytes();
+
+      final result2 = await createService().recover();
+      expect(
+        result2.transactions.single.outcome,
+        DatabaseRestoreStartupRecoveryOutcome.validatedExistingDatabase,
+      );
+      expect(publishedRevisionCount(fixture.directory), revisionsAfterRecovery);
+      expect(await File(activeDatabasePath).readAsBytes(), bytesAfterRecovery);
+      final journalAfterSecond = await fixture.service
+          .loadLatestPublishedJournal(
+            transactionId: _transactionId,
+            expectedActiveDatabasePath: activeDatabasePath,
+            expectedTransactionDirectory: fixture.directory.path,
+          );
+      expect(journalAfterSecond, isNotNull);
+      expect(journalAfterSecond!.phase, journalAfterRecovery.phase);
+      expect(journalAfterSecond.revision, journalAfterRecovery.revision);
+      expect(
+        journalAfterSecond.completedRestorationOperations,
+        journalAfterRecovery.completedRestorationOperations,
+      );
+    },
+  );
+
+  test(
     'does not record restoration completion before validation succeeds',
     () async {
       final fixture = await createUnresolvedFixture();
@@ -1260,6 +1552,23 @@ class _FailingJournalWriteOperations
 
 /// Makes filesystem evidence appear complete while the restored active file is
 /// deliberately corrupt, so post-restore validation must reject completion.
+
+/// Fails when copying the main DB to the active path (simulates interruption
+/// after sidecar physical copy but before main DB restoration is finalized).
+class _FailOnCopyToActiveOperations extends IoDatabaseRestoreFileOperations {
+  const _FailOnCopyToActiveOperations(this.activePath);
+
+  final String activePath;
+
+  @override
+  Future<void> copyFile(String sourcePath, String destinationPath) async {
+    if (p.equals(destinationPath, activePath)) {
+      throw const FileSystemException('Injected copy failure.', null);
+    }
+    await super.copyFile(sourcePath, destinationPath);
+  }
+}
+
 class _CorruptingActiveCopyOperations extends IoDatabaseRestoreFileOperations {
   const _CorruptingActiveCopyOperations(this.activePath);
 

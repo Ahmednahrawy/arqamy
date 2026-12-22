@@ -214,11 +214,17 @@ class DatabaseRestoreStartupRecoveryService {
     }
     if (journal.phase == DatabaseRestoreJournalPhase.aborted) {
       _requireNoOpenOperations(journal);
-      await _validateAbortEvidence(journal);
+      await item.service.validateJournal(
+        journal,
+        expectedActiveDatabasePath: _activeDatabasePath,
+        expectedTransactionDirectory: item.transaction.directory.path,
+      );
+      await _validateAbortEvidence(item);
     }
   }
 
-  Future<void> _validateAbortEvidence(DatabaseRestoreJournal journal) async {
+  Future<void> _validateAbortEvidence(_LoadedTransaction item) async {
+    final journal = item.journal;
     await _assertNoSymlinkComponents(journal.activeDatabasePath);
     if (!await _fileOperations.exists(journal.activeDatabasePath)) {
       throw FileSystemException(
@@ -236,6 +242,107 @@ class DatabaseRestoreStartupRecoveryService {
       if (!await _fileOperations.exists(path)) continue;
       await _assertNoSymlinkComponents(path);
     }
+    await _validateOperationHistoryEvidence(item);
+  }
+
+  /// Ensures recorded aborted-history operations still match filesystem evidence.
+  /// This never mutates files or journal state.
+  Future<void> _validateOperationHistoryEvidence(
+    _LoadedTransaction item,
+  ) async {
+    final journal = item.journal;
+    if (journal.pendingOperation != null ||
+        journal.unresolvedOperations.isNotEmpty) {
+      throw StateError(
+        'A terminal restore journal still contains pending or unresolved '
+        'operations.',
+      );
+    }
+
+    for (final operation in journal.completedOperations) {
+      await _assertOperationEvidenceConsistent(
+        item,
+        operation,
+        DatabaseRestoreJournalOperationResolution.completed,
+      );
+    }
+    for (final reconciled in journal.reconciledOperations) {
+      await _assertOperationEvidenceConsistent(
+        item,
+        reconciled.operation,
+        reconciled.resolution,
+      );
+    }
+  }
+
+  Future<void> _assertOperationEvidenceConsistent(
+    _LoadedTransaction item,
+    DatabaseRestoreJournalPendingOperation operation,
+    DatabaseRestoreJournalOperationResolution expected,
+  ) async {
+    if (operation.operation ==
+        DatabaseRestoreJournalOperation.publishRecoverySession) {
+      // Publication is never proven by filesystem evidence. A terminal aborted
+      // history must not claim completed publication through this path.
+      if (expected == DatabaseRestoreJournalOperationResolution.completed) {
+        throw StateError(
+          'Session publication cannot be validated from filesystem evidence.',
+        );
+      }
+      return;
+    }
+
+    final evidence = await _buildEvidenceForValidation(item.journal, operation);
+    final resolution = item.service.classifyOperationEvidence(
+      operation,
+      evidence,
+    );
+    if (resolution != expected) {
+      throw StateError(
+        'Recorded restore operation ${operation.operation.name} is not '
+        'consistent with filesystem evidence (expected $expected, found '
+        '${resolution?.name ?? 'ambiguous'}).',
+      );
+    }
+  }
+
+  Future<DatabaseRestoreJournalOperationEvidence> _buildEvidenceForValidation(
+    DatabaseRestoreJournal journal,
+    DatabaseRestoreJournalPendingOperation operation,
+  ) async {
+    final evidence = await _buildEvidence(operation);
+    if (operation.operation !=
+        DatabaseRestoreJournalOperation.createSafetyBackup) {
+      return evidence;
+    }
+    // Safety-backup completion evidence includes a verification fact. When the
+    // journal already records a verified backup at the same destination, only
+    // treat it as verified if the backup/manifests are present and the checksum
+    // still validates on a disposable copy (no original mutation).
+    if (!evidence.destinationExists ||
+        !evidence.destinationManifestExists ||
+        evidence.partialBackupExists ||
+        evidence.partialManifestExists) {
+      return evidence;
+    }
+    final recordedVerified =
+        journal.safetyBackupVerified &&
+        journal.safetyBackupPath != null &&
+        _samePath(journal.safetyBackupPath!, operation.destinationPath);
+    if (!recordedVerified) return evidence;
+    final backup = File(operation.destinationPath);
+    final verification = await _backupService.verifyBackup(backup);
+    if (!verification.isValid) return evidence;
+    return DatabaseRestoreJournalOperationEvidence(
+      sourceExists: evidence.sourceExists,
+      destinationExists: evidence.destinationExists,
+      contentsMatch: evidence.contentsMatch,
+      destinationManifestExists: evidence.destinationManifestExists,
+      partialBackupExists: evidence.partialBackupExists,
+      partialManifestExists: evidence.partialManifestExists,
+      safetyBackupVerified: true,
+      publicationConfirmed: evidence.publicationConfirmed,
+    );
   }
 
   Future<DatabaseRestoreStartupTransactionResult> _recoverUnresolvedTransaction(
@@ -464,21 +571,10 @@ class DatabaseRestoreStartupRecoveryService {
       label: 'failed-candidate',
     );
 
-    if (!transaction.journal.completedRestorationOperations.contains(
-      DatabaseRestoreJournalOperation.restoreOriginalDatabase,
-    )) {
-      await _performValidatedCopy(
-        item,
-        transaction,
-        operation: DatabaseRestoreJournalOperation.restoreOriginalDatabase,
-        mutationKind: DatabaseRestoreJournalMutationKind.copy,
-        sourcePath: originalPath,
-        destinationPath: _activeDatabasePath,
-        action: () =>
-            _fileOperations.copyFile(originalPath, _activeDatabasePath),
-      );
-    }
-
+    // Physically place every recorded original sidecar before recording any
+    // restoration completion. Do NOT journal sidecar completion yet because the
+    // journal invariant forbids sidecar restoration completion before the main
+    // database restoration completion. The bytes are idempotently verified.
     for (final sidecar in List<DatabaseRestoreJournalSidecar>.of(
       transaction.journal.originalSidecars,
     )) {
@@ -506,29 +602,89 @@ class DatabaseRestoreStartupRecoveryService {
             'recovery.',
           );
         }
-        await _adoptExistingCopy(
-          item,
-          transaction,
-          operation: operation,
-          sourcePath: sidecar.preservedPath,
-          destinationPath: sidecar.originalPath,
-        );
         continue;
       }
-      await _performValidatedCopy(
-        item,
-        transaction,
-        operation: operation,
-        mutationKind: DatabaseRestoreJournalMutationKind.copy,
-        sourcePath: sidecar.preservedPath,
-        destinationPath: sidecar.originalPath,
-        action: () => _fileOperations.copyFile(
-          sidecar.preservedPath,
-          sidecar.originalPath,
-        ),
+      await _fileOperations.copyFile(
+        sidecar.preservedPath,
+        sidecar.originalPath,
       );
     }
 
+    // Restore main DB (journaled intent+completion) only after the complete
+    // bundle can be independently validated. The copy itself may happen before
+    // validation, but completion is not recorded until validation passes.
+    if (!transaction.journal.completedRestorationOperations.contains(
+      DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+    )) {
+      final mainDbExists = await _fileOperations.exists(_activeDatabasePath);
+      if (mainDbExists &&
+          await _fileOperations.filesMatch(originalPath, _activeDatabasePath)) {
+        // Main DB bytes already present (crash-retry window). Validate the
+        // complete bundle before recording completion.
+        await _requireValidActiveDatabaseState([transaction.journal]);
+        await _adoptExistingCopy(
+          item,
+          transaction,
+          operation: DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+          sourcePath: originalPath,
+          destinationPath: _activeDatabasePath,
+          validateActiveDatabase: true,
+        );
+      } else {
+        if (mainDbExists) {
+          throw StateError(
+            'Refusing to overwrite an existing active database during startup '
+            'recovery.',
+          );
+        }
+        // Record intent, copy, validate complete bundle, then complete.
+        await _performValidatedCopy(
+          item,
+          transaction,
+          operation: DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+          mutationKind: DatabaseRestoreJournalMutationKind.copy,
+          sourcePath: originalPath,
+          destinationPath: _activeDatabasePath,
+          action: () =>
+              _fileOperations.copyFile(originalPath, _activeDatabasePath),
+          validateActiveDatabase: true,
+        );
+      }
+    } else {
+      // Main DB already marked restored; ensure bundle is still valid.
+      await _requireValidActiveDatabaseState([transaction.journal]);
+    }
+
+    // Now that main DB restoration is recorded, record sidecar completions.
+    for (final sidecar in List<DatabaseRestoreJournalSidecar>.of(
+      transaction.journal.originalSidecars,
+    )) {
+      final operation = switch (_sidecarSuffix(sidecar.originalPath)) {
+        '-journal' => DatabaseRestoreJournalOperation.restoreJournalSidecar,
+        '-wal' => DatabaseRestoreJournalOperation.restoreWalSidecar,
+        '-shm' => DatabaseRestoreJournalOperation.restoreShmSidecar,
+        _ => throw StateError('Unrecognized original SQLite sidecar.'),
+      };
+      if (_hasCompletedOperation(
+        transaction.journal,
+        operation,
+        sidecar.preservedPath,
+        sidecar.originalPath,
+      )) {
+        continue;
+      }
+      // Sidecar bytes were placed above; record intent+completion with evidence.
+      await _adoptExistingCopy(
+        item,
+        transaction,
+        operation: operation,
+        sourcePath: sidecar.preservedPath,
+        destinationPath: sidecar.originalPath,
+        validateActiveDatabase: true,
+      );
+    }
+
+    await _requireValidActiveDatabaseState([transaction.journal]);
     if (transaction.journal.phase == DatabaseRestoreJournalPhase.rollingBack) {
       await transaction.transition(
         DatabaseRestoreJournalPhase.originalRestored,
@@ -597,7 +753,8 @@ class DatabaseRestoreStartupRecoveryService {
   }
 
   /// Records intent, performs one filesystem mutation, independently validates
-  /// the resulting database bundle, and only then records completion.
+  /// the resulting database bundle (unless [validateActiveDatabase] is false for
+  /// intermediate sidecar steps), and only then records completion.
   Future<void> _performValidatedCopy(
     _LoadedTransaction item,
     DatabaseRestoreJournalTransaction transaction, {
@@ -606,6 +763,7 @@ class DatabaseRestoreStartupRecoveryService {
     required String sourcePath,
     required String destinationPath,
     required Future<void> Function() action,
+    bool validateActiveDatabase = true,
   }) async {
     final pending = DatabaseRestoreJournalPendingOperation(
       operation: operation,
@@ -629,7 +787,9 @@ class DatabaseRestoreStartupRecoveryService {
         '${operation.name}.',
       );
     }
-    await _requireValidActiveDatabaseState([transaction.journal]);
+    if (validateActiveDatabase) {
+      await _requireValidActiveDatabaseState([transaction.journal]);
+    }
     await transaction.inspectPendingOperationAfterInspection(
       evidence: evidence,
     );
@@ -643,6 +803,7 @@ class DatabaseRestoreStartupRecoveryService {
     required DatabaseRestoreJournalOperation operation,
     required String sourcePath,
     required String destinationPath,
+    bool validateActiveDatabase = true,
   }) async {
     final pending = DatabaseRestoreJournalPendingOperation(
       operation: operation,
@@ -655,7 +816,19 @@ class DatabaseRestoreStartupRecoveryService {
       pending,
     );
     final evidence = await _buildEvidence(pending);
-    await _requireValidActiveDatabaseState([transaction.journal]);
+    final resolution = item.service.classifyOperationEvidence(
+      pending,
+      evidence,
+    );
+    if (resolution != DatabaseRestoreJournalOperationResolution.completed) {
+      throw StateError(
+        'Filesystem evidence does not prove completion of restore operation '
+        '${operation.name}.',
+      );
+    }
+    if (validateActiveDatabase) {
+      await _requireValidActiveDatabaseState([transaction.journal]);
+    }
     await transaction.inspectPendingOperationAfterInspection(
       evidence: evidence,
     );
