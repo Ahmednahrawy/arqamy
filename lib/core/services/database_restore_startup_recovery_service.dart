@@ -53,10 +53,14 @@ class DatabaseRestoreStartupRecoveryResult {
 
 /// Recovers interrupted database restore transactions after a restart.
 ///
-/// The service discovers transaction directories around the active database,
-/// reconciles every journaled operation from filesystem evidence, and prefers
-/// the preserved original database before a verified safety backup. It never
-/// opens, builds, or publishes an operational database session.
+/// The service discovers every transaction around the active database, validates
+/// each complete journal history, and then applies a deterministic ownership
+/// policy. Wall-clock timestamps, UUIDs, directory suffixes, transaction-local
+/// revisions, file modification times, and content hashes are never used to
+/// order transactions. A checksum is only an artifact-consistency check.
+///
+/// Startup recovery never opens, builds, or publishes an operational database
+/// session.
 class DatabaseRestoreStartupRecoveryService {
   DatabaseRestoreStartupRecoveryService({
     required String activeDatabasePath,
@@ -135,8 +139,7 @@ class DatabaseRestoreStartupRecoveryService {
         _LoadedTransaction(
           transaction: transaction,
           service: journalService,
-          journal: history.last,
-          revisionCount: history.length,
+          history: history,
         ),
       );
     }
@@ -151,70 +154,120 @@ class DatabaseRestoreStartupRecoveryService {
       );
     }
 
-    final activeTransactions = loaded
-        .where((item) => !_isTerminalSafePhase(item.journal.phase))
+    final unresolved = loaded
+        .where((item) => !_isTerminalPhase(item.journal))
         .toList();
-    if (activeTransactions.length > 1) {
+    if (unresolved.isNotEmpty && loaded.length > 1) {
       throw const DatabaseRestoreJournalException(
         DatabaseRestoreJournalErrorCode.conflictingRevisions,
-        'More than one restore transaction targets the active database.',
+        'An unresolved restore transaction coexists with another transaction '
+        'for the active database; causal order cannot be established.',
       );
     }
 
-    final results = <DatabaseRestoreStartupTransactionResult>[];
+    // A phase name is never sufficient by itself. Terminal journals must still
+    // have closed operation histories and filesystem evidence that matches the
+    // state they claim.
     for (final item in loaded) {
-      results.add(await _recoverTransaction(item));
+      await _validateTerminalHistory(item);
     }
+
+    if (unresolved.isEmpty) {
+      await _requireValidActiveDatabaseState(
+        loaded.map((item) => item.journal).toList(),
+      );
+      final terminalResults = <DatabaseRestoreStartupTransactionResult>[];
+      for (final item in loaded) {
+        terminalResults.add(
+          DatabaseRestoreStartupTransactionResult(
+            transactionId: item.journal.transactionId,
+            phaseBefore: item.journal.phase,
+            phaseAfter: item.journal.phase,
+            outcome: DatabaseRestoreStartupRecoveryOutcome.noAction,
+          ),
+        );
+      }
+      return DatabaseRestoreStartupRecoveryResult(
+        discovery: discovery,
+        transactions: terminalResults,
+      );
+    }
+
+    final result = await _recoverUnresolvedTransaction(unresolved.single);
     return DatabaseRestoreStartupRecoveryResult(
       discovery: discovery,
-      transactions: results,
+      transactions: [result],
     );
   }
 
-  Future<DatabaseRestoreStartupTransactionResult> _recoverTransaction(
+  Future<void> _validateTerminalHistory(_LoadedTransaction item) async {
+    final journal = item.journal;
+    if (journal.phase == DatabaseRestoreJournalPhase.completed ||
+        journal.phase == DatabaseRestoreJournalPhase.sessionPublished) {
+      _requireNoOpenOperations(journal);
+      await item.service.validateJournal(
+        journal,
+        expectedActiveDatabasePath: _activeDatabasePath,
+        expectedTransactionDirectory: item.transaction.directory.path,
+      );
+      return;
+    }
+    if (journal.phase == DatabaseRestoreJournalPhase.aborted) {
+      _requireNoOpenOperations(journal);
+      await _validateAbortEvidence(journal);
+    }
+  }
+
+  Future<void> _validateAbortEvidence(DatabaseRestoreJournal journal) async {
+    await _assertNoSymlinkComponents(journal.activeDatabasePath);
+    if (!await _fileOperations.exists(journal.activeDatabasePath)) {
+      throw FileSystemException(
+        'A terminal aborted restore has no active database to validate.',
+        journal.activeDatabasePath,
+      );
+    }
+    final retainedPaths = <String>[
+      if (journal.originalRollbackDatabasePath != null)
+        journal.originalRollbackDatabasePath!,
+      ...journal.originalSidecars.map((item) => item.preservedPath),
+      ...journal.candidateSidecars.map((item) => item.preservedPath),
+    ];
+    for (final path in retainedPaths) {
+      if (!await _fileOperations.exists(path)) continue;
+      await _assertNoSymlinkComponents(path);
+    }
+  }
+
+  Future<DatabaseRestoreStartupTransactionResult> _recoverUnresolvedTransaction(
     _LoadedTransaction item,
   ) async {
     final journal = item.journal;
     final phaseBefore = journal.phase;
-    if (_isTerminalSafePhase(phaseBefore)) {
-      _requireNoOpenOperations(journal);
-      await _requireValidActiveDatabase();
-      return DatabaseRestoreStartupTransactionResult(
-        transactionId: journal.transactionId,
-        phaseBefore: phaseBefore,
-        phaseAfter: phaseBefore,
-        outcome: DatabaseRestoreStartupRecoveryOutcome.noAction,
-      );
-    }
-
     final transaction = DatabaseRestoreJournalTransaction(
       service: item.service,
       journal: journal,
     );
-    await _reconcileAllOperations(item.service, transaction);
+    await _reconcileAllOperations(item, transaction);
     _requireNoOpenOperations(transaction.journal);
 
-    if (await _fileOperations.exists(_activeDatabasePath)) {
-      final validation = await _validateDatabaseFileSafely(
-        File(_activeDatabasePath),
-        item.transaction.directory,
-      );
-      if (validation.isValid) {
-        var phaseAfter = transaction.journal.phase;
-        if (phaseAfter == DatabaseRestoreJournalPhase.candidateInstalled) {
-          await transaction.transition(
-            DatabaseRestoreJournalPhase.candidateValidated,
-          );
-          phaseAfter = DatabaseRestoreJournalPhase.candidateValidated;
-        }
-        return DatabaseRestoreStartupTransactionResult(
-          transactionId: journal.transactionId,
-          phaseBefore: phaseBefore,
-          phaseAfter: phaseAfter,
-          outcome:
-              DatabaseRestoreStartupRecoveryOutcome.validatedExistingDatabase,
+    final currentValidation = await _inspectActiveDatabaseState([
+      transaction.journal,
+    ]);
+    if (currentValidation?.isValid ?? false) {
+      var phaseAfter = transaction.journal.phase;
+      if (phaseAfter == DatabaseRestoreJournalPhase.candidateInstalled) {
+        await transaction.transition(
+          DatabaseRestoreJournalPhase.candidateValidated,
         );
+        phaseAfter = DatabaseRestoreJournalPhase.candidateValidated;
       }
+      return DatabaseRestoreStartupTransactionResult(
+        transactionId: journal.transactionId,
+        phaseBefore: phaseBefore,
+        phaseAfter: phaseAfter,
+        outcome:
+            DatabaseRestoreStartupRecoveryOutcome.validatedExistingDatabase,
+      );
     }
 
     final originalPath = transaction.journal.originalRollbackDatabasePath;
@@ -224,8 +277,8 @@ class DatabaseRestoreStartupRecoveryService {
           transaction.journal,
           item.transaction.directory,
         )) {
-      await _restoreFromOriginal(transaction, originalPath);
-      await _requireValidActiveDatabase(item.transaction.directory);
+      await _restoreFromOriginal(item, transaction, originalPath);
+      await _requireValidActiveDatabaseState([transaction.journal]);
       return DatabaseRestoreStartupTransactionResult(
         transactionId: journal.transactionId,
         phaseBefore: phaseBefore,
@@ -234,8 +287,8 @@ class DatabaseRestoreStartupRecoveryService {
       );
     }
 
-    await _restoreFromSafetyBackup(transaction);
-    await _requireValidActiveDatabase(item.transaction.directory);
+    await _restoreFromSafetyBackup(item, transaction);
+    await _requireValidActiveDatabaseState([transaction.journal]);
     return DatabaseRestoreStartupTransactionResult(
       transactionId: journal.transactionId,
       phaseBefore: phaseBefore,
@@ -250,33 +303,55 @@ class DatabaseRestoreStartupRecoveryService {
   ) async {
     final original = File(journal.originalRollbackDatabasePath!);
     await _assertNoSymlinkComponents(original.path);
-    final validation = await _validateDatabaseFileSafely(
-      original,
-      validationDirectory,
-    );
-    if (!validation.isValid) return false;
+    if (!await _fileOperations.exists(original.path)) return false;
+
+    final retainedSidecars = <String>[];
     for (final sidecar in journal.originalSidecars) {
       if (!await _fileOperations.exists(sidecar.preservedPath)) return false;
       await _assertNoSymlinkComponents(sidecar.preservedPath);
+      retainedSidecars.add(sidecar.preservedPath);
     }
-    return true;
+    final validation = await _validateDatabaseFileSafely(
+      original,
+      validationDirectory,
+      sidecarPaths: retainedSidecars,
+    );
+    return validation.isValid;
   }
 
-  /// Validates a database through a disposable copy so SQLite cannot create,
-  /// consume, or delete sidecars next to a journaled artifact.
+  /// Inspects [databaseFile] through a disposable copy so SQLite cannot create,
+  /// consume, rewrite, or delete sidecars next to a journaled artifact.
+  ///
+  /// WAL and rollback-journal sidecars are copied beside the disposable main
+  /// database under the name SQLite expects. SHM bytes are deliberately not
+  /// presented to SQLite because they are not authoritative committed state.
   Future<DatabaseRestoreCandidateValidationResult> _validateDatabaseFileSafely(
     File databaseFile,
-    Directory directory,
-  ) async {
+    Directory directory, {
+    Iterable<String> sidecarPaths = const [],
+  }) async {
     await _assertNoSymlinkComponents(databaseFile.path);
     final validationPath = await _allocateArtifactPath(
       directory.path,
       'startup-validation',
     );
+    final disposablePaths = <String>[];
     try {
       await _fileOperations.copyFile(databaseFile.path, validationPath);
+      disposablePaths.add(validationPath);
+      for (final sidecarPath in sidecarPaths) {
+        final suffix = _sidecarSuffix(sidecarPath);
+        if (suffix == '-shm') continue;
+        await _assertNoSymlinkComponents(sidecarPath);
+        final disposableSidecar = '$validationPath$suffix';
+        await _fileOperations.copyFile(sidecarPath, disposableSidecar);
+        disposablePaths.add(disposableSidecar);
+      }
       return await _backupService.validateDatabaseFile(File(validationPath));
     } finally {
+      for (final path in disposablePaths.toList().reversed) {
+        await _fileOperations.deleteFile(path);
+      }
       for (final suffix in const ['-journal', '-wal', '-shm']) {
         await _fileOperations.deleteFile('$validationPath$suffix');
       }
@@ -284,49 +359,165 @@ class DatabaseRestoreStartupRecoveryService {
     }
   }
 
+  /// Returns `null` when the active database is absent. Invalid active state is
+  /// returned to the caller so a single unresolved transaction can decide
+  /// whether its own trusted artifacts justify recovery.
+  Future<DatabaseRestoreCandidateValidationResult?> _inspectActiveDatabaseState(
+    List<DatabaseRestoreJournal> journals,
+  ) async {
+    if (!await _fileOperations.exists(_activeDatabasePath)) return null;
+    await _assertNoSymlinkComponents(_activeDatabasePath);
+
+    final rollbackJournalPath = '$_activeDatabasePath-journal';
+    final walPath = '$_activeDatabasePath-wal';
+    final shmPath = '$_activeDatabasePath-shm';
+    final hasRollbackJournal = await _fileOperations.exists(
+      rollbackJournalPath,
+    );
+    final hasWal = await _fileOperations.exists(walPath);
+    final hasShm = await _fileOperations.exists(shmPath);
+    if (hasRollbackJournal && hasWal) {
+      throw StateError(
+        'The active database has both WAL and rollback-journal sidecars; the '
+        'bundle is ambiguous.',
+      );
+    }
+
+    final sidecarPaths = <String>[];
+    for (final path in [rollbackJournalPath, walPath]) {
+      if (!await _fileOperations.exists(path)) continue;
+      await _assertNoSymlinkComponents(path);
+      sidecarPaths.add(path);
+    }
+    if (hasShm) await _assertNoSymlinkComponents(shmPath);
+    await _validateShmEvidence(journals, shmPath);
+
+    return _validateDatabaseFileSafely(
+      File(_activeDatabasePath),
+      _databaseDirectory,
+      sidecarPaths: sidecarPaths,
+    );
+  }
+
+  Future<void> _requireValidActiveDatabaseState(
+    List<DatabaseRestoreJournal> journals,
+  ) async {
+    final validation = await _inspectActiveDatabaseState(journals);
+    if (validation == null) {
+      throw FileSystemException(
+        'The active database file is unavailable.',
+        _activeDatabasePath,
+      );
+    }
+    if (!validation.isValid) {
+      throw StateError(
+        validation.failureReason ?? 'The active database failed validation.',
+      );
+    }
+  }
+
+  /// SHM bytes are never authoritative for SQLite, but when a journal records
+  /// an SHM restoration and both artifacts are still present, their bytes are
+  /// compared without allowing SQLite to consume either original.
+  Future<void> _validateShmEvidence(
+    List<DatabaseRestoreJournal> journals,
+    String shmPath,
+  ) async {
+    if (!await _fileOperations.exists(shmPath)) return;
+    for (final journal in journals) {
+      final operations = [
+        ...journal.completedOperations,
+        ...journal.reconciledOperations
+            .where(
+              (item) =>
+                  item.resolution ==
+                  DatabaseRestoreJournalOperationResolution.completed,
+            )
+            .map((item) => item.operation),
+      ];
+      for (final operation in operations.where(
+        (item) =>
+            item.operation ==
+                DatabaseRestoreJournalOperation.restoreShmSidecar &&
+            _samePath(item.destinationPath, shmPath),
+      )) {
+        if (!await _fileOperations.exists(operation.sourcePath)) continue;
+        await _assertNoSymlinkComponents(operation.sourcePath);
+        if (!await _fileOperations.filesMatch(operation.sourcePath, shmPath)) {
+          throw StateError(
+            'The active SHM sidecar no longer matches its journaled evidence.',
+          );
+        }
+      }
+    }
+  }
+
   Future<void> _restoreFromOriginal(
+    _LoadedTransaction item,
     DatabaseRestoreJournalTransaction transaction,
     String originalPath,
   ) async {
     await _transitionToRollingBack(transaction);
-    await _quarantineActiveDatabase(transaction, label: 'failed-candidate');
-
-    final journal = transaction.journal;
-    await transaction.runOperation(
-      operation: DatabaseRestoreJournalOperation.restoreOriginalDatabase,
-      mutationKind: DatabaseRestoreJournalMutationKind.copy,
-      sourcePath: originalPath,
-      destinationPath: _activeDatabasePath,
-      action: () => _fileOperations.copyFile(originalPath, _activeDatabasePath),
+    await _quarantineActiveDatabase(
+      item,
+      transaction,
+      label: 'failed-candidate',
     );
 
-    for (final sidecar in journal.originalSidecars) {
+    if (!transaction.journal.completedRestorationOperations.contains(
+      DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+    )) {
+      await _performValidatedCopy(
+        item,
+        transaction,
+        operation: DatabaseRestoreJournalOperation.restoreOriginalDatabase,
+        mutationKind: DatabaseRestoreJournalMutationKind.copy,
+        sourcePath: originalPath,
+        destinationPath: _activeDatabasePath,
+        action: () =>
+            _fileOperations.copyFile(originalPath, _activeDatabasePath),
+      );
+    }
+
+    for (final sidecar in List<DatabaseRestoreJournalSidecar>.of(
+      transaction.journal.originalSidecars,
+    )) {
       final operation = switch (_sidecarSuffix(sidecar.originalPath)) {
         '-journal' => DatabaseRestoreJournalOperation.restoreJournalSidecar,
         '-wal' => DatabaseRestoreJournalOperation.restoreWalSidecar,
         '-shm' => DatabaseRestoreJournalOperation.restoreShmSidecar,
         _ => throw StateError('Unrecognized original SQLite sidecar.'),
       };
+      if (_hasCompletedOperation(
+        transaction.journal,
+        operation,
+        sidecar.preservedPath,
+        sidecar.originalPath,
+      )) {
+        continue;
+      }
       if (await _fileOperations.exists(sidecar.originalPath)) {
         if (!await _fileOperations.filesMatch(
           sidecar.preservedPath,
           sidecar.originalPath,
         )) {
           throw StateError(
-            'Refusing to overwrite an existing SQLite sidecar during '
-            'startup recovery.',
+            'Refusing to overwrite an existing SQLite sidecar during startup '
+            'recovery.',
           );
         }
-        await transaction.runOperation(
+        await _adoptExistingCopy(
+          item,
+          transaction,
           operation: operation,
-          mutationKind: DatabaseRestoreJournalMutationKind.copy,
           sourcePath: sidecar.preservedPath,
           destinationPath: sidecar.originalPath,
-          action: () async {},
         );
         continue;
       }
-      await transaction.runOperation(
+      await _performValidatedCopy(
+        item,
+        transaction,
         operation: operation,
         mutationKind: DatabaseRestoreJournalMutationKind.copy,
         sourcePath: sidecar.preservedPath,
@@ -346,11 +537,11 @@ class DatabaseRestoreStartupRecoveryService {
   }
 
   Future<void> _restoreFromSafetyBackup(
+    _LoadedTransaction item,
     DatabaseRestoreJournalTransaction transaction,
   ) async {
-    final journal = transaction.journal;
-    final safetyPath = journal.safetyBackupPath;
-    if (safetyPath == null || !journal.safetyBackupVerified) {
+    final safetyPath = transaction.journal.safetyBackupPath;
+    if (safetyPath == null || !transaction.journal.safetyBackupVerified) {
       throw StateError(
         'The restore journal has no verified safety backup for startup '
         'recovery.',
@@ -370,8 +561,9 @@ class DatabaseRestoreStartupRecoveryService {
         verification.failureReason ?? 'The safety backup failed verification.',
       );
     }
-    final validation = await _backupService.validateRestoreCandidate(
+    final validation = await _validateDatabaseFileSafely(
       File(safetyPath),
+      _databaseDirectory,
     );
     if (!validation.isValid) {
       throw StateError(
@@ -381,10 +573,21 @@ class DatabaseRestoreStartupRecoveryService {
 
     await _transitionToSafetyRecovery(transaction);
     await _quarantineActiveDatabase(
+      item,
       transaction,
       label: 'failed-original-recovery',
     );
-    await transaction.runOperation(
+    if (transaction.journal.completedOperations.any(
+      (operation) =>
+          operation.operation ==
+          DatabaseRestoreJournalOperation.restoreSafetyBackup,
+    )) {
+      await _requireValidActiveDatabaseState([transaction.journal]);
+      return;
+    }
+    await _performValidatedCopy(
+      item,
+      transaction,
       operation: DatabaseRestoreJournalOperation.restoreSafetyBackup,
       mutationKind: DatabaseRestoreJournalMutationKind.copy,
       sourcePath: safetyPath,
@@ -392,6 +595,83 @@ class DatabaseRestoreStartupRecoveryService {
       action: () => _fileOperations.copyFile(safetyPath, _activeDatabasePath),
     );
   }
+
+  /// Records intent, performs one filesystem mutation, independently validates
+  /// the resulting database bundle, and only then records completion.
+  Future<void> _performValidatedCopy(
+    _LoadedTransaction item,
+    DatabaseRestoreJournalTransaction transaction, {
+    required DatabaseRestoreJournalOperation operation,
+    required DatabaseRestoreJournalMutationKind mutationKind,
+    required String sourcePath,
+    required String destinationPath,
+    required Future<void> Function() action,
+  }) async {
+    final pending = DatabaseRestoreJournalPendingOperation(
+      operation: operation,
+      mutationKind: mutationKind,
+      sourcePath: sourcePath,
+      destinationPath: destinationPath,
+    );
+    transaction.journal = await item.service.recordPendingOperation(
+      transaction.journal,
+      pending,
+    );
+    await action();
+    final evidence = await _buildEvidence(pending);
+    final resolution = item.service.classifyOperationEvidence(
+      pending,
+      evidence,
+    );
+    if (resolution != DatabaseRestoreJournalOperationResolution.completed) {
+      throw StateError(
+        'Filesystem evidence does not prove completion of restore operation '
+        '${operation.name}.',
+      );
+    }
+    await _requireValidActiveDatabaseState([transaction.journal]);
+    await transaction.inspectPendingOperationAfterInspection(
+      evidence: evidence,
+    );
+  }
+
+  /// Adopts a copy that already exists on disk, but validates the resulting
+  /// database bundle before its completion is journaled.
+  Future<void> _adoptExistingCopy(
+    _LoadedTransaction item,
+    DatabaseRestoreJournalTransaction transaction, {
+    required DatabaseRestoreJournalOperation operation,
+    required String sourcePath,
+    required String destinationPath,
+  }) async {
+    final pending = DatabaseRestoreJournalPendingOperation(
+      operation: operation,
+      mutationKind: DatabaseRestoreJournalMutationKind.copy,
+      sourcePath: sourcePath,
+      destinationPath: destinationPath,
+    );
+    transaction.journal = await item.service.recordPendingOperation(
+      transaction.journal,
+      pending,
+    );
+    final evidence = await _buildEvidence(pending);
+    await _requireValidActiveDatabaseState([transaction.journal]);
+    await transaction.inspectPendingOperationAfterInspection(
+      evidence: evidence,
+    );
+  }
+
+  bool _hasCompletedOperation(
+    DatabaseRestoreJournal journal,
+    DatabaseRestoreJournalOperation operation,
+    String sourcePath,
+    String destinationPath,
+  ) => journal.completedOperations.any(
+    (item) =>
+        item.operation == operation &&
+        _samePath(item.sourcePath, sourcePath) &&
+        _samePath(item.destinationPath, destinationPath),
+  );
 
   Future<void> _transitionToRollingBack(
     DatabaseRestoreJournalTransaction transaction,
@@ -433,44 +713,97 @@ class DatabaseRestoreStartupRecoveryService {
       phase == DatabaseRestoreJournalPhase.originalRestored ||
       phase == DatabaseRestoreJournalPhase.aborted;
 
+  /// Quarantines the active database and its sidecars without ever allocating
+  /// a second destination for an artifact already established by the journal.
   Future<void> _quarantineActiveDatabase(
+    _LoadedTransaction item,
     DatabaseRestoreJournalTransaction transaction, {
     required String label,
   }) async {
-    const suffixes = ['-journal', '-wal', '-shm'];
-    final targetBase = await _allocateArtifactPath(
-      transaction.journal.transactionDirectoryPath,
-      label,
-    );
+    final existingBase = _findQuarantineDestination(transaction.journal);
+    final targetBase =
+        existingBase ??
+        await _allocateArtifactPath(
+          transaction.journal.transactionDirectoryPath,
+          label,
+        );
 
-    if (await _fileOperations.exists(_activeDatabasePath)) {
-      await transaction.runOperation(
-        operation: DatabaseRestoreJournalOperation.quarantineActiveDatabase,
-        mutationKind: DatabaseRestoreJournalMutationKind.rename,
-        sourcePath: _activeDatabasePath,
-        destinationPath: targetBase,
-        action: () =>
-            _fileOperations.renameFile(_activeDatabasePath, targetBase),
-      );
-    }
-    for (final suffix in suffixes) {
+    const entries = [
+      ('', DatabaseRestoreJournalOperation.quarantineActiveDatabase),
+      ('-journal', DatabaseRestoreJournalOperation.quarantineJournalSidecar),
+      ('-wal', DatabaseRestoreJournalOperation.quarantineWalSidecar),
+      ('-shm', DatabaseRestoreJournalOperation.quarantineShmSidecar),
+    ];
+    for (final entry in entries) {
+      final suffix = entry.$1;
+      final operation = entry.$2;
       final source = '$_activeDatabasePath$suffix';
+      final fallbackDestination = '$targetBase$suffix';
+      final existing = _findOperation(transaction.journal, operation, source);
+      final destination = existing?.destinationPath ?? fallbackDestination;
       if (!await _fileOperations.exists(source)) continue;
-      final operation = switch (suffix) {
-        '-journal' => DatabaseRestoreJournalOperation.quarantineJournalSidecar,
-        '-wal' => DatabaseRestoreJournalOperation.quarantineWalSidecar,
-        '-shm' => DatabaseRestoreJournalOperation.quarantineShmSidecar,
-        _ => throw StateError('Unsupported SQLite sidecar: $suffix'),
-      };
+
+      if (existing != null) {
+        final evidence = await _buildEvidence(existing);
+        final resolution = item.service.classifyOperationEvidence(
+          existing,
+          evidence,
+        );
+        if (resolution == DatabaseRestoreJournalOperationResolution.completed) {
+          continue;
+        }
+        if (resolution !=
+            DatabaseRestoreJournalOperationResolution.notStarted) {
+          throw StateError(
+            'Filesystem evidence cannot resolve quarantine operation '
+            '${operation.name}.',
+          );
+        }
+      }
+
       await transaction.runOperation(
         operation: operation,
         mutationKind: DatabaseRestoreJournalMutationKind.rename,
         sourcePath: source,
-        destinationPath: '$targetBase$suffix',
-        action: () => _fileOperations.renameFile(source, '$targetBase$suffix'),
+        destinationPath: destination,
+        action: () => _fileOperations.renameFile(source, destination),
       );
     }
   }
+
+  String? _findQuarantineDestination(DatabaseRestoreJournal journal) {
+    for (final operation in _allJournalOperations(journal)) {
+      if (operation.operation ==
+              DatabaseRestoreJournalOperation.quarantineActiveDatabase &&
+          _samePath(operation.sourcePath, _activeDatabasePath)) {
+        return operation.destinationPath;
+      }
+    }
+    return null;
+  }
+
+  DatabaseRestoreJournalPendingOperation? _findOperation(
+    DatabaseRestoreJournal journal,
+    DatabaseRestoreJournalOperation operation,
+    String sourcePath,
+  ) {
+    for (final candidate in _allJournalOperations(journal)) {
+      if (candidate.operation == operation &&
+          _samePath(candidate.sourcePath, sourcePath)) {
+        return candidate;
+      }
+    }
+    return null;
+  }
+
+  List<DatabaseRestoreJournalPendingOperation> _allJournalOperations(
+    DatabaseRestoreJournal journal,
+  ) => [
+    if (journal.pendingOperation != null) journal.pendingOperation!,
+    ...journal.completedOperations,
+    ...journal.unresolvedOperations,
+    ...journal.reconciledOperations.map((item) => item.operation),
+  ];
 
   Future<String> _allocateArtifactPath(
     String directoryPath,
@@ -502,7 +835,7 @@ class DatabaseRestoreStartupRecoveryService {
   }
 
   Future<void> _reconcileAllOperations(
-    DatabaseRestoreJournalService service,
+    _LoadedTransaction item,
     DatabaseRestoreJournalTransaction transaction,
   ) async {
     while (transaction.journal.pendingOperation != null) {
@@ -511,24 +844,31 @@ class DatabaseRestoreStartupRecoveryService {
       final evidence = await _buildEvidence(pending);
       if (pending.mutationKind == DatabaseRestoreJournalMutationKind.create) {
         await _reconcileCreateOperation(
-          service,
+          item.service,
           transaction,
           pending,
           evidence,
           isPending: true,
         );
-      } else {
-        final resolution = service.classifyOperationEvidence(pending, evidence);
-        if (resolution == null) {
-          throw StateError(
-            'Filesystem evidence cannot resolve pending restore operation '
-            '${pending.operation.name}.',
-          );
-        }
-        await transaction.inspectPendingOperationAfterInspection(
-          evidence: evidence,
+        continue;
+      }
+      final resolution = item.service.classifyOperationEvidence(
+        pending,
+        evidence,
+      );
+      if (resolution == null) {
+        throw StateError(
+          'Filesystem evidence cannot resolve pending restore operation '
+          '${pending.operation.name}.',
         );
       }
+      if (resolution == DatabaseRestoreJournalOperationResolution.completed &&
+          _isRestorationCompletion(pending.operation)) {
+        await _requireValidActiveDatabaseState([transaction.journal]);
+      }
+      await transaction.inspectPendingOperationAfterInspection(
+        evidence: evidence,
+      );
     }
 
     for (final unresolved in List<DatabaseRestoreJournalPendingOperation>.of(
@@ -539,7 +879,7 @@ class DatabaseRestoreStartupRecoveryService {
       if (unresolved.mutationKind ==
           DatabaseRestoreJournalMutationKind.create) {
         await _reconcileCreateOperation(
-          service,
+          item.service,
           transaction,
           unresolved,
           evidence,
@@ -547,7 +887,7 @@ class DatabaseRestoreStartupRecoveryService {
         );
         continue;
       }
-      final resolution = service.classifyOperationEvidence(
+      final resolution = item.service.classifyOperationEvidence(
         unresolved,
         evidence,
       );
@@ -557,6 +897,10 @@ class DatabaseRestoreStartupRecoveryService {
           '${unresolved.operation.name}.',
         );
       }
+      if (resolution == DatabaseRestoreJournalOperationResolution.completed &&
+          _isRestorationCompletion(unresolved.operation)) {
+        await _requireValidActiveDatabaseState([transaction.journal]);
+      }
       await transaction.reconcileUnresolvedOperation(
         operationId: unresolved.operationId,
         resolution: resolution,
@@ -564,6 +908,13 @@ class DatabaseRestoreStartupRecoveryService {
       );
     }
   }
+
+  bool _isRestorationCompletion(DatabaseRestoreJournalOperation operation) =>
+      operation == DatabaseRestoreJournalOperation.restoreOriginalDatabase ||
+      operation == DatabaseRestoreJournalOperation.restoreJournalSidecar ||
+      operation == DatabaseRestoreJournalOperation.restoreWalSidecar ||
+      operation == DatabaseRestoreJournalOperation.restoreShmSidecar ||
+      operation == DatabaseRestoreJournalOperation.restoreSafetyBackup;
 
   Future<void> _reconcileCreateOperation(
     DatabaseRestoreJournalService service,
@@ -617,7 +968,10 @@ class DatabaseRestoreStartupRecoveryService {
         verification.failureReason ?? 'The safety backup failed verification.',
       );
     }
-    final validation = await _backupService.validateRestoreCandidate(backup);
+    final validation = await _validateDatabaseFileSafely(
+      backup,
+      _databaseDirectory,
+    );
     if (!validation.isValid) {
       throw StateError(
         validation.failureReason ?? 'The safety backup failed validation.',
@@ -672,26 +1026,6 @@ class DatabaseRestoreStartupRecoveryService {
     }
   }
 
-  Future<void> _requireValidActiveDatabase([
-    Directory? validationDirectory,
-  ]) async {
-    if (!await _fileOperations.exists(_activeDatabasePath)) {
-      throw FileSystemException(
-        'The restored database file is unavailable.',
-        _activeDatabasePath,
-      );
-    }
-    final validation = await _validateDatabaseFileSafely(
-      File(_activeDatabasePath),
-      validationDirectory ?? _databaseDirectory,
-    );
-    if (!validation.isValid) {
-      throw StateError(
-        validation.failureReason ?? 'The restored database failed validation.',
-      );
-    }
-  }
-
   void _requireNoOpenOperations(DatabaseRestoreJournal journal) {
     if (journal.pendingOperation != null ||
         journal.unresolvedOperations.isNotEmpty) {
@@ -733,6 +1067,8 @@ class DatabaseRestoreStartupRecoveryService {
     throw StateError('Unrecognized SQLite sidecar path: $path');
   }
 
+  bool _samePath(String first, String second) => p.equals(first, second);
+
   Future<void> _assertNoSymlinkComponents(String path) async {
     final absolute = p.normalize(p.absolute(path));
     final root = p.rootPrefix(absolute);
@@ -767,10 +1103,10 @@ class DatabaseRestoreStartupRecoveryService {
     }
   }
 
-  bool _isTerminalSafePhase(DatabaseRestoreJournalPhase phase) =>
-      phase == DatabaseRestoreJournalPhase.completed ||
-      phase == DatabaseRestoreJournalPhase.sessionPublished ||
-      phase == DatabaseRestoreJournalPhase.aborted;
+  bool _isTerminalPhase(DatabaseRestoreJournal journal) =>
+      journal.phase == DatabaseRestoreJournalPhase.completed ||
+      journal.phase == DatabaseRestoreJournalPhase.sessionPublished ||
+      journal.phase == DatabaseRestoreJournalPhase.aborted;
 }
 
 @immutable
@@ -778,12 +1114,12 @@ class _LoadedTransaction {
   const _LoadedTransaction({
     required this.transaction,
     required this.service,
-    required this.journal,
-    required this.revisionCount,
+    required this.history,
   });
 
   final DatabaseRestoreDiscoveredJournalTransaction transaction;
   final DatabaseRestoreJournalService service;
-  final DatabaseRestoreJournal journal;
-  final int revisionCount;
+  final List<DatabaseRestoreJournal> history;
+
+  DatabaseRestoreJournal get journal => history.last;
 }

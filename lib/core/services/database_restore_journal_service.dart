@@ -999,6 +999,23 @@ class DatabaseRestoreJournalService {
         ),
       );
     }
+    for (var index = 1; index < history.length; index++) {
+      final previous = history[index - 1];
+      final current = history[index];
+      if (current.revision != previous.revision + 1) {
+        throw const DatabaseRestoreJournalException(
+          DatabaseRestoreJournalErrorCode.corruptPublishedRevision,
+          'The published journal history is not revision-contiguous.',
+        );
+      }
+      if (current.phase != previous.phase &&
+          !_isValidPhaseTransition(previous.phase, current.phase)) {
+        throw const DatabaseRestoreJournalException(
+          DatabaseRestoreJournalErrorCode.invalidPhaseTransition,
+          'The published journal history contains an invalid phase transition.',
+        );
+      }
+    }
     return List.unmodifiable(history);
   }
 

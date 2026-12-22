@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:arqamy/core/database/app_database.dart';
 import 'package:arqamy/core/services/database_restore_journal_service.dart';
+import 'package:arqamy/core/services/database_restore_preflight_service.dart';
 import 'package:arqamy/core/services/database_restore_startup_recovery_service.dart';
 import 'package:arqamy/core/services/full_database_backup_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,6 +28,7 @@ class _JournalFixture {
 void main() {
   late Directory temporaryDirectory;
   late String activeDatabasePath;
+  late String referenceDatabasePath;
   late AppDatabase referenceDatabase;
   late FullDatabaseBackupService backupService;
   late File candidateBackup;
@@ -38,12 +41,12 @@ void main() {
     activeDatabasePath = p.join(temporaryDirectory.path, 'active.sqlite');
     await _createDatabase(File(activeDatabasePath), marker: 'original');
 
-    final referencePath = p.join(temporaryDirectory.path, 'reference.sqlite');
-    await _createDatabase(File(referencePath));
-    referenceDatabase = await AppDatabase.open(path: referencePath);
+    referenceDatabasePath = p.join(temporaryDirectory.path, 'reference.sqlite');
+    await _createDatabase(File(referenceDatabasePath));
+    referenceDatabase = await AppDatabase.open(path: referenceDatabasePath);
     backupService = FullDatabaseBackupService(
       database: referenceDatabase,
-      sourceDatabasePath: referencePath,
+      sourceDatabasePath: referenceDatabasePath,
     );
 
     final candidateSource = p.join(
@@ -68,22 +71,25 @@ void main() {
     }
   });
 
-  DatabaseRestoreStartupRecoveryService createService() =>
-      DatabaseRestoreStartupRecoveryService(
-        activeDatabasePath: activeDatabasePath,
-        backupService: backupService,
-      );
+  DatabaseRestoreStartupRecoveryService createService({
+    FullDatabaseBackupService? backup,
+    DatabaseRestoreFileOperations? fileOperations,
+  }) => DatabaseRestoreStartupRecoveryService(
+    activeDatabasePath: activeDatabasePath,
+    backupService: backup ?? backupService,
+    fileOperations: fileOperations ?? const IoDatabaseRestoreFileOperations(),
+  );
 
   Future<_JournalFixture> createFixture({
     String transactionId = _transactionId,
+    DateTime? now,
+    String? directoryName,
   }) async {
     final counter = transactionDirectoryCounter++;
-    final directory = Directory(
-      p.join(
-        temporaryDirectory.path,
-        '.arqamy-restore-${DateTime.parse(_fixedTime).microsecondsSinceEpoch + counter}',
-      ),
-    );
+    final name =
+        directoryName ??
+        '.arqamy-restore-${DateTime.parse(_fixedTime).microsecondsSinceEpoch + counter}';
+    final directory = Directory(p.join(temporaryDirectory.path, name));
     await directory.create();
     final service = DatabaseRestoreJournalService(
       transactionDirectory: directory,
@@ -95,7 +101,7 @@ void main() {
       stagedCandidatePath: p.join(directory.path, 'selected.sqlite'),
       stagedManifestPath: p.join(directory.path, 'selected.json'),
       transactionId: transactionId,
-      now: DateTime.parse(_fixedTime),
+      now: now ?? DateTime.parse(_fixedTime),
     );
     return _JournalFixture(
       directory: directory,
@@ -237,8 +243,7 @@ void main() {
     );
   }
 
-  Future<_JournalFixture> createCompletedFixture() async {
-    final fixture = await createFixture();
+  Future<void> finishThroughPublication(_JournalFixture fixture) async {
     await createSafetyBackup(fixture);
     await stageCandidate(fixture);
     await preserveOriginal(fixture);
@@ -253,8 +258,98 @@ void main() {
       destinationPath: activeDatabasePath,
       action: () async {},
     );
+  }
+
+  Future<_JournalFixture> createCompletedFixture({
+    String transactionId = _transactionId,
+    String? directoryName,
+    DateTime? now,
+  }) async {
+    final fixture = await createFixture(
+      transactionId: transactionId,
+      directoryName: directoryName,
+      now: now,
+    );
+    await finishThroughPublication(fixture);
     await fixture.transaction.transition(DatabaseRestoreJournalPhase.completed);
     return fixture;
+  }
+
+  Future<_JournalFixture> createSessionPublishedFixture({
+    String transactionId = _transactionId,
+    String? directoryName,
+    DateTime? now,
+  }) async {
+    final fixture = await createFixture(
+      transactionId: transactionId,
+      directoryName: directoryName,
+      now: now,
+    );
+    await finishThroughPublication(fixture);
+    return fixture;
+  }
+
+  /// Creates a non-terminal fixture with a pending candidate installation and
+  /// no published session. The original database remains preserved on disk.
+  Future<_JournalFixture> createUnresolvedFixture({
+    String transactionId = _transactionId,
+    String? directoryName,
+    bool preserve = true,
+  }) async {
+    final fixture = await createFixture(
+      transactionId: transactionId,
+      directoryName: directoryName,
+    );
+    await stageCandidate(fixture);
+    if (preserve) {
+      await preserveOriginal(fixture);
+      await leavePendingInstall(fixture);
+    } else {
+      // A pending staging operation is valid in the initial `prepared` phase
+      // and does not move the active database, so several such fixtures can
+      // coexist for conflict tests.
+      fixture.transaction.journal = await fixture.service
+          .recordPendingOperation(
+            fixture.transaction.journal,
+            DatabaseRestoreJournalPendingOperation(
+              operation: DatabaseRestoreJournalOperation.stageCandidateFile,
+              mutationKind: DatabaseRestoreJournalMutationKind.copy,
+              sourcePath: candidateBackup.path,
+              destinationPath: p.join(
+                fixture.directory.path,
+                'selected.sqlite',
+              ),
+            ),
+          );
+    }
+    return fixture;
+  }
+
+  Future<_JournalFixture> createAbortedFixture({
+    String transactionId = _transactionId,
+    String? directoryName,
+  }) async {
+    final fixture = await createFixture(
+      transactionId: transactionId,
+      directoryName: directoryName,
+    );
+    await fixture.transaction.transition(DatabaseRestoreJournalPhase.aborted);
+    return fixture;
+  }
+
+  /// Rewrites every published revision's `updatedAt` without changing its
+  /// filename or any other content. Recovery must not treat this as ordering.
+  Future<void> rewriteUpdatedAt(Directory directory, DateTime timestamp) async {
+    for (final file in directory.listSync().whereType<File>()) {
+      if (p.extension(file.path) != '.json' ||
+          !p.basename(file.path).startsWith('database-restore-journal-')) {
+        continue;
+      }
+      final decoded = jsonDecode(await file.readAsString());
+      if (decoded is! Map<String, dynamic>) continue;
+      decoded['updatedAt'] = timestamp.toUtc().toIso8601String();
+      await file.writeAsString(jsonEncode(decoded), flush: true);
+    }
   }
 
   Future<String> readMarker() async {
@@ -759,6 +854,387 @@ void main() {
     await expectLater(createService().recover(), throwsA(isA<StateError>()));
     expect(await File(activeDatabasePath).readAsString(), 'corrupt');
   });
+
+  test(
+    'accepts multiple valid completed histories without ordering them',
+    () async {
+      final first = await createCompletedFixture(
+        transactionId: _transactionId,
+        directoryName: '.arqamy-restore-900000000000',
+      );
+      // Building the second history replaces the active database with the first
+      // candidate; both journals remain complete and terminal.
+      final second = await createCompletedFixture(
+        transactionId: _secondTransactionId,
+        directoryName: '.arqamy-restore-100000000000',
+      );
+      final bytesBefore = await File(activeDatabasePath).readAsBytes();
+      final firstRevisions = publishedRevisionCount(first.directory);
+      final secondRevisions = publishedRevisionCount(second.directory);
+
+      final result = await createService().recover();
+
+      expect(result.transactions, hasLength(2));
+      expect(result.transactions.map((item) => item.outcome).toSet(), {
+        DatabaseRestoreStartupRecoveryOutcome.noAction,
+      });
+      expect(result.didRecoverFiles, isFalse);
+      expect(publishedRevisionCount(first.directory), firstRevisions);
+      expect(publishedRevisionCount(second.directory), secondRevisions);
+      expect(await File(activeDatabasePath).readAsBytes(), bytesBefore);
+    },
+  );
+
+  test(
+    'reversed journal timestamps do not influence terminal validation',
+    () async {
+      final first = await createCompletedFixture(
+        transactionId: _transactionId,
+        directoryName: '.arqamy-restore-500000000000',
+      );
+      final second = await createCompletedFixture(
+        transactionId: _secondTransactionId,
+        directoryName: '.arqamy-restore-400000000000',
+      );
+      // The later transaction ID carries strictly earlier wall-clock times.
+      await rewriteUpdatedAt(
+        second.directory,
+        DateTime.parse('2020-01-01T00:00:00.000Z'),
+      );
+      await rewriteUpdatedAt(
+        first.directory,
+        DateTime.parse('2030-01-01T00:00:00.000Z'),
+      );
+
+      final result = await createService().recover();
+
+      expect(result.transactions, hasLength(2));
+      expect(result.transactions.map((item) => item.outcome).toSet(), {
+        DatabaseRestoreStartupRecoveryOutcome.noAction,
+      });
+      expect(result.didRecoverFiles, isFalse);
+    },
+  );
+
+  test(
+    'fails closed when a completed history coexists with an unresolved one',
+    () async {
+      await createCompletedFixture(
+        transactionId: _transactionId,
+        directoryName: '.arqamy-restore-600000000000',
+      );
+      await createUnresolvedFixture(
+        transactionId: _secondTransactionId,
+        directoryName: '.arqamy-restore-610000000000',
+        preserve: false,
+      );
+
+      await expectStartupError(
+        createService().recover(),
+        DatabaseRestoreJournalErrorCode.conflictingRevisions,
+      );
+    },
+  );
+
+  test(
+    'fails closed when a published history coexists with an unresolved one',
+    () async {
+      await createSessionPublishedFixture(
+        transactionId: _transactionId,
+        directoryName: '.arqamy-restore-620000000000',
+      );
+      await createUnresolvedFixture(
+        transactionId: _secondTransactionId,
+        directoryName: '.arqamy-restore-630000000000',
+        preserve: false,
+      );
+
+      await expectStartupError(
+        createService().recover(),
+        DatabaseRestoreJournalErrorCode.conflictingRevisions,
+      );
+    },
+  );
+
+  test(
+    'fails closed when an aborted history coexists with an unresolved one',
+    () async {
+      await createAbortedFixture(
+        transactionId: _transactionId,
+        directoryName: '.arqamy-restore-640000000000',
+      );
+      await createUnresolvedFixture(
+        transactionId: _secondTransactionId,
+        directoryName: '.arqamy-restore-650000000000',
+        preserve: false,
+      );
+
+      await expectStartupError(
+        createService().recover(),
+        DatabaseRestoreJournalErrorCode.conflictingRevisions,
+      );
+    },
+  );
+
+  test('fails closed with two unresolved transactions', () async {
+    await createUnresolvedFixture(
+      transactionId: _transactionId,
+      directoryName: '.arqamy-restore-660000000000',
+    );
+    await createUnresolvedFixture(
+      transactionId: _secondTransactionId,
+      directoryName: '.arqamy-restore-670000000000',
+      preserve: false,
+    );
+
+    await expectStartupError(
+      createService().recover(),
+      DatabaseRestoreJournalErrorCode.conflictingRevisions,
+    );
+  });
+
+  test(
+    'transaction IDs and directory suffixes do not order recovery',
+    () async {
+      // Lexical ID order and numeric suffix order point in opposite directions.
+      await createUnresolvedFixture(
+        transactionId: 'aaaaaaa0-0000-4000-8000-000000000000',
+        directoryName: '.arqamy-restore-999000000000',
+        preserve: false,
+      );
+      await createUnresolvedFixture(
+        transactionId: 'fffffff0-0000-4000-8000-000000000000',
+        directoryName: '.arqamy-restore-111000000000',
+        preserve: false,
+      );
+
+      await expectStartupError(
+        createService().recover(),
+        DatabaseRestoreJournalErrorCode.conflictingRevisions,
+      );
+      expect(await File(activeDatabasePath).exists(), isTrue);
+    },
+  );
+
+  test(
+    'identical staged candidates do not establish transaction ownership',
+    () async {
+      final first = await createUnresolvedFixture(
+        transactionId: _transactionId,
+        directoryName: '.arqamy-restore-710000000000',
+      );
+      final second = await createUnresolvedFixture(
+        transactionId: _secondTransactionId,
+        directoryName: '.arqamy-restore-720000000000',
+        preserve: false,
+      );
+      final firstCandidate = await File(
+        p.join(first.directory.path, 'selected.sqlite'),
+      ).readAsBytes();
+      final secondCandidate = await File(
+        p.join(second.directory.path, 'selected.sqlite'),
+      ).readAsBytes();
+      expect(firstCandidate, secondCandidate);
+
+      await expectStartupError(
+        createService().recover(),
+        DatabaseRestoreJournalErrorCode.conflictingRevisions,
+      );
+    },
+  );
+
+  test(
+    'fails closed when a terminal history has an invalid active database',
+    () async {
+      final fixture = await createCompletedFixture();
+      final revisionCount = publishedRevisionCount(fixture.directory);
+      await File(activeDatabasePath).writeAsString('corrupt', flush: true);
+
+      await expectLater(createService().recover(), throwsA(isA<StateError>()));
+      expect(await File(activeDatabasePath).readAsString(), 'corrupt');
+      expect(publishedRevisionCount(fixture.directory), revisionCount);
+    },
+  );
+
+  test('fails closed when a terminal history has no active database', () async {
+    await createCompletedFixture();
+    await File(activeDatabasePath).delete();
+
+    await expectLater(
+      createService().recover(),
+      throwsA(isA<FileSystemException>()),
+    );
+  });
+
+  test(
+    'tolerates a missing historical safety backup for terminal histories',
+    () async {
+      final fixture = await createCompletedFixture();
+      final safetyPath = p.join(
+        fixture.directory.path,
+        'safety-backup-$_transactionId.sqlite',
+      );
+      await File(safetyPath).delete();
+      final revisionsBefore = publishedRevisionCount(fixture.directory);
+      final bytesBefore = await File(activeDatabasePath).readAsBytes();
+
+      final result = await createService().recover();
+
+      expect(
+        result.transactions.single.outcome,
+        DatabaseRestoreStartupRecoveryOutcome.noAction,
+      );
+      expect(publishedRevisionCount(fixture.directory), revisionsBefore);
+      expect(await File(activeDatabasePath).readAsBytes(), bytesBefore);
+    },
+  );
+
+  test(
+    'fails closed when an aborted journal still has an open operation',
+    () async {
+      final fixture = await createFixture();
+      fixture.transaction.journal = await fixture.service
+          .recordPendingOperation(
+            fixture.transaction.journal,
+            DatabaseRestoreJournalPendingOperation(
+              operation: DatabaseRestoreJournalOperation.stageCandidateFile,
+              mutationKind: DatabaseRestoreJournalMutationKind.copy,
+              sourcePath: candidateBackup.path,
+              destinationPath: p.join(
+                fixture.directory.path,
+                'selected.sqlite',
+              ),
+            ),
+          );
+      await fixture.transaction.retainPendingOperationForInspection();
+      await fixture.transaction.transition(DatabaseRestoreJournalPhase.aborted);
+      final revisionsBefore = publishedRevisionCount(fixture.directory);
+
+      await expectLater(createService().recover(), throwsA(isA<StateError>()));
+      expect(publishedRevisionCount(fixture.directory), revisionsBefore);
+      expect(await readMarker(), 'original');
+    },
+  );
+
+  test(
+    'fails closed on an ambiguous WAL plus rollback-journal bundle',
+    () async {
+      await createCompletedFixture();
+      await File('$activeDatabasePath-journal').writeAsString('journal-bytes');
+      await File('$activeDatabasePath-wal').writeAsString('wal-bytes');
+
+      await expectLater(createService().recover(), throwsA(isA<StateError>()));
+      expect(
+        await File('$activeDatabasePath-journal').readAsString(),
+        'journal-bytes',
+      );
+      expect(await File('$activeDatabasePath-wal').readAsString(), 'wal-bytes');
+    },
+  );
+
+  test(
+    'disposable validation does not modify preserved sidecar bytes',
+    () async {
+      final rollbackFixture = await createCompletedFixture(
+        transactionId: _transactionId,
+        directoryName: '.arqamy-restore-730000000000',
+      );
+      final rollbackSidecar = File(
+        '${rollbackFixture.directory.path}/active-journal',
+      );
+      await rollbackSidecar.writeAsString(
+        'preserved-rollback-bytes',
+        flush: true,
+      );
+      final rollbackBytes = await rollbackSidecar.readAsBytes();
+      final rollbackDatabaseBytes = await File(
+        activeDatabasePath,
+      ).readAsBytes();
+
+      await createService().recover();
+
+      expect(await rollbackSidecar.readAsBytes(), rollbackBytes);
+      expect(
+        await File(activeDatabasePath).readAsBytes(),
+        rollbackDatabaseBytes,
+      );
+
+      final walFixture = await createCompletedFixture(
+        transactionId: _secondTransactionId,
+        directoryName: '.arqamy-restore-740000000000',
+      );
+      final walSidecar = File('${walFixture.directory.path}/active-wal');
+      await walSidecar.writeAsString('preserved-wal-bytes', flush: true);
+      final walBytes = await walSidecar.readAsBytes();
+      final walDatabaseBytes = await File(activeDatabasePath).readAsBytes();
+
+      await createService().recover();
+
+      expect(await walSidecar.readAsBytes(), walBytes);
+      expect(await File(activeDatabasePath).readAsBytes(), walDatabaseBytes);
+    },
+  );
+
+  test(
+    'recovery is idempotent when retried after restoring the original',
+    () async {
+      final fixture = await createUnresolvedFixture();
+      final first = await createService().recover();
+      expect(
+        first.transactions.single.outcome,
+        DatabaseRestoreStartupRecoveryOutcome.restoredOriginalDatabase,
+      );
+      final revisionsAfterFirst = publishedRevisionCount(fixture.directory);
+      final bytesAfterFirst = await File(activeDatabasePath).readAsBytes();
+
+      final second = await createService().recover();
+
+      expect(
+        second.transactions.single.outcome,
+        DatabaseRestoreStartupRecoveryOutcome.validatedExistingDatabase,
+      );
+      expect(second.didRecoverFiles, isFalse);
+      expect(publishedRevisionCount(fixture.directory), revisionsAfterFirst);
+      expect(await File(activeDatabasePath).readAsBytes(), bytesAfterFirst);
+    },
+  );
+
+  test(
+    'does not record restoration completion before validation succeeds',
+    () async {
+      final fixture = await createUnresolvedFixture();
+      final service = DatabaseRestoreStartupRecoveryService(
+        activeDatabasePath: activeDatabasePath,
+        backupService: backupService,
+        fileOperations: _CorruptingActiveCopyOperations(activeDatabasePath),
+      );
+
+      await expectLater(service.recover(), throwsA(isA<StateError>()));
+
+      final journal = await fixture.service.loadLatestPublishedJournal(
+        transactionId: _transactionId,
+        expectedActiveDatabasePath: activeDatabasePath,
+        expectedTransactionDirectory: fixture.directory.path,
+      );
+      expect(
+        journal!.completedOperations.map((item) => item.operation),
+        isNot(
+          contains(DatabaseRestoreJournalOperation.restoreOriginalDatabase),
+        ),
+      );
+      expect(
+        journal.completedRestorationOperations,
+        isNot(
+          contains(DatabaseRestoreJournalOperation.restoreOriginalDatabase),
+        ),
+      );
+      expect(
+        journal.pendingOperation != null ||
+            journal.unresolvedOperations.isNotEmpty,
+        isTrue,
+      );
+    },
+  );
 }
 
 class _SymbolicLinkJournalOperations
@@ -779,6 +1255,31 @@ class _FailingJournalWriteOperations
   @override
   Future<void> writeAndFlush(String path, String contents) async {
     throw FileSystemException('Journal persistence failed.', path);
+  }
+}
+
+/// Makes filesystem evidence appear complete while the restored active file is
+/// deliberately corrupt, so post-restore validation must reject completion.
+class _CorruptingActiveCopyOperations extends IoDatabaseRestoreFileOperations {
+  const _CorruptingActiveCopyOperations(this.activePath);
+
+  final String activePath;
+
+  @override
+  Future<void> copyFile(String sourcePath, String destinationPath) async {
+    if (p.equals(destinationPath, activePath)) {
+      await File(destinationPath).writeAsString('corrupt', flush: true);
+      return;
+    }
+    await super.copyFile(sourcePath, destinationPath);
+  }
+
+  @override
+  Future<bool> filesMatch(String firstPath, String secondPath) async {
+    if (p.equals(firstPath, activePath) || p.equals(secondPath, activePath)) {
+      return true;
+    }
+    return super.filesMatch(firstPath, secondPath);
   }
 }
 
