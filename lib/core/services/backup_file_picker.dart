@@ -26,9 +26,24 @@ class BackupFilePicker {
   }
 
   /// Returns the bytes of the chosen file, or null when cancelled.
+  ///
+  /// On Android the native picker copies the chosen file into the app cache,
+  /// so that copy is deleted once its bytes are read. On other platforms the
+  /// path is the user's original file and must never be deleted.
   static Future<List<int>?> pickBytes() async {
     final path = await pickFilePath();
     if (path == null) return null;
-    return File(path).readAsBytes();
+    final file = File(path);
+    try {
+      return await file.readAsBytes();
+    } finally {
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        try {
+          await file.delete();
+        } on FileSystemException {
+          // Cache cleanup is best-effort and must not fail the restore.
+        }
+      }
+    }
   }
 }

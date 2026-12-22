@@ -73,9 +73,9 @@ Legend: **Resolved** = fixed or superseded · **Mitigated** = main risk removed,
 
 `docs/DEVELOPMENT_PLAN.md` is current to `b5b4f51`. The `docs/finished_tasks.md` header now states schema v9 and the completed cutover. Work after `b5b4f51` (the database restore journal) is not yet recorded in `finished_tasks.md`.
 
-### N-2 — Android backup picker copies customer data into the cache directory — **Open**
+### N-2 — Android backup picker copies customer data into the cache directory — **Resolved**
 
-`MainActivity.kt:124` writes the chosen backup to `cacheDir/picked-<name>`. No deletion of that copy was found in the Kotlin or Dart code. Backups contain customer names and amounts. Verify and delete the copy after restore.
+`MainActivity.kt` copies the chosen backup to `cacheDir/picked-<name>`. `BackupFilePicker.pickBytes()` now deletes that copy right after reading it (Android only), and the native picker removes stale `picked-*` files before each new copy and deletes a partial copy on failure. Not covered by an automated test; verify on a device.
 
 ### N-3 — Discount fields in the legacy mapping matrix — **Open (low priority)**
 

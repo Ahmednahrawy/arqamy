@@ -121,11 +121,22 @@ class MainActivity : FlutterActivity() {
             .substringAfterLast('/')
             .replace(Regex("[^A-Za-z0-9._-]"), "_")
             .take(100)
+        // Keep at most one picked copy. This also removes leftovers from a
+        // crash or a restore that never finished.
+        cacheDir.listFiles { candidate ->
+            candidate.isFile && candidate.name.startsWith("picked-")
+        }?.forEach { it.delete() }
+
         val file = File(cacheDir, "picked-$safeName")
-        val input = contentResolver.openInputStream(uri)
-            ?: throw IllegalStateException("The selected file could not be opened.")
-        input.use { source ->
-            FileOutputStream(file).use { target -> source.copyTo(target) }
+        try {
+            val input = contentResolver.openInputStream(uri)
+                ?: throw IllegalStateException("The selected file could not be opened.")
+            input.use { source ->
+                FileOutputStream(file).use { target -> source.copyTo(target) }
+            }
+        } catch (error: Exception) {
+            file.delete()
+            throw error
         }
         return file.path
     }
